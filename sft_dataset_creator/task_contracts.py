@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -729,6 +730,53 @@ def _render_applicable(
             for item in (value.instruction, value.input, value.output)
         ):
             raise ValueError("generation_artifact_in_candidate")
+        normalized_instruction = _normalize(value.instruction)
+        line_fields_requested = (
+            "topico" in normalized_instruction
+            or "campo: valor" in normalized_instruction
+        )
+        if task in {"information_extraction", "structured_extraction"} and line_fields_requested:
+            field_lines = [
+                line.strip()
+                for line in value.output.splitlines()
+                if line.strip()
+            ]
+            multiple_fields_on_one_line = (
+                len(field_lines) == 1 and field_lines[0].count(":") > 1
+            )
+            if (
+                not field_lines
+                or any(":" not in line for line in field_lines)
+                or multiple_fields_on_one_line
+            ):
+                raise ValueError("invalid_extraction_field_lines")
+        semicolon_fields_requested = "campo = valor" in normalized_instruction
+        if (
+            task in {"information_extraction", "structured_extraction"}
+            and semicolon_fields_requested
+        ):
+            field_pairs = [
+                pair.strip()
+                for pair in value.output.split(";")
+                if pair.strip()
+            ]
+            multiple_fields_without_separator = (
+                len(field_pairs) == 1 and field_pairs[0].count("=") > 1
+            )
+            if (
+                not field_pairs
+                or any(pair.count("=") != 1 for pair in field_pairs)
+                or multiple_fields_without_separator
+                or "\n" in value.output
+            ):
+                raise ValueError("invalid_extraction_field_pairs")
+        if task == "structured_extraction" and "json" in normalized_instruction:
+            try:
+                structured_output = json.loads(value.output)
+            except json.JSONDecodeError as exc:
+                raise ValueError("invalid_structured_extraction_json") from exc
+            if not isinstance(structured_output, (dict, list)):
+                raise ValueError("invalid_structured_extraction_json")
         if _FOREIGN_ONLY_OUTPUT.fullmatch(value.output):
             raise ValueError("non_brazilian_portuguese_output")
         evidence = validate_evidence(document, value.evidence)

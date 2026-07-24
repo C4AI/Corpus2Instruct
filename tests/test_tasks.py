@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 
 import pytest
@@ -8,6 +9,11 @@ from pydantic import ValidationError
 from sft_dataset_creator.backends import FakeBackend
 from sft_dataset_creator.config import GenerationConfig
 from sft_dataset_creator.models import BackendResponse, Document, Section
+from sft_dataset_creator.prompts import (
+    TASK_INSTRUCTIONS,
+    _DEMO_SECTION_ID,
+    _TASK_INSTRUCTION_SPECS,
+)
 from sft_dataset_creator.registry import available_plugins
 from sft_dataset_creator.task_contracts import (
     CANONICAL_TASK_NAMES,
@@ -101,6 +107,119 @@ def test_registry_contains_exactly_the_25_canonical_tasks() -> None:
     assert CANONICAL_TASK_NAMES == expected
     assert set(available_plugins()["tasks"]) == set(expected)
     assert len(available_plugins()["tasks"]) == 25
+
+
+def test_all_task_instructions_have_procedure_checks_and_complete_example() -> None:
+    assert tuple(TASK_INSTRUCTIONS) == CANONICAL_TASK_NAMES
+    assert tuple(_TASK_INSTRUCTION_SPECS) == CANONICAL_TASK_NAMES
+
+    required_headings = (
+        "Objetivo\n",
+        "Procedimento interno — não serialize estas etapas\n",
+        "Autoverificação antes de responder\n",
+        "Exemplo demonstrativo — não copie conteúdo, respostas ou offsets\n",
+        "Resposta JSON completa do exemplo:\n",
+    )
+    for task, guidance in TASK_INSTRUCTIONS.items():
+        assert all(heading in guidance for heading in required_headings), task
+        assert '"applicable": true' in guidance, task
+        assert f"[section_id={_DEMO_SECTION_ID}]" in guidance, task
+
+
+def test_all_25_demonstration_payloads_pass_the_real_contract() -> None:
+    for task, spec in _TASK_INSTRUCTION_SPECS.items():
+        document = Document(
+            id=f"demo-{task}",
+            title=f"Demonstração de {task}",
+            text=spec.demonstration_source,
+            sections=[
+                Section(
+                    id=_DEMO_SECTION_ID,
+                    title="Demonstração",
+                    text=spec.demonstration_source,
+                )
+            ],
+            source="demonstration",
+        )
+        payload = json.loads(spec.demonstration_payload_json)
+        parsed = validate_task_response(task, payload, document)
+        assert not isinstance(parsed, InapplicableTaskResult), task
+        assert parsed.evidence, task
+
+
+def test_information_extraction_rejects_unstructured_topics(
+    brazil_document: Document,
+) -> None:
+    payload = _valid_payload("information_extraction", brazil_document)
+    payload["instruction"] = "Extraia capital e biomas, organizando as informações em tópicos."
+    payload["output"] = "Capital: Brasília e biomas: Amazônia e Cerrado"
+
+    with pytest.raises(ValueError, match="invalid_extraction_field_lines"):
+        validate_task_response("information_extraction", payload, brazil_document)
+
+
+def test_structured_extraction_rejects_multiple_fields_on_one_line(
+    brazil_document: Document,
+) -> None:
+    payload = _valid_payload("structured_extraction", brazil_document)
+    payload["instruction"] = "Extraia capital e biomas no formato Campo: valor."
+    payload["output"] = "Capital: Brasília e biomas: Amazônia e Cerrado"
+
+    with pytest.raises(ValueError, match="invalid_extraction_field_lines"):
+        validate_task_response("structured_extraction", payload, brazil_document)
+
+
+def test_information_extraction_requires_semicolon_between_field_pairs(
+    brazil_document: Document,
+) -> None:
+    payload = _valid_payload("information_extraction", brazil_document)
+    payload["instruction"] = "Extraia capital e biomas no formato Campo = valor."
+    payload["output"] = "Capital = Brasília Biomas = Amazônia e Cerrado"
+
+    with pytest.raises(ValueError, match="invalid_extraction_field_pairs"):
+        validate_task_response("information_extraction", payload, brazil_document)
+
+
+def test_structured_extraction_rejects_malformed_json_when_requested(
+    brazil_document: Document,
+) -> None:
+    payload = _valid_payload("structured_extraction", brazil_document)
+    payload["instruction"] = "Extraia a capital no formato JSON."
+    payload["output"] = "// { capital: Brasília }"
+
+    with pytest.raises(ValueError, match="invalid_structured_extraction_json"):
+        validate_task_response("structured_extraction", payload, brazil_document)
+
+
+def test_only_reasoning_demonstration_contains_think_tags() -> None:
+    for task, spec in _TASK_INSTRUCTION_SPECS.items():
+        payload = json.loads(spec.demonstration_payload_json)
+        serialized = spec.demonstration_payload_json
+        if task == "reasoning":
+            assert payload["output"].startswith("<think>\n")
+            assert "\n</think>\n\n" in payload["output"]
+            assert serialized.count("<think>") == 1
+            assert serialized.count("</think>") == 1
+        else:
+            assert "<think>" not in serialized, task
+            assert "</think>" not in serialized, task
+
+
+def test_request_contains_only_the_selected_task_demonstration(
+    brazil_document: Document,
+) -> None:
+    selected = "extractive_qa"
+    request = _request(selected, brazil_document)
+    user_payload = json.loads(request.messages[1].content)
+
+    assert user_payload["task_guidance"] == TASK_INSTRUCTIONS[selected]
+    assert (
+        _TASK_INSTRUCTION_SPECS[selected].demonstration_payload_json
+        in user_payload["task_guidance"]
+    )
+    for task, spec in _TASK_INSTRUCTION_SPECS.items():
+        if task != selected:
+            assert spec.demonstration_payload_json not in user_payload["task_guidance"]
 
 
 def test_response_schema_is_discriminated_by_applicable(brazil_document: Document) -> None:
@@ -739,7 +858,9 @@ def test_reasoning_uses_task_specific_prompt_and_exact_block(
 
 def test_generation_context_reserves_full_prompt_overhead() -> None:
     recipe = GenericTaskRecipe("summarization", language="pt-BR")
-    max_input_tokens = 4_000
+    # The procedural guidance and its complete demonstration are part of the
+    # measured overhead; leave enough room for them plus a truncated context.
+    max_input_tokens = 6_000
     request = recipe.build_request(
         Document(id="doc", title="Documento longo", text="A" * 5_000, source="test"),
         slot_id="slot-1",
