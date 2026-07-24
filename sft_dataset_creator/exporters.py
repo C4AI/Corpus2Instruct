@@ -9,6 +9,7 @@ from typing import Any
 
 from sft_dataset_creator.config import OutputConfig, ProjectConfig, load_config
 from sft_dataset_creator.models import SFTCandidate
+from sft_dataset_creator.prompts import DEFAULT_SFT_SYSTEM_PROMPT
 from sft_dataset_creator.quality import candidate_source_reference
 from sft_dataset_creator.registry import create, register
 from sft_dataset_creator.state import RunState
@@ -18,9 +19,12 @@ class MessagesExporter:
     name = "messages"
 
     def render(self, candidate: SFTCandidate) -> dict[str, Any]:
+        messages = [message.model_dump() for message in candidate.messages]
+        if not messages or messages[0]["role"] != "system":
+            messages.insert(0, {"role": "system", "content": DEFAULT_SFT_SYSTEM_PROMPT})
         return {
             "id": candidate.id,
-            "messages": [message.model_dump() for message in candidate.messages],
+            "messages": messages,
             **_metadata(candidate),
         }
 
@@ -150,7 +154,12 @@ def export_run(run_dir: str | Path, *, config: ProjectConfig | None = None) -> P
     source_dependent = [
         candidate.id
         for candidate in candidates
-        if candidate_source_reference(candidate.instruction, candidate.input, candidate.output)
+        if candidate_source_reference(
+            candidate.instruction,
+            candidate.input,
+            candidate.output,
+            *(message.content for message in candidate.messages),
+        )
     ]
     if source_dependent:
         preview = ", ".join(source_dependent[:10])

@@ -110,6 +110,13 @@ def unchunk_command(
     split_policy: Annotated[SplitPolicy, typer.Option("--split-policy", case_sensitive=False)] = SplitPolicy.TRAIN,
     source_split_column: Annotated[str, typer.Option("--source-split-column")] = "split",
     drop_columns: Annotated[str, typer.Option("--drop-columns", help="Comma-separated extra chunk metadata columns.")] = "token_count",
+    prefer_max_chunk_total: Annotated[
+        bool,
+        typer.Option(
+            "--prefer-max-chunk-total/--no-prefer-max-chunk-total",
+            help="Within each group, reconstruct only the rows with the largest chunk_total.",
+        ),
+    ] = False,
     max_groups: Annotated[int | None, typer.Option("--max-groups", min=1)] = None,
     rows_per_shard: Annotated[int, typer.Option("--rows-per-shard", min=1)] = 10_000,
     row_group_size: Annotated[int, typer.Option("--row-group-size", min=1)] = 1_000,
@@ -129,6 +136,7 @@ def unchunk_command(
         split_policy=split_policy,
         source_split_column=source_split_column,
         drop_columns=_parse_csv(drop_columns),
+        prefer_max_chunk_total=prefer_max_chunk_total,
         max_groups=max_groups,
     )
     try:

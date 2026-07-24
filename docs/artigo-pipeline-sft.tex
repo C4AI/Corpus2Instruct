@@ -234,8 +234,8 @@ A geracao foi realizada com um unico modelo local, executado por
 configuracao usou \texttt{tensor\_parallel\_size=4},
 \texttt{quantization=compressed-tensors}, \texttt{kv\_cache\_dtype=fp8},
 \texttt{max\_num\_batched\_tokens=16384}, temperatura 0,1, janela de contexto
-de 65.536 tokens, limite de entrada de 53.248 tokens, limite de saida de 4.096
-tokens e ate 32 requisicoes em voo. O uso de vLLM permite manter o gerador
+de 262.144 tokens, limite de entrada de 258.048 tokens, limite de saida de 4.096
+tokens e uma requisicao em voo. O uso de vLLM permite manter o gerador
 carregado entre rodadas e executar requisicoes em lote \citep{kwon2023vllm}.
 
 Cada requisicao contem um prompt de sistema fixo e um payload JSON com tipo de

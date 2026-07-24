@@ -52,6 +52,7 @@ def make_report(
             "expected_overlap": config.expected_overlap,
             "split_policy": str(config.split_policy),
             "drop_columns": list(config.drop_columns),
+            "prefer_max_chunk_total": config.prefer_max_chunk_total,
         },
         input_rows=input_rows,
         groups_seen=groups_seen,

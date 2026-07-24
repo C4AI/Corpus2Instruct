@@ -7,6 +7,7 @@ from sft_dataset_creator.config import (
     CompositionConfig,
     CorpusSelection,
     EvaluationConfig,
+    GenerationConfig,
     ProjectConfig,
     RuntimeConfig,
     load_config,
@@ -40,6 +41,17 @@ def test_quality_gates_cannot_be_disabled() -> None:
         CompositionConfig(grounding_required=False)
     with pytest.raises(ValidationError):
         EvaluationConfig(deterministic=False)
+
+
+def test_generation_token_budgets_must_fit_context_window() -> None:
+    with pytest.raises(ValidationError, match="input and output token budgets"):
+        GenerationConfig(
+            plugin="fake",
+            model="fake",
+            context_window=262_144,
+            max_input_tokens=258_049,
+            max_output_tokens=4_096,
+        )
 
 
 def test_legacy_store_model_io_maps_to_attempt_storage() -> None:

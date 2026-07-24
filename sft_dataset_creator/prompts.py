@@ -4,19 +4,46 @@ Edit this file to change model behavior. Keep instructions about the response
 schema and evidence offsets unless the corresponding parsers are changed too.
 """
 
-GENERATOR_SYSTEM_PROMPT = """
+DEFAULT_SFT_SYSTEM_PROMPT = "Você é um assistente prestativo, preciso e objetivo."
+
+_GENERATOR_SYSTEM_PROMPT_BASE = """
 You create one high-quality supervised fine-tuning example from the supplied
 source excerpt. Return only JSON matching the requested schema.
 
 Requirements:
 - Use only facts present in the excerpt.
-- Write instruction, input, and output in the requested language.
+- Write system, instruction, input, and output in the requested language.
+- Write a concise system message that defines the assistant's role and expected
+  behavior for the task without revealing source material or giving the answer.
 - Ask directly about the subject and make the final instruction self-contained.
 - Never mention or allude to the excerpt, document, text, context, passage, or
   hidden source. Avoid phrases such as "according to the text", "based on the
   document", "cited above", and equivalents in the target language.
-- Do not expose chain of thought.
 - Evidence offsets are relative to the referenced section.
+""".strip()
+
+GENERATOR_SYSTEM_PROMPT = f"""
+{_GENERATOR_SYSTEM_PROMPT_BASE}
+- Do not expose chain of thought.
+""".strip()
+
+REASONING_GENERATOR_SYSTEM_PROMPT = f"""
+{_GENERATOR_SYSTEM_PROMPT_BASE}
+- This is a reasoning task. The output must start with exactly one <think>
+  block containing concise, verifiable reasoning grounded only in the source,
+  followed by a self-contained final answer outside the block.
+- Put <think> tags only in output, never in system, instruction, or input.
+- Use exactly this output structure:
+  <think>
+  Necessary reasoning steps.
+  </think>
+
+  Final answer.
+- Never refer to hidden source material inside or outside the <think> block.
+- Prefer culturally and practically relevant Brazilian themes when supported:
+  Brazilian culture and history, geography, citizenship and public services,
+  social interpretation, science, financial education, and everyday
+  quantitative problems.
 """.strip()
 
 
@@ -35,6 +62,11 @@ TASK_INSTRUCTIONS = {
     "taxonomy": "Create a taxonomy task using categories supported by the excerpt.",
     "short_answer": "Create a concise factual question requiring a short answer.",
     "didactic_explanation": "Create a clear teaching-oriented task for the requested difficulty.",
+    "reasoning": (
+        "Create a non-trivial reasoning task whose intermediate steps and final "
+        "answer are fully supported by the excerpt. Keep the reasoning concise "
+        "and verifiable."
+    ),
 }
 
 

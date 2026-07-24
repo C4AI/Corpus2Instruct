@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Iterable
 
 from sft_dataset_creator.backends import BackendProcess
@@ -37,6 +38,50 @@ JUDGE_SCHEMA = {
         "issues": {"type": "array", "items": {"type": "string"}},
     },
 }
+
+_REASONING_OUTPUT = re.compile(
+    r"\A<think>\s*(?P<reasoning>.*?)\s*</think>\s*(?P<answer>.*)\Z",
+    re.DOTALL,
+)
+
+
+def _reasoning_format_issues(candidate: SFTCandidate) -> list[str]:
+    output = candidate.output.strip()
+    opening_count = output.count("<think>")
+    closing_count = output.count("</think>")
+    all_values = [
+        candidate.instruction,
+        candidate.input,
+        candidate.output,
+        *(message.content for message in candidate.messages),
+    ]
+    if candidate.task != "reasoning":
+        has_tags = any("<think>" in value or "</think>" in value for value in all_values)
+        return ["unexpected_reasoning_tags"] if has_tags else []
+    non_assistant_values = [
+        candidate.instruction,
+        candidate.input,
+        *(
+            message.content
+            for message in candidate.messages
+            if message.role != "assistant"
+        ),
+    ]
+    issues = (
+        ["misplaced_reasoning_tags"]
+        if any("<think>" in value or "</think>" in value for value in non_assistant_values)
+        else []
+    )
+    if opening_count != 1 or closing_count != 1:
+        return [*issues, "invalid_reasoning_format"]
+    match = _REASONING_OUTPUT.fullmatch(output)
+    if match is None:
+        return [*issues, "invalid_reasoning_format"]
+    if not match.group("reasoning").strip():
+        issues.append("empty_reasoning")
+    if not match.group("answer").strip():
+        issues.append("missing_final_answer")
+    return issues
 
 
 def _evidence_text(document: Document, candidate: SFTCandidate) -> tuple[list[str], list[str]]:
@@ -75,8 +120,14 @@ def deterministic_evaluation(
         issues.append("empty_instruction_or_output")
     if len(candidate.instruction) < 12:
         issues.append("instruction_too_short")
-    if candidate_source_reference(candidate.instruction, candidate.input, candidate.output):
+    if candidate_source_reference(
+        candidate.instruction,
+        candidate.input,
+        candidate.output,
+        *(message.content for message in candidate.messages),
+    ):
         issues.append("source_reference_in_candidate")
+    issues.extend(_reasoning_format_issues(candidate))
     fingerprint = candidate_fingerprint(candidate.instruction, candidate.input, candidate.output)
     if accepted_fingerprints is None:
         accepted_fingerprints = {
@@ -95,6 +146,11 @@ def deterministic_evaluation(
         "source_reference_in_candidate",
         "instruction_too_short",
         "duplicate_candidate",
+        "invalid_reasoning_format",
+        "empty_reasoning",
+        "missing_final_answer",
+        "unexpected_reasoning_tags",
+        "misplaced_reasoning_tags",
     }
     verdict = "reject" if critical.intersection(issues) else "accept"
     return EvaluationResult(

@@ -104,13 +104,24 @@ class FakeBackend:
             }
         else:
             marker = hashlib.sha256(f"{request.slot_id}:{request.document_id}".encode("utf-8")).hexdigest()[:20]
+            output = (
+                f"A grounded {request.task} answer for {request.document_id}. "
+                f"Deterministic test marker: {marker}."
+            )
+            if request.task == "reasoning":
+                output = (
+                    "<think>\n"
+                    "A evidência disponível sustenta diretamente a conclusão, "
+                    "sem exigir informações externas.\n"
+                    "</think>\n\n"
+                    f"Resposta fundamentada para {request.document_id}. "
+                    f"Marcador determinístico de teste: {marker}."
+                )
             payload = {
+                "system": "Você é um assistente prestativo que responde com precisão e concisão.",
                 "instruction": f"Complete this {request.task} task at {request.difficulty} difficulty.",
                 "input": "",
-                "output": (
-                    f"A grounded {request.task} answer for {request.document_id}. "
-                    f"Deterministic test marker: {marker}."
-                ),
+                "output": output,
                 "risk": "low",
                 "evidence": [
                     {"section_id": str(request.metadata.get("chunk_id") or "0"), "start": 0, "end": 24}

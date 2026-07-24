@@ -7,6 +7,9 @@ foi ajustado para o fluxo atual:
 - geracao com um unico modelo por run;
 - modelo local padrao: `google/gemma-4-31B-it-qat-w4a16-ct`;
 - vLLM local com `compressed-tensors` e FP8 no KV cache;
+- janela completa de 262.144 tokens no Gemma 4, com uma sequencia concorrente;
+- task `reasoning` em 15% da composicao padrao, com justificativa verificavel
+  em `<think>...</think>` e resposta final separada;
 - avaliacao automatica e deterministica, sem judge model;
 - exports `train`-only por padrao;
 - runs retomaveis por `run.db`, `plan.json` e `config.resolved.json`.

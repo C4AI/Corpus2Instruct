@@ -140,11 +140,11 @@ A geracao foi feita com um unico modelo local:
 - `quantization=compressed-tensors`;
 - `kv_cache_dtype=fp8`;
 - `max_num_batched_tokens=16384`;
-- janela de contexto: `65.536` tokens;
-- limite de entrada: `53.248` tokens;
+- janela de contexto: `262.144` tokens;
+- limite de entrada: `258.048` tokens;
 - limite de saida: `4.096` tokens;
 - temperatura: `0.1`;
-- maximo de requisicoes em voo: `32`.
+- maximo de requisicoes em voo: `1`.
 
 Cada requisicao enviada ao modelo contem:
 

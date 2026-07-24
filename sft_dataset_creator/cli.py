@@ -15,6 +15,7 @@ from rich.table import Table
 
 from sft_dataset_creator.audit import create_audit_sample, score_audit
 from sft_dataset_creator.config import (
+    BatchingConfig,
     CompositionConfig,
     CorpusSelection,
     DistributionConfig,
@@ -54,14 +55,23 @@ console = Console()
 
 
 DEFAULT_MODEL = "google/gemma-4-31B-it-qat-w4a16-ct"
+GEMMA_4_CONTEXT_WINDOW = 262_144
+GEMMA_4_MAX_INPUT_TOKENS = 258_048
+GEMMA_4_MAX_OUTPUT_TOKENS = 4_096
 DEFAULT_TASKS = {
-    "closed_qa": 0.25,
-    "summarization": 0.20,
-    "information_extraction": 0.20,
-    "concept_explanation": 0.20,
-    "classification": 0.15,
+    "closed_qa": 0.2125,
+    "summarization": 0.17,
+    "information_extraction": 0.17,
+    "concept_explanation": 0.17,
+    "classification": 0.1275,
+    "reasoning": 0.15,
 }
 DEFAULT_DIFFICULTIES = {"easy": 0.25, "medium": 0.50, "hard": 0.25}
+
+
+def _is_full_context_gemma_4(model: str) -> bool:
+    model_name = model.casefold()
+    return "gemma-4" in model_name and "31b" in model_name
 
 
 def _key_values(values: list[str], option: str) -> dict[str, Any]:
@@ -107,11 +117,30 @@ def _model_params(
     model_name = model.casefold()
     if "gemma-4" in model_name:
         params.setdefault("max_num_batched_tokens", 16_384)
+    if _is_full_context_gemma_4(model):
+        params.setdefault("max_num_seqs", 1)
+        params.setdefault("enable_chunked_prefill", True)
+        params.setdefault("enable_prefix_caching", True)
     if "gemma-4-31b" in model_name and "qat-w4a16-ct" in model_name:
         params.setdefault("tensor_parallel_size", 4)
         params.setdefault("quantization", "compressed-tensors")
         params.setdefault("kv_cache_dtype", "fp8")
     return params
+
+
+def _model_token_limits(model: str) -> tuple[int, int, int]:
+    if _is_full_context_gemma_4(model):
+        return (
+            GEMMA_4_CONTEXT_WINDOW,
+            GEMMA_4_MAX_INPUT_TOKENS,
+            GEMMA_4_MAX_OUTPUT_TOKENS,
+        )
+    defaults = GenerationConfig.model_fields
+    return (
+        int(defaults["context_window"].default),
+        int(defaults["max_input_tokens"].default),
+        int(defaults["max_output_tokens"].default),
+    )
 
 
 def _configure_cache_environment(cache_dir: Path) -> None:
@@ -223,6 +252,9 @@ def _direct_config(
     generator_plugin: str,
     model: str,
     generator_params: list[str],
+    context_window: int | None,
+    max_input_tokens: int | None,
+    max_output_tokens: int | None,
     formats: str,
     containers: str,
     train_split: float,
@@ -261,10 +293,22 @@ def _direct_config(
         model=model,
         cache_dir=cache_dir,
     )
+    default_context_window, default_max_input_tokens, default_max_output_tokens = (
+        _model_token_limits(model)
+    )
+    gemma_batching = _is_full_context_gemma_4(model)
     generation = GenerationConfig(
         plugin=generator_plugin,
         model=model,
         params=generation_params,
+        context_window=context_window or default_context_window,
+        max_input_tokens=max_input_tokens or default_max_input_tokens,
+        max_output_tokens=max_output_tokens or default_max_output_tokens,
+        batching=(
+            BatchingConfig(max_inflight_requests=1)
+            if gemma_batching
+            else BatchingConfig()
+        ),
     )
     task_weights = _weights(task_values, DEFAULT_TASKS, "--task")
     unknown_tasks = sorted(set(task_weights) - set(TASK_INSTRUCTIONS))
@@ -574,6 +618,18 @@ def run_command(
         list[str],
         typer.Option("--generator-param", help="Repeat backend-specific KEY=VALUE"),
     ] = [],
+    context_window: Annotated[
+        int | None,
+        typer.Option("--context-window", min=1, help="Total model context window in tokens"),
+    ] = None,
+    max_input_tokens: Annotated[
+        int | None,
+        typer.Option("--max-input-tokens", min=1, help="Maximum input tokens per request"),
+    ] = None,
+    max_output_tokens: Annotated[
+        int | None,
+        typer.Option("--max-output-tokens", min=1, help="Maximum generated tokens per request"),
+    ] = None,
     formats: Annotated[str, typer.Option("--formats", help="Comma-separated output views")] = "messages,prompt_completion,alpaca",
     containers: Annotated[str, typer.Option("--containers", help="Comma-separated jsonl/parquet containers")] = "jsonl",
     train_split: Annotated[float, typer.Option("--train-split", min=0.0, max=1.0)] = 1.0,
@@ -630,6 +686,9 @@ def run_command(
             generator_plugin=generator_plugin,
             model=model,
             generator_params=generator_params,
+            context_window=context_window,
+            max_input_tokens=max_input_tokens,
+            max_output_tokens=max_output_tokens,
             formats=formats,
             containers=containers,
             train_split=train_split,

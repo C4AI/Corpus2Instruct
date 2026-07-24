@@ -39,6 +39,10 @@ em `GenerationRequest`. Um backend retorna JSON estruturado. Um evaluator opera
 sobre `SFTCandidate`. Um exporter converte exemplos aceitos para uma visao final
 do dataset.
 
+A task `reasoning` usa uma mensagem `assistant` no formato
+`<think>raciocinio verificavel</think>` seguida de uma resposta final fora da
+tag. As demais tasks rejeitam essas tags.
+
 ## Backends
 
 Backends inclusos:
@@ -70,10 +74,14 @@ tensor_parallel_size=4
 quantization=compressed-tensors
 kv_cache_dtype=fp8
 max_num_batched_tokens=16384
+max_num_seqs=1
 download_dir=<cache>/models
 ```
 
 Esse e o perfil principal para a maquina 4x RTX 4000 Ada.
+Ele usa uma janela de 262.144 tokens, com ate 258.048 tokens de entrada e
+4.096 tokens de saida. A concorrencia inicial e limitada a uma sequencia para
+priorizar a alocacao da janela completa na KV cache.
 
 ## Planejamento
 

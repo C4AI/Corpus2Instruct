@@ -25,7 +25,15 @@ def test_fake_backend_executes_and_resumes(project_config, tmp_path) -> None:
     report = execute_plan(plan, project_config, run_dir=run_dir)
     assert report.status == "completed"
     assert report.accepted_examples == 4
-    assert (run_dir / "exports" / "messages" / "train.jsonl").exists()
+    messages_path = run_dir / "exports" / "messages" / "train.jsonl"
+    assert messages_path.exists()
+    first_row = json.loads(messages_path.read_text(encoding="utf-8").splitlines()[0])
+    assert [message["role"] for message in first_row["messages"]] == [
+        "system",
+        "user",
+        "assistant",
+    ]
+    assert first_row["messages"][0]["content"].startswith("Você é um assistente")
 
     second = execute_plan(plan, project_config, run_dir=run_dir)
     assert second.attempted_examples == report.attempted_examples

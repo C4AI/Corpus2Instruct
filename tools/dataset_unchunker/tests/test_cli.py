@@ -13,6 +13,7 @@ def write_fixture(path: Path) -> None:
     rows = [
         {
             "doc_id": "doc-1",
+            "metadata": {"id": "doc-1"},
             "record_id": None,
             "title": "One",
             "text": "abcdef",
@@ -22,6 +23,7 @@ def write_fixture(path: Path) -> None:
         },
         {
             "doc_id": "doc-1",
+            "metadata": {"id": "doc-1"},
             "record_id": None,
             "title": "One",
             "text": "defghi",
@@ -31,6 +33,7 @@ def write_fixture(path: Path) -> None:
         },
         {
             "doc_id": "doc-bad",
+            "metadata": {"id": "doc-bad"},
             "record_id": None,
             "title": "Bad",
             "text": "orphan",
@@ -40,6 +43,7 @@ def write_fixture(path: Path) -> None:
         },
         {
             "doc_id": "doc-single",
+            "metadata": {"id": "doc-single"},
             "record_id": "single-row-id",
             "title": "Single",
             "text": "complete",
@@ -69,7 +73,7 @@ def test_cli_writes_parquet_report_and_quarantine(tmp_path) -> None:
             "--chunk-total-column",
             "chunk_total",
             "--group-id-column",
-            "doc_id",
+            "metadata.id",
             "--strategy",
             "text-overlap",
             "--max-overlap",

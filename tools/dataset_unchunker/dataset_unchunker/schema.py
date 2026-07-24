@@ -34,6 +34,7 @@ class UnchunkConfig:
     split_policy: SplitPolicy = SplitPolicy.TRAIN
     source_split_column: str = "split"
     drop_columns: tuple[str, ...] = ("token_count",)
+    prefer_max_chunk_total: bool = False
     max_groups: int | None = None
 
     def validate(self) -> None:

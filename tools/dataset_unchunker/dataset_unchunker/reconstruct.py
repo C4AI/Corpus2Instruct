@@ -58,6 +58,24 @@ def _validate_and_sort_chunks(rows: list[dict[str, Any]], config: UnchunkConfig)
     return [row for _index, row in sorted(indexed, key=lambda item: item[0])]
 
 
+def _prefer_max_chunk_total_rows(rows: list[dict[str, Any]], config: UnchunkConfig) -> list[dict[str, Any]]:
+    totals = [(_as_int(row.get(config.chunk_total_column), config.chunk_total_column), row) for row in rows]
+    if not totals:
+        return rows
+    max_total = max(total for total, _row in totals)
+    selected = [row for total, row in totals if total == max_total]
+    deduped: dict[int, dict[str, Any]] = {}
+    for row in selected:
+        index = _as_int(row.get(config.chunk_index_column), config.chunk_index_column)
+        existing = deduped.get(index)
+        if existing is None:
+            deduped[index] = row
+            continue
+        if existing.get(config.text_column) != row.get(config.text_column):
+            return selected
+    return list(deduped.values())
+
+
 def _find_overlap_sequence(left: list[int], right: list[int], max_overlap: int, expected: int | None) -> int | None:
     limit = min(max_overlap, len(left), len(right))
     if expected is not None:
@@ -187,7 +205,8 @@ def reconstruct_group(
     tokenizer: TokenizerLike | None = None,
 ) -> ReconstructedGroup | QuarantineEntry:
     try:
-        sorted_rows = _validate_and_sort_chunks(rows, config)
+        candidate_rows = _prefer_max_chunk_total_rows(rows, config) if config.prefer_max_chunk_total else rows
+        sorted_rows = _validate_and_sort_chunks(candidate_rows, config)
         texts = [str(row.get(config.text_column) or "") for row in sorted_rows]
         strategy = config.resolved_strategy
         token_count: int | None = None

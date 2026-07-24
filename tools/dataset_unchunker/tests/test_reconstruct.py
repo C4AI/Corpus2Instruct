@@ -105,6 +105,23 @@ def test_inconsistent_chunk_total_is_quarantined() -> None:
     assert "inconsistent" in result.details["error"]
 
 
+def test_prefer_max_chunk_total_discards_singleton_duplicate_chunks() -> None:
+    result = reconstruct_group(
+        "doc-1",
+        [
+            {"doc_id": "doc-1", "text": "abcdef", "chunk_index": 0, "chunk_total": 2},
+            {"doc_id": "doc-1", "text": "defghi", "chunk_index": 1, "chunk_total": 2},
+            {"doc_id": "doc-1", "text": "abcdef", "chunk_index": 0, "chunk_total": 1},
+            {"doc_id": "doc-1", "text": "defghi", "chunk_index": 0, "chunk_total": 1},
+        ],
+        config(strategy=Strategy.TEXT_OVERLAP, max_overlap=3, prefer_max_chunk_total=True),
+    )
+
+    assert not isinstance(result, QuarantineEntry)
+    assert result.row["text"] == "abcdefghi"
+    assert result.row["source_chunk_count"] == 2
+
+
 def test_conflicting_metadata_is_reported_and_omitted() -> None:
     result = reconstruct_group(
         "doc-1",

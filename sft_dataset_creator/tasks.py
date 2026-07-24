@@ -11,15 +11,21 @@ from sft_dataset_creator.models import (
     GenerationRequest,
     SFTCandidate,
 )
-from sft_dataset_creator.prompts import GENERATOR_SYSTEM_PROMPT, TASK_INSTRUCTIONS
+from sft_dataset_creator.prompts import (
+    DEFAULT_SFT_SYSTEM_PROMPT,
+    GENERATOR_SYSTEM_PROMPT,
+    REASONING_GENERATOR_SYSTEM_PROMPT,
+    TASK_INSTRUCTIONS,
+)
 from sft_dataset_creator.registry import register
 
 
 CANDIDATE_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["instruction", "input", "output", "evidence", "risk"],
+    "required": ["system", "instruction", "input", "output", "evidence", "risk"],
     "properties": {
+        "system": {"type": "string", "minLength": 1},
         "instruction": {"type": "string"},
         "input": {"type": "string"},
         "output": {"type": "string"},
@@ -131,6 +137,12 @@ class GenericTaskRecipe:
         self.name = name
         self.language = language
 
+    @property
+    def generator_system_prompt(self) -> str:
+        if self.name == "reasoning":
+            return REASONING_GENERATOR_SYSTEM_PROMPT
+        return GENERATOR_SYSTEM_PROMPT
+
     def build_request(
         self,
         document: Document,
@@ -194,7 +206,7 @@ class GenericTaskRecipe:
 
     def _prompt_without_context(self, document: Document, difficulty: str) -> str:
         user = self._user_payload(document, difficulty, "", True)
-        return f"{GENERATOR_SYSTEM_PROMPT}\n{json.dumps(user, ensure_ascii=False)}"
+        return f"{self.generator_system_prompt}\n{json.dumps(user, ensure_ascii=False)}"
 
     def _request(
         self,
@@ -211,7 +223,7 @@ class GenericTaskRecipe:
             task=self.name,
             difficulty=difficulty,
             messages=[
-                ChatMessage(role="system", content=GENERATOR_SYSTEM_PROMPT),
+                ChatMessage(role="system", content=self.generator_system_prompt),
                 ChatMessage(role="user", content=json.dumps(user, ensure_ascii=False)),
             ],
             response_schema=CANDIDATE_SCHEMA,
@@ -243,6 +255,7 @@ class GenericTaskRecipe:
         instruction = str(payload.get("instruction") or "").strip()
         input_text = str(payload.get("input") or "").strip()
         output = str(payload.get("output") or "").strip()
+        system = str(payload.get("system") or DEFAULT_SFT_SYSTEM_PROMPT).strip()
         user_content = instruction if not input_text else f"{instruction}\n\nContext:\n{input_text}"
         return SFTCandidate(
             id=f"{slot_id}-a{attempt}",
@@ -257,6 +270,7 @@ class GenericTaskRecipe:
             input=input_text,
             output=output,
             messages=[
+                ChatMessage(role="system", content=system),
                 ChatMessage(role="user", content=user_content),
                 ChatMessage(role="assistant", content=output),
             ],

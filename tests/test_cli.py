@@ -3,13 +3,36 @@ from __future__ import annotations
 import json
 import os
 
+import pytest
 from typer.testing import CliRunner
 
-from sft_dataset_creator.cli import DEFAULT_MODEL, _configure_cache_environment, _model_params, app
+from sft_dataset_creator.cli import (
+    DEFAULT_TASKS,
+    DEFAULT_MODEL,
+    GEMMA_4_CONTEXT_WINDOW,
+    GEMMA_4_MAX_INPUT_TOKENS,
+    GEMMA_4_MAX_OUTPUT_TOKENS,
+    _configure_cache_environment,
+    _model_params,
+    _model_token_limits,
+    app,
+)
 from sft_dataset_creator.config import save_config
 
 
 runner = CliRunner()
+
+
+def test_default_task_mix_includes_reasoning() -> None:
+    assert DEFAULT_TASKS == {
+        "closed_qa": 0.2125,
+        "summarization": 0.17,
+        "information_extraction": 0.17,
+        "concept_explanation": 0.17,
+        "classification": 0.1275,
+        "reasoning": 0.15,
+    }
+    assert sum(DEFAULT_TASKS.values()) == pytest.approx(1.0)
 
 
 def test_cli_validate_and_schema(project_config, tmp_path) -> None:
@@ -48,7 +71,20 @@ def test_gemma_vllm_defaults_use_31b_qat_fp8_kv_cache(tmp_path) -> None:
     assert params["quantization"] == "compressed-tensors"
     assert params["kv_cache_dtype"] == "fp8"
     assert params["max_num_batched_tokens"] == 16_384
+    assert params["max_num_seqs"] == 1
+    assert params["enable_chunked_prefill"] is True
+    assert params["enable_prefix_caching"] is True
     assert params["download_dir"] == str((tmp_path / "models").resolve())
+    assert _model_token_limits(DEFAULT_MODEL) == (
+        GEMMA_4_CONTEXT_WINDOW,
+        GEMMA_4_MAX_INPUT_TOKENS,
+        GEMMA_4_MAX_OUTPUT_TOKENS,
+    )
+
+
+def test_non_gemma_models_keep_generic_token_limits() -> None:
+    assert _model_token_limits("example/model") == (65_536, 53_248, 4_096)
+    assert _model_token_limits("google/gemma-4-e4b-it") == (65_536, 53_248, 4_096)
 
 
 def test_explicit_gemma_vllm_batch_size_wins(tmp_path) -> None:
@@ -92,11 +128,17 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
             "--model",
             "fake-generator",
             "--task",
-            "closed_qa=1",
+            "reasoning=1",
             "--difficulty",
             "easy=1",
             "--generator-param",
             "custom=true",
+            "--context-window",
+            "8192",
+            "--max-input-tokens",
+            "6144",
+            "--max-output-tokens",
+            "2048",
             "--smoke-models",
             "--run-dir",
             str(run_dir),
@@ -108,9 +150,19 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
     resolved = json.loads((run_dir / "config.resolved.json").read_text(encoding="utf-8"))
     assert resolved["source"]["params"]["path"] == str(corpus_path)
     assert resolved["target"]["examples"] == 4
+    assert resolved["generation"]["context_window"] == 8_192
+    assert resolved["generation"]["max_input_tokens"] == 6_144
+    assert resolved["generation"]["max_output_tokens"] == 2_048
     assert resolved["generation"]["params"]["custom"] is True
     assert resolved["evaluation"]["llm"] is None
-    assert resolved["composition"]["tasks"]["weights"] == {"closed_qa": 1.0}
+    assert resolved["composition"]["tasks"]["weights"] == {"reasoning": 1.0}
+    alpaca_row = json.loads(
+        (run_dir / "exports" / "alpaca" / "train.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()[0]
+    )
+    assert alpaca_row["output"].startswith("<think>")
+    assert "</think>\n\n" in alpaca_row["output"]
     resumed = runner.invoke(app, ["run", "--resume", str(run_dir)])
     assert resumed.exit_code == 0, resumed.output
 

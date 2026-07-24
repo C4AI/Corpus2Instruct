@@ -8,14 +8,23 @@ from dataset_unchunker.loaders import INTERNAL_SOURCE_SPLIT
 from dataset_unchunker.schema import QuarantineEntry, UnchunkConfig
 
 
+def get_nested(row: dict[str, Any], path: str, default: Any = None) -> Any:
+    value: Any = row
+    for part in path.split("."):
+        if not isinstance(value, dict) or part not in value:
+            return default
+        value = value[part]
+    return value
+
+
 def group_id_for(row: dict[str, Any], config: UnchunkConfig) -> str:
     if config.group_id_column:
-        return str(row.get(config.group_id_column, ""))
-    return "|".join(str(row.get(column, "")) for column in config.group_by)
+        return str(get_nested(row, config.group_id_column, ""))
+    return "|".join(str(get_nested(row, column, "")) for column in config.group_by)
 
 
 def validate_required_columns(row: dict[str, Any], config: UnchunkConfig) -> None:
-    missing = sorted(column for column in config.required_columns if column not in row)
+    missing = sorted(column for column in config.required_columns if get_nested(row, column) is None)
     if missing:
         raise ValueError(f"missing required columns: {', '.join(missing)}")
 

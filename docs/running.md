@@ -168,13 +168,18 @@ tensor_parallel_size=4
 quantization=compressed-tensors
 kv_cache_dtype=fp8
 max_num_batched_tokens=16384
+max_num_seqs=1
 download_dir=<cache>/models
 ```
 
-Parametros opcionais para experimentar throughput:
+O perfil usa `context_window=262144`, `max_input_tokens=258048` e
+`max_output_tokens=4096`. Esses limites podem ser substituidos com
+`--context-window`, `--max-input-tokens` e `--max-output-tokens`.
+
+Parametros opcionais para experimentar throughput depois de validar a memoria:
 
 ```bash
---generator-param max_num_seqs=16
+--generator-param max_num_seqs=2
 --generator-param enable_chunked_prefill=true
 --generator-param enable_prefix_caching=true
 --generator-param gpu_memory_utilization=0.92
@@ -237,6 +242,7 @@ TASK_ARGS=(
   --task didactic_explanation=1
   --task fact_checking=1
   --task information_extraction=1
+  --task reasoning=1
   --task rewrite=1
   --task short_answer=1
   --task structured_extraction=1
@@ -257,7 +263,7 @@ Calibracao com 5.000 documentos, mantendo 14 slots por documento:
 ```bash
 export CALIB_DOCS=5000
 export CALIB_EXAMPLES=$((CALIB_DOCS * 14))
-export CALIB_RUN_DIR="runs/wiki-ptbr-extract-calib-5kdocs-14tasks"
+export CALIB_RUN_DIR="runs/wiki-ptbr-extract-calib-5kdocs-15tasks"
 
 .venv/bin/sft-dataset run \
   --dataset "$DATASET_ID" \
@@ -292,7 +298,7 @@ export CALIB_RUN_DIR="runs/wiki-ptbr-extract-calib-5kdocs-14tasks"
 Run principal:
 
 ```bash
-export RUN_DIR="runs/wiki-ptbr-extract-20pct-14tasks"
+export RUN_DIR="runs/wiki-ptbr-extract-20pct-15tasks"
 
 .venv/bin/sft-dataset run \
   --dataset "$DATASET_ID" \

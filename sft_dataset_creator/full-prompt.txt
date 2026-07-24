@@ -1,0 +1,10 @@
+[
+  {
+    "role": "system",
+    "content": "You create one high-quality supervised fine-tuning example from the supplied\nsource excerpt. Return only JSON matching the requested schema.\n\nRequirements:\n- Use only facts present in the excerpt.\n- Write instruction, input, and output in the requested language.\n- Ask directly about the subject and make the final instruction self-contained.\n- Never mention or allude to the excerpt, document, text, context, passage, or\n  hidden source. Avoid phrases such as \"according to the text\", \"based on the\n  document\", \"cited above\", and equivalents in the target language.\n- Do not expose chain of thought.\n- Evidence offsets are relative to the referenced section."
+  },
+  {
+    "role": "user",
+    "content": "{\"task\":\"summarization\",\"language\":\"pt-BR\",\"difficulty\":\"medium\",\"task_guidance\":\"Create a focused summarization task preserving the excerpt's important facts.\",\"document_id\":\"doc-123\",\"title\":\"Título do documento\",\"context_truncated\":false,\"source_excerpt\":\"Trecho-fonte usado para gerar o exemplo SFT.\"}"
+  }
+]
