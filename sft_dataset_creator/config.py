@@ -2,10 +2,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
+from sft_dataset_creator.prompts import CANONICAL_TASKS as _PROMPT_CANONICAL_TASKS
+
+
+CANONICAL_TASKS = tuple(_PROMPT_CANONICAL_TASKS)
+DOCUMENT_TASK_MATRIX = "document_task_matrix"
 
 
 class ConfigModel(BaseModel):
@@ -75,6 +89,10 @@ class TargetConfig(ConfigModel):
         if self.chunk_overlap_characters >= self.chunk_size_characters:
             raise ValueError("chunk overlap must be smaller than chunk size")
         return self
+
+
+class MatrixTargetConfig(ConfigModel):
+    max_attempts_per_slot: int = Field(default=3, ge=1)
 
 
 class CompositionConfig(ConfigModel):
@@ -221,13 +239,18 @@ class ProjectConfig(ConfigModel):
     output: OutputConfig = Field(default_factory=OutputConfig)
     runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)
     publish: PublishConfig = Field(default_factory=PublishConfig)
+    _canonical_source_payload: dict[str, Any] | None = PrivateAttr(default=None)
 
     def canonical_json(self) -> str:
-        payload = self.model_dump(mode="json")
+        payload = (
+            deepcopy(self._canonical_source_payload)
+            if self._canonical_source_payload is not None
+            else self.model_dump(mode="json")
+        )
         target = payload["target"]
-        if self.target.chunk_size_characters == 8_000:
+        if target.get("chunk_size_characters") == 8_000:
             target.pop("chunk_size_characters", None)
-        if self.target.chunk_overlap_characters == 400:
+        if target.get("chunk_overlap_characters") == 400:
             target.pop("chunk_overlap_characters", None)
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
@@ -235,27 +258,98 @@ class ProjectConfig(ConfigModel):
     def config_hash(self) -> str:
         return hashlib.sha256(self.canonical_json().encode("utf-8")).hexdigest()
 
+    def model_copy(
+        self,
+        *,
+        update: dict[str, Any] | None = None,
+        deep: bool = False,
+    ) -> "ProjectConfig":
+        copied = super().model_copy(update=update, deep=deep)
+        if update:
+            copied._canonical_source_payload = None
+        return copied
 
-def load_config(path: str | Path) -> ProjectConfig:
+
+class MatrixProjectConfig(ConfigModel):
+    planning_mode: Literal["document_task_matrix"] = DOCUMENT_TASK_MATRIX
+    name: str
+    language: Literal["pt-BR"] = "pt-BR"
+    profile: str | None = None
+    source: SourceConfig
+    selection: CorpusSelection
+    target: MatrixTargetConfig = Field(default_factory=MatrixTargetConfig)
+    task_names: list[str] = Field(default_factory=lambda: list(CANONICAL_TASKS))
+    generation: GenerationConfig
+    evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
+    output: OutputConfig = Field(default_factory=OutputConfig)
+    runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)
+    publish: PublishConfig = Field(default_factory=PublishConfig)
+
+    @field_validator("task_names")
+    @classmethod
+    def validate_task_names(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("matrix planning requires at least one task")
+        normalized = [str(name).strip() for name in value]
+        if any(not name for name in normalized):
+            raise ValueError("matrix task names cannot be empty")
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("matrix task names must be unique")
+        unknown = sorted(set(normalized) - set(CANONICAL_TASKS))
+        if unknown:
+            raise ValueError(f"unknown matrix task name(s): {', '.join(unknown)}")
+        selected = set(normalized)
+        return [name for name in CANONICAL_TASKS if name in selected]
+
+    def canonical_json(self) -> str:
+        return json.dumps(
+            self.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+
+    @property
+    def config_hash(self) -> str:
+        return hashlib.sha256(self.canonical_json().encode("utf-8")).hexdigest()
+
+
+AnyProjectConfig = ProjectConfig | MatrixProjectConfig
+
+
+def load_config(path: str | Path) -> AnyProjectConfig:
     config_path = Path(path)
     try:
         payload = json.loads(config_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError(f"invalid JSON configuration at {config_path}: {exc}") from exc
-    return ProjectConfig.model_validate(payload)
+    if payload.get("planning_mode") == DOCUMENT_TASK_MATRIX:
+        return MatrixProjectConfig.model_validate(payload)
+    config = ProjectConfig.model_validate(payload)
+    config._canonical_source_payload = deepcopy(payload)
+    return config
 
 
-def save_config(config: ProjectConfig, path: str | Path) -> Path:
+def save_config(config: AnyProjectConfig, path: str | Path) -> Path:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(config.model_dump_json(indent=2), encoding="utf-8")
+    if isinstance(config, ProjectConfig) and config._canonical_source_payload is not None:
+        payload = config._canonical_source_payload
+        serialized = json.dumps(payload, ensure_ascii=False, indent=2)
+    else:
+        serialized = config.model_dump_json(indent=2)
+        if isinstance(config, ProjectConfig):
+            config._canonical_source_payload = config.model_dump(mode="json")
+    target.write_text(serialized, encoding="utf-8")
     return target
 
 
 def write_config_schema(path: str | Path) -> Path:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(ProjectConfig.model_json_schema(), indent=2), encoding="utf-8")
+    target.write_text(
+        json.dumps(TypeAdapter(AnyProjectConfig).json_schema(), indent=2),
+        encoding="utf-8",
+    )
     return target
 
 

@@ -1,246 +1,213 @@
 # Arquitetura
 
-Este documento descreve como o `sft-dataset-creator` organiza uma run de SFT.
-Para comandos por tipo de maquina, veja [running.md](running.md).
+O fluxo atual do `sft-dataset-creator` usa um plano v3 identificado por
+`planning_mode=document_task_matrix`. Planos v1/v2 continuam carregando por um
+ramo legado e não são migrados implicitamente.
 
-## Contratos publicos
+## Visão geral
 
-A superficie Python principal e composta por:
+```text
+source scan
+  -> seleção determinística de documentos
+  -> produto cartesiano documentos × tasks
+  -> requests independentes com documento completo
+  -> parse e validação Pydantic estrita
+  -> avaliação determinística
+  -> accepted | skipped | retry
+  -> checkpoints e exports somente de accepted
+```
 
-- `ProjectConfig`
-- `BatchingConfig`
-- `BatchGenerationResult`
-- `load_config`
-- `build_plan`
-- `execute_plan`
-- `tune_project`
-- `export_run`
-- `publish_run`
+`run.db` é a fonte transacional da verdade para a execução. `plan.json` registra
+identidade e totais derivados; ele não substitui a contagem real de slots no
+banco.
 
-Os registros sao modelos Pydantic estritos. Chaves desconhecidas falham cedo,
-antes de qualquer chamada a modelo.
+## Configuração e compatibilidade
 
-A CLI `sft-dataset run` monta um `ProjectConfig` diretamente a partir das
-opcoes de linha de comando. O arquivo `config.resolved.json` e um artefato de
-execucao, nao um arquivo que o usuario precise escrever manualmente.
+Há duas variantes:
 
-## Extensoes
+- configuração legada, usada por planos v1/v2, com `target.examples`,
+  composição ponderada, limites por documento e reservas;
+- configuração matricial, com marcador explícito
+  `planning_mode=document_task_matrix`, lista de tasks e tentativas por par.
 
-Os pontos de extensao sao entry points Python:
+O loader faz dispatch pelo marcador. A variante legada não recebe defaults v3,
+preservando seu JSON canônico e seu hash. Retomadas antigas mantêm exatamente a
+semântica com que foram planejadas.
 
-- `sft_dataset_creator.sources`
-- `sft_dataset_creator.tasks`
-- `sft_dataset_creator.backends`
-- `sft_dataset_creator.evaluators`
-- `sft_dataset_creator.exporters`
+## Planejamento matricial
 
-Um source emite `Document`. Uma task transforma um slot planejado e um documento
-em `GenerationRequest`. Um backend retorna JSON estruturado. Um evaluator opera
-sobre `SFTCandidate`. Um exporter converte exemplos aceitos para uma visao final
-do dataset.
+O planner v3:
 
-A task `reasoning` usa uma mensagem `assistant` no formato
-`<think>raciocinio verificavel</think>` seguida de uma resposta final fora da
-tag. As demais tasks rejeitam essas tags.
+1. normaliza e filtra o corpus;
+2. exige seleção por contagem ou fração;
+3. marca todos os documentos selecionados como `primary`;
+4. ordena documentos deterministicamente;
+5. para cada documento, emite uma task de cada vez na ordem canônica;
+6. atribui uma dificuldade a cada slot, na rotação determinística
+   25% `easy`, 50% `medium`, 25% `hard`;
+7. verifica quantidade e unicidade de cada `(document_id, task)`;
+8. grava snapshot, banco, config, plano e manifesto.
+
+Para `D` documentos e `T` tasks:
+
+```text
+slots = planned_pairs = initial_requests = D × T
+max_requests = planned_pairs × max_attempts
+```
+
+Não há reserva, substituição de documento nem multiplicação por dificuldade.
+Não existe índice SQL `UNIQUE(document_id, task)` global, porque ele poderia
+invalidar bancos legados com outra semântica; a unicidade é validada pelo
+planner v3.
+
+`plan.json` registra:
+
+- `version=3`;
+- `planning_mode=document_task_matrix`;
+- `task_names`;
+- `tasks_per_document`;
+- `planned_pairs`;
+- `initial_requests`;
+- `max_requests`.
+
+## Documento e orçamento de contexto
+
+No plano v3, o snapshot preserva todas as seções, IDs e offsets do documento.
+O engine não seleciona um chunk por slot. A task renderiza todas as seções no
+`source_excerpt` oculto e usa o contador de tokens do backend para respeitar
+`generation.max_input_tokens`.
+
+- documento inteiro cabe: `context_truncated=false`;
+- orçamento exige corte: `context_truncated=true`, mantendo o prefixo máximo
+  verificável por seção.
+
+`source_excerpt` existe apenas no prompt de geração. Quando uma task exige
+passagem, premissa ou contexto visível, o payload validado contém esse estímulo
+e o user final o recebe explicitamente. Referências deícticas à fonte oculta
+continuam proibidas.
+
+## Tasks e payload discriminado
+
+As 25 tasks compartilham uma resposta discriminada:
+
+```json
+{"applicable": false, "reason": "insufficient_source_support"}
+```
+
+ou um payload completo com `applicable=true`. Cada task possui schema e modelo
+Pydantic estritos. O mesmo modelo que produz o JSON Schema para o backend
+valida novamente a resposta recebida; structured output do backend não é
+tratado como prova de validade.
+
+Os validadores cobrem:
+
+- enums com full match e sem coerção;
+- número, ordem e unicidade de alternativas;
+- resposta pertencente ao conjunto permitido;
+- evidências e quotes literais por alternativa;
+- passagens/contextos visíveis copiados da fonte;
+- resposta extrativa como span contíguo e não vazio;
+- causalidade explicitamente evidenciada;
+- âncora brasileira na task cultural;
+- exatamente `system`, `user`, `assistant`;
+- ausência de `<think>` nas 24 tasks comuns;
+- bloco `<think>` e resposta final em `reasoning`;
+- ausência de referência à fonte oculta.
+
+As falsas hipóteses controladas de entailment/fact verification aparecem como
+estímulos do user, não como afirmações factuais do assistant.
+
+## Evidências
+
+Uma evidência final contém:
+
+- `document_id`;
+- `section_id`;
+- `start`;
+- `end`;
+- `quote`.
+
+O quote deve existir literalmente na seção. Quando o modelo fornece quote
+literal com offsets imprecisos, o parser pode localizar o quote na seção e
+materializar offsets corretos; quotes ausentes ou não literais são rejeitados.
+Alternativas preservam sua associação própria com evidências no payload de
+metadados, além dos spans usados pelo avaliador comum.
+
+## Estado e idempotência
+
+Estados de slot:
+
+- `pending`: elegível para chamada;
+- `accepted`: candidato terminal exportável;
+- `skipped`: terminal sem candidato;
+- `exhausted`: derivado de `pending` com tentativas esgotadas.
+
+`pending_slots` consulta apenas `pending`. Gravar um skip registra, na mesma
+transação, tentativa, backend/modelo, motivo e estado terminal. Checkpoints
+deduplicam por candidato/formato/split. Na retomada:
+
+1. candidatos gerados e ainda não avaliados são avaliados;
+2. `accepted` e `skipped` nunca são chamados novamente;
+3. o próximo attempt de um slot continua no mesmo `(document_id, task)`.
+
+Falhas de uma célula não interrompem o processamento dos demais pares. Uma run
+é `completed` quando `accepted + skipped == planned_pairs`; se houver slot
+esgotado, termina `partial`.
 
 ## Backends
 
-Backends inclusos:
+| Backend | Uso |
+| --- | --- |
+| `fake` | testes CPU/CI e injeção determinística de falhas |
+| `openai_compatible` | endpoint HTTP de chat completions |
+| `vllm_local` | modelo local em subprocesso isolado |
 
-| Backend | Uso | Observacao |
-| --- | --- | --- |
-| `fake` | testes CPU/CI | nao chama LLM real |
-| `openai_compatible` | API externa | usa chat completions HTTP |
-| `vllm_local` | GPU local | usa vLLM em subprocesso isolado |
+O fake implementa os 25 contratos, span extrativo literal, skip forçado e
+falhas/rejeições por tentativa. Ele não substitui o smoke real.
 
-O backend local com vLLM encaminha parametros via `--generator-param`, incluindo:
-
-- `tensor_parallel_size`
-- `gpu_memory_utilization`
-- `quantization`
-- `kv_cache_dtype`
-- `max_num_seqs`
-- `max_num_batched_tokens`
-- `enable_chunked_prefill`
-- `enable_prefix_caching`
-- `download_dir`
-- `kv_cache_memory_bytes`
-- `cpu_offload_gb`
-
-Para o modelo padrao `google/gemma-4-31B-it-qat-w4a16-ct`, a CLI aplica:
+O preset do Gemma 4 31B QAT mantém:
 
 ```text
+max_model_len=262144
+max_input_tokens=258048
+max_output_tokens=4096
 tensor_parallel_size=4
 quantization=compressed-tensors
 kv_cache_dtype=fp8
-max_num_batched_tokens=16384
 max_num_seqs=1
-download_dir=<cache>/models
+enable_chunked_prefill=true
+max_inflight_requests=1
 ```
 
-Esse e o perfil principal para a maquina 4x RTX 4000 Ada.
-Ele usa uma janela de 262.144 tokens, com ate 258.048 tokens de entrada e
-4.096 tokens de saida. A concorrencia inicial e limitada a uma sequencia para
-priorizar a alocacao da janela completa na KV cache.
+O backend persiste sua identidade em cada tentativa, inclusive em slots
+`skipped`.
 
-## Planejamento
+## Avaliação e exports
 
-O planejamento nao chama modelo. Ele:
+Depois da validação específica da task, o avaliador aplica defesa em
+profundidade: roles, campos vazios, evidências, offsets, duplicatas, tags de
+reasoning e referências ocultas.
 
-1. carrega a fonte Hugging Face ou local;
-2. normaliza registros em `Document`;
-3. aplica filtros de perfil, por exemplo `wikipedia_ptbr`;
-4. valida IDs unicos;
-5. seleciona documentos por contagem ou fracao;
-6. cria chunks deterministico de texto;
-7. distribui tarefas e dificuldades;
-8. grava `plan.json`, `corpus-index.jsonl` e `corpus-selected.jsonl`.
+Somente `accepted_candidates()` alimenta:
 
-`plan.json` e amarrado a `config.resolved.json` por SHA-256. A execucao rejeita
-um plano se a config resolvida nao bater com o hash do plano.
+- checkpoints;
+- `messages`;
+- `prompt_completion`;
+- `alpaca`.
 
-## Chunking
+`generation_info.json` registra tasks habilitadas, pares planejados, aceitos e
+pulados. `report.json` inclui:
 
-Cada request de geracao recebe um chunk planejado, nao o documento inteiro. Isso
-controla custo de contexto e mantem offsets de evidencia verificaveis.
+- `planned_pairs`;
+- `accepted_examples`;
+- `skipped_pairs`;
+- `exhausted_pairs`;
+- `attempted_calls`;
+- skips por task;
+- skips por motivo.
 
-Parametros relevantes:
-
-- `--chunk-size`, default `8000`
-- `--chunk-overlap`, default `400`
-
-Se uma run precisa reduzir memoria ou latencia, diminuir `--chunk-size` costuma
-ser mais seguro do que alterar prompt ou schema.
-
-## Execucao
-
-`run.db` e a fonte transacional da verdade. Ele guarda slots, tentativas,
-respostas, avaliacoes e exemplos aceitos.
-
-O motor executa rodadas:
-
-1. identifica slots pendentes;
-2. monta requests da rodada;
-3. envia requests ao backend de geracao;
-4. grava candidatos gerados;
-5. aplica avaliacao deterministica;
-6. aceita, rejeita ou marca para nova tentativa;
-7. repete ate atingir a meta ou esgotar limites.
-
-Em vLLM local, o gerador fica carregado entre rodadas. Nao ha segundo modelo de
-avaliacao, portanto nao ha troca de checkpoint na GPU.
-
-## Avaliacao deterministica
-
-O fluxo atual removeu judge LLM. A avaliacao e sempre automatica e
-deterministica.
-
-Gates principais:
-
-- instrucao e resposta nao vazias;
-- tamanho minimo de instrucao;
-- evidencia presente;
-- offsets de evidencia validos;
-- quote consistente quando fornecida;
-- rejeicao de referencias ao texto oculto, como "de acordo com o texto";
-- rejeicao de duplicatas normalizadas;
-- validacao final no exporter para impedir vazamento de fonte oculta.
-
-Campos legados ainda existem para compatibilidade:
-
-- `EvaluationConfig.llm`
-- `RoutingConfig`
-- `AcceptanceConfig`
-- `llm_judged_examples`
-- `llm_judge_coverage`
-- `semantic_judge_configured`
-
-Mesmo se uma config antiga contiver `evaluation.llm`, o engine ignora esse campo.
-Os relatorios novos devem indicar `llm_judged_examples=0` e
-`semantic_judge_configured=false`.
-
-## Retomada
-
-Uma run interrompida pode ser retomada com:
-
-```bash
-sft-dataset run --resume runs/<run-id>
-```
-
-Na retomada, tentativas ja geradas e ainda nao avaliadas sao avaliadas antes de
-novas chamadas de geracao. Slots aceitos nao sao regenerados.
-
-## Limites e parciais
-
-Os limites principais sao:
-
-- `--max-attempts`, tentativas por slot;
-- `--attempt-multiplier`, limite global de tentativas;
-- `--reserve-fraction`, documentos extras para substituicao;
-- `--same-document-attempts`, quantas tentativas usam o documento original antes
-  de recorrer a reserva.
-
-Se a meta nao for atingida, a run termina como `partial`. Os artefatos continuam
-uteis para diagnostico, mas publicacao direta e bloqueada pela CLI.
-
-## Exports
-
-Views inclusas:
-
-- `messages`
-- `prompt_completion`
-- `alpaca`
-
-Container padrao:
-
-- `jsonl`
-
-Splits padrao:
-
-```text
-train=1.0
-validation=0.0
-test=0.0
-```
-
-O exporter remove arquivos stale de splits desabilitados e grava
-`generation_info.json` com gerador, evaluator deterministico e hash da config.
-
-## Auditoria manual
-
-`audit-sample` cria uma amostra cega de exemplos avaliados pelo sistema.
-`audit-score` compara os rotulos humanos com as decisoes deterministicas.
-
-O campo `llm_route_rate` pode aparecer no relatorio de auditoria por
-compatibilidade, mas no fluxo atual deve permanecer em zero.
-
-## Doctor e smoke
-
-`collect_doctor_report` verifica:
-
-- versao Python e plataforma;
-- GPUs via `nvidia-smi`;
-- plugins disponiveis;
-- pacotes instalados;
-- permissao de escrita em caminhos;
-- compatibilidade basica entre `tensor_parallel_size` e GPUs detectadas.
-
-Com `--smoke-models`, a CLI carrega apenas o gerador configurado e solicita uma
-resposta JSON minima. Isso valida o caminho de modelo sem iniciar uma run grande.
-
-## Tuning
-
-`tune_project` otimiza somente a etapa de geracao. Ele compara perfis sequencial
-e async, ajustando parametros como:
-
-- `max_num_seqs`
-- `max_num_batched_tokens`
-- `gpu_memory_utilization`
-- `enable_chunked_prefill`
-- `enable_prefix_caching`
-
-Como tuning carrega o modelo e executa requests reais, deve ser usado na maquina
-alvo.
+Progresso e dashboard usam slots finalizados (`accepted + skipped`) sobre o
+total real do banco.
 
 ## Estrutura de uma run
 
@@ -250,25 +217,25 @@ runs/<run-id>/
   manifest.json
   plan.json
   corpus-index.jsonl
-  corpus-selected.jsonl
+  corpus-selected/
+    documents-000000.jsonl
   run.db
+  progress.json
   report.json
+  checkpoints/
   exports/
-    messages/train.jsonl
-    prompt_completion/train.jsonl
-    alpaca/train.jsonl
 ```
 
-`manifest.json` registra ambiente, plugins, pacotes e GPUs. `report.json`
-resume status, contagens, metricas de geracao, tokens e deficits.
+## Extensões
 
-## Sequencia recomendada
+Entry points públicos:
 
-1. Validar o pipeline com backend `fake`.
-2. Rodar smoke real com `--smoke-models`.
-3. Rodar uma amostra intermediaria.
-4. Inspecionar exemplos aceitos.
-5. Ajustar prompts, composicao ou parametros de batching.
-6. Rodar a meta final.
-7. Criar auditoria manual.
-8. Publicar somente depois de revisao.
+- `sft_dataset_creator.sources`;
+- `sft_dataset_creator.tasks`;
+- `sft_dataset_creator.backends`;
+- `sft_dataset_creator.evaluators`;
+- `sft_dataset_creator.exporters`.
+
+Uma extensão de task deve respeitar a interface de request, payload aplicável
+ou inaplicável e candidato com três roles. A ordem canônica das built-ins não é
+derivada da ordenação alfabética do registro.

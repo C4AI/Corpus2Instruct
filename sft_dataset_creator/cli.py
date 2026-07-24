@@ -16,17 +16,17 @@ from rich.table import Table
 from sft_dataset_creator.audit import create_audit_sample, score_audit
 from sft_dataset_creator.config import (
     BatchingConfig,
-    CompositionConfig,
+    CANONICAL_TASKS,
     CorpusSelection,
-    DistributionConfig,
+    DOCUMENT_TASK_MATRIX,
     EvaluationConfig,
     GenerationConfig,
+    MatrixProjectConfig,
+    MatrixTargetConfig,
     OutputConfig,
-    ProjectConfig,
     RuntimeConfig,
     SourceConfig,
     SplitConfig,
-    TargetConfig,
     load_config,
     write_config_schema,
 )
@@ -37,7 +37,6 @@ from sft_dataset_creator.checkpoints import CheckpointWriter
 from sft_dataset_creator.planner import build_plan, load_plan
 from sft_dataset_creator.preflight import count_preflight
 from sft_dataset_creator.publisher import publish_run
-from sft_dataset_creator.prompts import TASK_INSTRUCTIONS
 from sft_dataset_creator.registry import available_plugins
 from sft_dataset_creator.state import RunState
 from sft_dataset_creator.tuning import tune_project
@@ -58,15 +57,7 @@ DEFAULT_MODEL = "google/gemma-4-31B-it-qat-w4a16-ct"
 GEMMA_4_CONTEXT_WINDOW = 262_144
 GEMMA_4_MAX_INPUT_TOKENS = 258_048
 GEMMA_4_MAX_OUTPUT_TOKENS = 4_096
-DEFAULT_TASKS = {
-    "closed_qa": 0.2125,
-    "summarization": 0.17,
-    "information_extraction": 0.17,
-    "concept_explanation": 0.17,
-    "classification": 0.1275,
-    "reasoning": 0.15,
-}
-DEFAULT_DIFFICULTIES = {"easy": 0.25, "medium": 0.50, "hard": 0.25}
+DEFAULT_TASKS = CANONICAL_TASKS
 
 
 def _is_full_context_gemma_4(model: str) -> bool:
@@ -87,19 +78,24 @@ def _key_values(values: list[str], option: str) -> dict[str, Any]:
     return parsed
 
 
-def _weights(values: list[str], defaults: dict[str, float], option: str) -> dict[str, float]:
+def _task_filter(values: list[str]) -> list[str]:
     if not values:
-        return defaults
-    parsed: dict[str, float] = {}
-    for value in values:
-        name, separator, raw = value.partition("=")
-        if not name.strip():
-            raise typer.BadParameter(f"{option} requires a non-empty name")
-        try:
-            parsed[name.strip()] = float(raw) if separator else 1.0
-        except ValueError as exc:
-            raise typer.BadParameter(f"{option} weights must be numeric: {value}") from exc
-    return parsed
+        return list(CANONICAL_TASKS)
+    selected: set[str] = set()
+    for raw_value in values:
+        value = raw_value.strip()
+        if not value:
+            raise typer.BadParameter("--task requires a non-empty NAME")
+        if "=" in value:
+            raise typer.BadParameter(
+                "--task is a filter and accepts NAME only; weighted NAME=WEIGHT values are not supported"
+            )
+        if value in selected:
+            raise typer.BadParameter(f"duplicate --task value: {value}")
+        if value not in CANONICAL_TASKS:
+            raise typer.BadParameter(f"unknown --task value: {value}")
+        selected.add(value)
+    return [name for name in CANONICAL_TASKS if name in selected]
 
 
 def _model_params(
@@ -217,11 +213,10 @@ def _source_config_from_options(
     )
 
 
-def _direct_config(
+def _matrix_direct_config(
     *,
     dataset: str,
     dataset_revision: str | None,
-    examples: int,
     name: str | None,
     language: str,
     source_plugin: str,
@@ -239,16 +234,8 @@ def _direct_config(
     selection_fraction: float | None,
     seed: int,
     profile: str | None,
-    per_document_minimum: int,
-    per_document_maximum: int,
-    reserve_fraction: float,
-    same_document_attempts: int,
     max_attempts_per_slot: int,
-    max_total_attempt_multiplier: float,
-    chunk_size: int,
-    chunk_overlap: int,
     task_values: list[str],
-    difficulty_values: list[str],
     generator_plugin: str,
     model: str,
     generator_params: list[str],
@@ -262,13 +249,15 @@ def _direct_config(
     test_split: float,
     store_model_io: bool,
     fail_on_partial: bool,
-) -> ProjectConfig:
-    if document_count is not None and selection_fraction is not None:
-        raise typer.BadParameter("use only one of --documents or --selection-fraction")
+) -> MatrixProjectConfig:
+    if (document_count is None) == (selection_fraction is None):
+        raise typer.BadParameter(
+            "provide exactly one of --documents or --selection-fraction"
+        )
     selection = (
         CorpusSelection(count=document_count, seed=seed)
         if document_count is not None
-        else CorpusSelection(fraction=selection_fraction if selection_fraction is not None else 1.0, seed=seed)
+        else CorpusSelection(fraction=selection_fraction, seed=seed)
     )
     source_config = _source_config_from_options(
         dataset=dataset,
@@ -310,32 +299,17 @@ def _direct_config(
             else BatchingConfig()
         ),
     )
-    task_weights = _weights(task_values, DEFAULT_TASKS, "--task")
-    unknown_tasks = sorted(set(task_weights) - set(TASK_INSTRUCTIONS))
-    if unknown_tasks:
-        raise typer.BadParameter(f"unknown --task value(s): {', '.join(unknown_tasks)}")
-    return ProjectConfig(
+    return MatrixProjectConfig(
+        planning_mode=DOCUMENT_TASK_MATRIX,
         name=name or _project_name(dataset),
         language=language,
         profile=profile,
         source=source_config,
         selection=selection,
-        target=TargetConfig(
-            examples=examples,
-            per_document={"minimum": per_document_minimum, "maximum": per_document_maximum},
-            reserve_fraction=reserve_fraction,
-            same_document_attempts=same_document_attempts,
+        target=MatrixTargetConfig(
             max_attempts_per_slot=max_attempts_per_slot,
-            max_total_attempt_multiplier=max_total_attempt_multiplier,
-            chunk_size_characters=chunk_size,
-            chunk_overlap_characters=chunk_overlap,
         ),
-        composition=CompositionConfig(
-            tasks=DistributionConfig(weights=task_weights),
-            difficulties=DistributionConfig(
-                weights=_weights(difficulty_values, DEFAULT_DIFFICULTIES, "--difficulty")
-            ),
-        ),
+        task_names=_task_filter(task_values),
         generation=generation,
         evaluation=EvaluationConfig(),
         output=OutputConfig(
@@ -454,12 +428,17 @@ def plan_command(
     table.add_column("Run")
     table.add_column("Documents")
     table.add_column("Reserve")
-    table.add_column("Examples")
+    table.add_column("Planned pairs")
+    planned_total = (
+        plan.planned_pairs
+        if plan.planned_pairs is not None
+        else int(plan.estimates.get("planned_examples", 0))
+    )
     table.add_row(
         plan.run_id,
         str(plan.estimates["selected_documents"]),
         str(plan.estimates["reserve_documents"]),
-        str(len(plan.slots)),
+        str(planned_total),
     )
     console.print(table)
     console.print(f"[green]Plan written:[/green] {root / 'plan.json'}")
@@ -489,21 +468,25 @@ def preflight_command(
     document_count: Annotated[int | None, typer.Option("--documents", min=1)] = None,
     selection_fraction: Annotated[float | None, typer.Option("--selection-fraction", min=0.0, max=1.0)] = None,
     profile: Annotated[str | None, typer.Option("--profile")] = None,
-    per_document_minimum: Annotated[int, typer.Option("--per-document-min", min=0)] = 1,
-    per_document_maximum: Annotated[int, typer.Option("--per-document-max", min=1)] = 3,
+    task_values: Annotated[
+        list[str],
+        typer.Option("--task", help="Repeat NAME to filter the canonical task list"),
+    ] = [],
+    max_attempts: Annotated[int, typer.Option("--max-attempts", min=1)] = 3,
     progress_every: Annotated[
         int,
         typer.Option("--progress-every", min=0, help="Print scanned/eligible counters every N rows; 0 disables"),
     ] = 100_000,
     shell: Annotated[bool, typer.Option("--shell", help="Print only shell-compatible KEY=VALUE lines")] = False,
 ) -> None:
-    """Count eligible documents and compute examples for a large direct run."""
-    if document_count is not None and selection_fraction is not None:
-        raise typer.BadParameter("use only one of --documents or --selection-fraction")
+    """Count eligible documents and derive the document-task matrix volume."""
+    if (document_count is None) == (selection_fraction is None):
+        raise typer.BadParameter(
+            "provide exactly one of --documents or --selection-fraction"
+        )
     if selection_fraction is not None and selection_fraction <= 0.0:
         raise typer.BadParameter("--selection-fraction must be greater than zero")
-    if per_document_minimum > per_document_maximum:
-        raise typer.BadParameter("--per-document-min cannot exceed --per-document-max")
+    task_names = _task_filter(task_values)
     _configure_cache_environment(cache_dir)
     source_config = _source_config_from_options(
         dataset=dataset,
@@ -531,8 +514,8 @@ def preflight_command(
         profile=profile,
         document_count=document_count,
         selection_fraction=selection_fraction,
-        per_document_minimum=per_document_minimum,
-        per_document_maximum=per_document_maximum,
+        task_names=task_names,
+        max_attempts=max_attempts,
         progress_every=progress_every,
         progress_callback=progress_callback,
     )
@@ -541,13 +524,12 @@ def preflight_command(
         f"TOTAL_ROWS={result.total_rows}",
         f"ELIGIBLE_DOCS={result.eligible_documents}",
         f"SELECTED_DOCS={result.selected_documents}",
-        f"PER_DOCUMENT_MIN={result.per_document_minimum}",
-        f"PER_DOCUMENT_MAX={result.per_document_maximum}",
-        f"MINIMUM_EXAMPLES={result.minimum_examples}",
-        f"MAXIMUM_EXAMPLES={result.maximum_examples}",
+        f"TASK_COUNT={result.task_count}",
+        f"TASKS_PER_DOCUMENT={result.tasks_per_document}",
+        f"PLANNED_PAIRS={result.planned_pairs}",
+        f"INITIAL_REQUESTS={result.initial_requests}",
+        f"MAX_REQUESTS={result.max_requests}",
     ]
-    if result.recommended_examples is not None:
-        lines.append(f"RECOMMENDED_EXAMPLES={result.recommended_examples}")
     if shell:
         console.print("\n".join(lines))
         return
@@ -558,12 +540,11 @@ def preflight_command(
     table.add_row("Total rows", str(result.total_rows))
     table.add_row("Eligible documents", str(result.eligible_documents))
     table.add_row("Selected documents", str(result.selected_documents))
-    table.add_row("Per-document minimum", str(result.per_document_minimum))
-    table.add_row("Per-document maximum", str(result.per_document_maximum))
-    table.add_row("Minimum examples", str(result.minimum_examples))
-    table.add_row("Maximum examples", str(result.maximum_examples))
-    if result.recommended_examples is not None:
-        table.add_row("Recommended --examples", str(result.recommended_examples))
+    table.add_row("Task count", str(result.task_count))
+    table.add_row("Tasks per document", str(result.tasks_per_document))
+    table.add_row("Planned pairs", str(result.planned_pairs))
+    table.add_row("Initial requests", str(result.initial_requests))
+    table.add_row("Maximum requests", str(result.max_requests))
     console.print(table)
     console.print(Panel("\n".join(lines), title="Shell variables"))
 
@@ -578,9 +559,8 @@ def run_command(
         str | None,
         typer.Option("--dataset-revision", help="Pinned Hugging Face commit, tag, or branch"),
     ] = None,
-    examples: Annotated[int | None, typer.Option("--examples", min=1, help="Final SFT example count")] = None,
     name: Annotated[str | None, typer.Option("--name", help="Project name; derived from the dataset by default")] = None,
-    language: Annotated[str, typer.Option("--language")] = "en",
+    language: Annotated[str, typer.Option("--language")] = "pt-BR",
     source_plugin: Annotated[str, typer.Option("--source", help="huggingface or local")] = "huggingface",
     subset: Annotated[str | None, typer.Option("--subset")] = None,
     split: Annotated[str, typer.Option("--split")] = "train",
@@ -596,21 +576,10 @@ def run_command(
     selection_fraction: Annotated[float | None, typer.Option("--selection-fraction", min=0.0, max=1.0)] = None,
     seed: Annotated[int, typer.Option("--seed")] = 42,
     profile: Annotated[str | None, typer.Option("--profile")] = None,
-    per_document_minimum: Annotated[int, typer.Option("--per-document-min", min=0)] = 1,
-    per_document_maximum: Annotated[int, typer.Option("--per-document-max", min=1)] = 3,
-    reserve_fraction: Annotated[float, typer.Option("--reserve-fraction", min=0.0, max=0.99)] = 0.25,
-    same_document_attempts: Annotated[int, typer.Option("--same-document-attempts", min=1)] = 2,
     max_attempts_per_slot: Annotated[int, typer.Option("--max-attempts", min=1)] = 3,
-    max_total_attempt_multiplier: Annotated[float, typer.Option("--attempt-multiplier", min=1.0)] = 2.0,
-    chunk_size: Annotated[int, typer.Option("--chunk-size", min=500)] = 8_000,
-    chunk_overlap: Annotated[int, typer.Option("--chunk-overlap", min=0)] = 400,
     task_values: Annotated[
         list[str],
-        typer.Option("--task", help="Repeat NAME=WEIGHT; defaults to the built-in task mix"),
-    ] = [],
-    difficulty_values: Annotated[
-        list[str],
-        typer.Option("--difficulty", help="Repeat NAME=WEIGHT; defaults to easy/medium/hard"),
+        typer.Option("--task", help="Repeat NAME to filter the canonical task list"),
     ] = [],
     generator_plugin: Annotated[str, typer.Option("--generator-plugin")] = "vllm_local",
     model: Annotated[str, typer.Option("--model")] = DEFAULT_MODEL,
@@ -650,12 +619,9 @@ def run_command(
     if supplied != 1:
         raise typer.BadParameter("provide exactly one of --dataset, --plan, or --resume")
     if dataset is not None:
-        if examples is None:
-            raise typer.BadParameter("--examples is required with --dataset")
-        value = _direct_config(
+        value = _matrix_direct_config(
             dataset=dataset,
             dataset_revision=dataset_revision,
-            examples=examples,
             name=name,
             language=language,
             source_plugin=source_plugin,
@@ -673,16 +639,8 @@ def run_command(
             selection_fraction=selection_fraction,
             seed=seed,
             profile=profile,
-            per_document_minimum=per_document_minimum,
-            per_document_maximum=per_document_maximum,
-            reserve_fraction=reserve_fraction,
-            same_document_attempts=same_document_attempts,
             max_attempts_per_slot=max_attempts_per_slot,
-            max_total_attempt_multiplier=max_total_attempt_multiplier,
-            chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap,
             task_values=task_values,
-            difficulty_values=difficulty_values,
             generator_plugin=generator_plugin,
             model=model,
             generator_params=generator_params,
@@ -716,7 +674,16 @@ def run_command(
         dataset_plan = build_plan(value, run_dir=run_dir)
         root = Path(dataset_plan.corpus_snapshot).parent
     attach_environment(root, report)
-    target_total = int(dataset_plan.estimates.get("planned_examples", value.target.examples))
+    target_total = (
+        int(dataset_plan.planned_pairs)
+        if dataset_plan.planned_pairs is not None
+        else int(
+            dataset_plan.estimates.get(
+                "planned_examples",
+                getattr(value.target, "examples", 0),
+            )
+        )
+    )
     progress = Progress(
         SpinnerColumn(),
         TextColumn("{task.description}"),
@@ -733,11 +700,12 @@ def run_command(
         elif kind == "evaluation_started":
             progress.update(task_id, description=f"Evaluating {payload['candidates']} candidates")
         elif kind == "round_finished":
+            completed = int(payload["accepted"]) + int(payload.get("skipped", 0))
             progress.update(
                 task_id,
-                completed=payload["accepted"],
+                completed=completed,
                 description=(
-                    f"Round {payload['round']}: {payload['accepted']}/{payload['target']} accepted "
+                    f"Round {payload['round']}: {completed}/{payload['target']} terminal "
                     f"({payload.get('attempted', 0)} attempts)"
                 ),
             )
@@ -777,11 +745,24 @@ def _print_status(run_dir: Path) -> None:
         deficits = state.deficits()
         shards = state.checkpoint_shards()
     table = Table(title=f"Run status: {run_dir.name}")
-    for column in ("Target", "Accepted", "Attempted", "Rejected", "Errors", "Pending", "Exhausted", "Shards"):
+    for column in (
+        "Target",
+        "Finalized",
+        "Accepted",
+        "Skipped",
+        "Attempted",
+        "Rejected",
+        "Errors",
+        "Pending",
+        "Exhausted",
+        "Shards",
+    ):
         table.add_column(column)
     table.add_row(
         str(counts["target"]),
+        str(counts["finalized"]),
         str(counts["accepted"]),
+        str(counts["skipped"]),
         str(counts["attempted"]),
         str(counts["rejected"]),
         str(counts["errors"]),
@@ -790,6 +771,11 @@ def _print_status(run_dir: Path) -> None:
         str(len(shards)),
     )
     console.print(table)
+    console.print(
+        f"Finalized={counts['finalized']} "
+        f"Accepted={counts['accepted']} "
+        f"Skipped={counts['skipped']}"
+    )
     if deficits:
         console.print_json(json.dumps(deficits))
 

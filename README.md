@@ -1,34 +1,30 @@
 # sft-dataset-creator
 
-`sft-dataset-creator` e uma biblioteca e CLI para planejar, gerar, avaliar,
-exportar e publicar datasets sinteticos de SFT com rastreabilidade. O projeto
-foi ajustado para o fluxo atual:
-
-- geracao com um unico modelo por run;
-- modelo local padrao: `google/gemma-4-31B-it-qat-w4a16-ct`;
-- vLLM local com `compressed-tensors` e FP8 no KV cache;
-- janela completa de 262.144 tokens no Gemma 4, com uma sequencia concorrente;
-- task `reasoning` em 15% da composicao padrao, com justificativa verificavel
-  em `<think>...</think>` e resposta final separada;
-- avaliacao automatica e deterministica, sem judge model;
-- exports `train`-only por padrao;
-- runs retomaveis por `run.db`, `plan.json` e `config.resolved.json`.
-
-## Fluxo
+`sft-dataset-creator` planeja, gera, valida e exporta datasets sintéticos de
+SFT com rastreabilidade por documento, task e evidência. Novas execuções usam o
+plano matricial v3:
 
 ```text
-source scan -> deterministic plan -> continuous batched generation
-            -> chunked document context -> deterministic quality gates
-            -> grouped exports -> optional audit -> optional Hub publication
+documentos selecionados × tasks habilitadas
 ```
 
-Cada run salva a configuracao resolvida, snapshot do corpus, plano imutavel,
-ledger SQLite, relatorio e exports finais. Se a execucao cair, `run --resume`
-continua dos slots ainda nao aceitos.
+Cada par recebe exatamente um slot inicial e uma requisição independente.
+Retentativas permanecem no mesmo documento e na mesma task. Uma task sem
+suporte suficiente pode encerrar seu slot como `skipped`; erros técnicos,
+schema inválido e rejeições de qualidade usam até `--max-attempts`.
 
-## Instalacao
+O fluxo atual inclui:
 
-Ambiente base para desenvolvimento, testes, fontes locais e Hugging Face:
+- 25 tasks built-in habilitadas por padrão;
+- exatamente as roles `system`, `user` e `assistant` nos candidatos aceitos;
+- validação Pydantic estrita depois da resposta do backend;
+- documento completo no prompt, limitado apenas pelo orçamento real de tokens;
+- Gemma 4 31B QAT local em quatro GPUs, com janela de 262.144 tokens;
+- avaliação determinística, checkpoints e retomada idempotente;
+- exports `messages`, `prompt_completion` e `alpaca` somente de candidatos
+  aceitos.
+
+## Instalação
 
 ```bash
 python -m venv .venv
@@ -37,281 +33,214 @@ python -m pip install -U pip
 python -m pip install -e '.[dev,hf]'
 ```
 
-Para inferencia local com GPU/vLLM:
+Para inferência local:
 
 ```bash
 python -m pip install -e '.[dev,hf,local]'
 ```
 
-Para backend HTTP compativel com OpenAI:
+Para backend HTTP compatível com OpenAI:
 
 ```bash
 python -m pip install -e '.[dev,hf,openai]'
 ```
 
-## Escolha do modo de execucao
+## As 25 tasks
 
-Use este quadro como decisao rapida:
+Na ordem canônica:
 
-| Maquina | Backend recomendado | Uso |
-| --- | --- | --- |
-| CPU ou notebook sem GPU | `fake` | testar pipeline, planner, exports e auditoria sem custo de modelo |
-| Sem GPU, com API externa | `openai_compatible` | gerar dados reais chamando um endpoint HTTP |
-| 1 GPU ou pouca VRAM | `vllm_local` com modelo menor | smoke real local, batches pequenos, menor throughput |
-| 4x RTX 4000 Ada ou equivalente | `vllm_local` padrao | caminho principal com Gemma 31B QAT e FP8 KV cache |
+1. `definition`
+2. `closed_qa`
+3. `summarization`
+4. `information_extraction`
+5. `comparison`
+6. `classification`
+7. `timeline`
+8. `rewrite`
+9. `concept_explanation`
+10. `structured_extraction`
+11. `fact_checking`
+12. `taxonomy`
+13. `short_answer`
+14. `didactic_explanation`
+15. `reasoning`
+16. `multiple_choice_exact`
+17. `binary_qa_exact`
+18. `textual_entailment`
+19. `semantic_similarity`
+20. `extractive_qa`
+21. `causal_multiple_choice`
+22. `brazilian_cultural_choice`
+23. `fact_verification_exact`
+24. `sentiment_exact`
+25. `intent_classification`
 
-O default da CLI e otimizado para a maquina com 4 GPUs:
+`reasoning` é a única task que permite um bloco `<think>...</think>`, seguido
+da resposta final. As outras 24 rejeitam essas tags. Tasks de resposta exata
+aceitam somente o label contratado, sem prefixo, pontuação ou explicação.
+
+## Execução direta
+
+É obrigatório escolher exatamente um mecanismo de volume:
+
+- `--documents N`; ou
+- `--selection-fraction F`.
+
+Não existe `--examples` no planejamento matricial. O total inicial é derivado:
 
 ```text
-model=google/gemma-4-31B-it-qat-w4a16-ct
-tensor_parallel_size=4
-quantization=compressed-tensors
-kv_cache_dtype=fp8
-max_num_batched_tokens=16384
-download_dir=<cache>/models
+planned_pairs = selected_documents × tasks_per_document
+max_requests = planned_pairs × max_attempts
 ```
 
-Esses parametros sao aplicados automaticamente quando o backend e
-`vllm_local` e o modelo e o Gemma 31B QAT acima. Qualquer valor passado com
-`--generator-param KEY=VALUE` tem prioridade.
-
-## Smoke recomendado na maquina 4x RTX 4000 Ada
-
-Antes de uma run grande, rode um smoke pequeno com carregamento real do modelo:
-
-```bash
-.venv/bin/sft-dataset run \
-  --dataset costadev00/wiki-brazil \
-  --examples 20 \
-  --documents 20 \
-  --language pt-BR \
-  --id-field __row_index__ \
-  --profile wikipedia_ptbr \
-  --smoke-models \
-  --run-dir runs/wiki-brazil-smoke-20
-```
-
-`--smoke-models` carrega o checkpoint e envia uma requisicao JSON curta antes
-do planejamento. Use em smoke e pre-producao; em retomadas pequenas, pode omitir
-para economizar tempo.
-
-## Run maior na maquina 4x RTX 4000 Ada
-
-Exemplo com 1.000 exemplos finais, mantendo os defaults do Gemma 31B QAT:
-
-```bash
-.venv/bin/sft-dataset run \
-  --dataset costadev00/wiki-brazil \
-  --examples 1000 \
-  --documents 1500 \
-  --language pt-BR \
-  --id-field __row_index__ \
-  --profile wikipedia_ptbr \
-  --run-dir runs/wiki-brazil-1000
-```
-
-Notas:
-
-- `--examples` e o numero final de exemplos aceitos no dataset.
-- `--documents` limita quantos documentos entram no snapshot da run.
-- `--profile wikipedia_ptbr` filtra namespaces, redirects, desambiguacao e
-  textos muito curtos.
-- o split padrao e `train=1.0`, portanto os exports geram apenas `train.jsonl`.
-- a avaliacao e deterministica-only; nao existe segundo modelo de avaliacao.
-
-## Maquina com 1 GPU ou pouca VRAM
-
-O Gemma 31B QAT foi pensado para a nossa maquina multi-GPU. Em uma unica GPU,
-prefira um modelo menor e reduza o lote:
-
-```bash
-.venv/bin/sft-dataset run \
-  --dataset costadev00/wiki-brazil \
-  --examples 50 \
-  --documents 80 \
-  --language pt-BR \
-  --id-field __row_index__ \
-  --profile wikipedia_ptbr \
-  --model <modelo-menor-instruct> \
-  --generator-param tensor_parallel_size=1 \
-  --generator-param max_num_seqs=4 \
-  --generator-param max_num_batched_tokens=4096 \
-  --generator-param gpu_memory_utilization=0.90 \
-  --generator-param enable_chunked_prefill=true \
-  --generator-param enable_prefix_caching=true \
-  --run-dir runs/wiki-brazil-small-gpu
-```
-
-Se o modelo escolhido nao usa `compressed-tensors`, nao passe
-`quantization=compressed-tensors`. Se houver OOM, reduza primeiro
-`max_num_batched_tokens`, depois `max_num_seqs`, e por fim `--chunk-size`.
-
-## CPU ou teste sem modelo
-
-Para validar rapidamente planner, SQLite, avaliacao deterministica e exports:
-
-```bash
-.venv/bin/sft-dataset run \
-  --dataset costadev00/wiki-brazil \
-  --examples 20 \
-  --documents 20 \
-  --language pt-BR \
-  --id-field __row_index__ \
-  --profile wikipedia_ptbr \
-  --generator-plugin fake \
-  --model fake-generator \
-  --run-dir runs/wiki-brazil-fake-smoke
-```
-
-Esse modo nao mede qualidade de linguagem; ele serve para testar o encadeamento
-do projeto.
-
-## API externa sem GPU
-
-Use `openai_compatible` para apontar para um endpoint HTTP que implemente chat
-completions. O nome do modelo e os parametros dependem do servidor usado:
-
-```bash
-export OPENAI_API_KEY=<sua-chave>
-
-.venv/bin/sft-dataset run \
-  --dataset costadev00/wiki-brazil \
-  --examples 100 \
-  --documents 150 \
-  --language pt-BR \
-  --id-field __row_index__ \
-  --profile wikipedia_ptbr \
-  --generator-plugin openai_compatible \
-  --model <modelo-do-endpoint> \
-  --generator-param base_url=https://api.openai.com/v1 \
-  --generator-param api_key_env=OPENAI_API_KEY \
-  --run-dir runs/wiki-brazil-api-100
-```
-
-Para servidores locais compativeis, troque `base_url` para o endpoint local.
-
-## Fontes locais
-
-JSONL local:
+Smoke rápido com backend fake e todas as tasks:
 
 ```bash
 .venv/bin/sft-dataset run \
   --dataset data/corpus.jsonl \
   --source local \
   --source-format jsonl \
-  --examples 100 \
+  --documents 2 \
+  --language pt-BR \
   --generator-plugin fake \
   --model fake-generator \
-  --run-dir runs/local-fake
+  --run-dir runs/local-matrix-fake
 ```
 
-Campos comuns podem ser remapeados:
+Para filtrar tasks, repita nomes sem pesos:
 
 ```bash
---id-field id --text-field text --title-field title --sections-field sections
+--task closed_qa --task extractive_qa --task reasoning
 ```
 
-Formatos suportados para fonte local: JSONL/NDJSON, JSON e Parquet.
+O filtro é normalizado para a ordem canônica. Valores `NAME=WEIGHT`, nomes
+duplicados e nomes desconhecidos são rejeitados.
 
-## Retomar, inspecionar e exportar
+## Preflight
+
+O preflight conta o corpus e calcula o volume derivado sem chamar modelo:
 
 ```bash
-.venv/bin/sft-dataset run --resume runs/wiki-brazil-1000
-.venv/bin/sft-dataset status runs/wiki-brazil-1000
-.venv/bin/sft-dataset inspect runs/wiki-brazil-1000 --limit 10
-.venv/bin/sft-dataset export runs/wiki-brazil-1000
+.venv/bin/sft-dataset preflight \
+  --dataset data/corpus.jsonl \
+  --source local \
+  --source-format jsonl \
+  --documents 10 \
+  --max-attempts 3 \
+  --shell
 ```
 
-Se a run ficar `partial`, os artefatos ainda ficam no diretorio da run. Para
-publicar, complete a meta ou revise explicitamente o uso do dataset parcial.
-
-## Splits e formatos de saida
-
-Por padrao:
+A saída contém:
 
 ```text
-formats=messages,prompt_completion,alpaca
-containers=jsonl
-train=1.0
-validation=0.0
-test=0.0
+TOTAL_ROWS
+ELIGIBLE_DOCS
+SELECTED_DOCS
+TASK_COUNT
+TASKS_PER_DOCUMENT
+PLANNED_PAIRS
+INITIAL_REQUESTS
+MAX_REQUESTS
 ```
 
-Para gerar validacao e teste:
+Os mesmos filtros `--task NAME` aceitos por `run` também são aceitos pelo
+preflight.
 
-```bash
---train-split 0.9 --validation-split 0.05 --test-split 0.05
-```
+## Gemma 4 em quatro GPUs
 
-Os arquivos ficam em:
+O modelo local padrão é:
 
 ```text
-runs/<run-id>/exports/messages/train.jsonl
-runs/<run-id>/exports/prompt_completion/train.jsonl
-runs/<run-id>/exports/alpaca/train.jsonl
+google/gemma-4-31B-it-qat-w4a16-ct
 ```
 
-## Auditoria manual
+Para esse checkpoint, a CLI mantém:
 
-Depois de gerar exemplos, crie uma amostra cega:
+```text
+context_window=262144
+max_input_tokens=258048
+max_output_tokens=4096
+tensor_parallel_size=4
+quantization=compressed-tensors
+kv_cache_dtype=fp8
+max_num_seqs=1
+max_num_batched_tokens=16384
+enable_chunked_prefill=true
+enable_prefix_caching=true
+```
+
+O contexto não é reduzido silenciosamente. Se todas as seções couberem no
+orçamento real, `source_excerpt` contém o documento completo e
+`context_truncated=false`.
+
+## Estados, retentativas e retomada
+
+- `accepted`: candidato validado e exportável;
+- `skipped`: task inaplicável por `insufficient_source_support`, terminal e sem
+  candidato SFT;
+- `pending`: ainda pode ser tentado;
+- `exhausted`: esgotou `--max-attempts`, fazendo a run terminar `partial`.
+
+Uma run termina `completed` quando todos os pares estão `accepted` ou
+`skipped`. Retomar não chama novamente slots terminais:
 
 ```bash
-.venv/bin/sft-dataset audit-sample runs/wiki-brazil-1000 --size 300
+.venv/bin/sft-dataset run --resume runs/minha-run
+.venv/bin/sft-dataset status runs/minha-run
+.venv/bin/sft-dataset inspect runs/minha-run --limit 10
 ```
 
-Preencha `runs/wiki-brazil-1000/audit/review.jsonl` com `human_verdict` igual a
-`accept`, `reject` ou `review`, depois rode:
+## Planejar e executar separadamente
 
 ```bash
-.venv/bin/sft-dataset audit-score runs/wiki-brazil-1000
+.venv/bin/sft-dataset validate --config config.json
+.venv/bin/sft-dataset plan --config config.json --run-dir runs/minha-run
+.venv/bin/sft-dataset run --plan runs/minha-run/plan.json
 ```
 
-Campos legados como `llm_route_rate` permanecem para compatibilidade e devem
-ficar em zero no fluxo deterministico-only.
+O plano v3 registra `planning_mode=document_task_matrix`, tasks habilitadas,
+pares planejados, chamadas iniciais e máximo físico de chamadas.
 
-## Tuning de batching
+## Artefatos
 
-O tuning atual otimiza apenas a geracao:
-
-```bash
-.venv/bin/sft-dataset tune \
-  --config runs/wiki-brazil-1000/config.resolved.json \
-  --output runs/wiki-brazil-1000/config.tuned.json \
-  --stage generation \
-  --samples 32
+```text
+runs/<run-id>/
+  config.resolved.json
+  manifest.json
+  plan.json
+  corpus-index.jsonl
+  corpus-selected/
+  run.db
+  progress.json
+  report.json
+  checkpoints/
+  exports/
+    generation_info.json
+    messages/train.jsonl
+    prompt_completion/train.jsonl
+    alpaca/train.jsonl
 ```
 
-Use com cuidado: tuning local carrega modelo e executa requisicoes reais.
+`report.json` inclui pares planejados, aceitos, pulados, esgotados, chamadas
+realizadas e skips agrupados por task e motivo. `generation_info.json` registra
+as tasks habilitadas e os totais planejado, aceito e pulado.
 
-## Reprodutibilidade
+## Compatibilidade
 
-- Passe `--dataset-revision <commit>` em runs de producao no Hugging Face.
-- Use `--cache-dir` em disco rapido e persistente.
-- O projeto grava `config.resolved.json`, `plan.json` e `corpus-selected.jsonl`.
-- O hash da configuracao protege contra executar um plano com outra config.
-- Segredos ficam em variaveis de ambiente; nao sao gravados na config resolvida.
-
-## Troubleshooting rapido
-
-- `fewer GPUs detected than generation.tensor_parallel_size`: reduza
-  `--generator-param tensor_parallel_size=<n>` ou use uma maquina com GPUs
-  suficientes.
-- OOM no vLLM: reduza `max_num_batched_tokens`, `max_num_seqs` e `--chunk-size`,
-  ou use modelo menor.
-- Modelo gated no Hugging Face: autentique com `hf auth login` ou defina
-  `HF_TOKEN`.
-- `--smoke-models` lento: esperado, ele carrega o checkpoint antes da run.
-- Muitos rejeitados: inspecione `report.json`, `run.db` e exemplos com
-  `sft-dataset inspect`.
+Planos/configs v1 e v2 continuam carregando com sua semântica e hashes
+históricos. Retomadas antigas preservam distribuição ponderada, chunks,
+reservas e limites legados; esses mecanismos não são usados por novas
+execuções v3. Os números em `formalizacao-pipeline.md` e no artigo LaTeX são
+resultados históricos do fluxo legado.
 
 ## Desenvolvimento
 
 ```bash
-.venv/bin/pytest
+.venv/bin/pytest -q
 ```
 
-Testes CPU usam o backend `fake`. Smoke GPU e benchmarks devem ser executados na
-maquina-alvo antes de uma geracao grande.
+Testes automatizados usam o backend fake. O smoke de GPU precisa executar a run
+com `vllm_local`; apenas criar o plano ou usar o fake não valida o modelo real.
 
-Mais detalhes de execucao estao em [docs/running.md](docs/running.md) e o desenho
-interno esta em [docs/architecture.md](docs/architecture.md).
+Mais detalhes estão em [docs/running.md](docs/running.md) e
+[docs/architecture.md](docs/architecture.md).

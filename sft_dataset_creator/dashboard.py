@@ -220,8 +220,8 @@ HTML = """
       <div class="panel">
         <div class="progress-row">
           <div>
-            <div class="label">Progresso por exemplos aceitos</div>
-            <div class="progress-value"><span id="accepted">0</span>/<span id="target">0</span></div>
+            <div class="label">Progresso por pares finalizados</div>
+            <div class="progress-value"><span id="finalized">0</span>/<span id="target">0</span></div>
           </div>
           <div class="subtle mono" id="eta">ETA n/a</div>
         </div>
@@ -334,17 +334,20 @@ HTML = """
 
     function renderStatus(status) {
       const accepted = status.accepted || 0;
+      const skipped = status.skipped || 0;
+      const finalized = status.finalized ?? (accepted + skipped);
       const target = status.target || 0;
-      const percent = status.accepted_percent || 0;
-      document.getElementById('accepted').textContent = formatNumber(accepted);
+      const percent = status.finalized_percent ?? status.accepted_percent ?? 0;
+      document.getElementById('finalized').textContent = formatNumber(finalized);
       document.getElementById('target').textContent = formatNumber(target);
       document.getElementById('progress-fill').style.width = `${Math.max(0, Math.min(100, percent))}%`;
       document.getElementById('phase').textContent =
-        `${status.phase || 'unknown'} / ${formatPercent(percent)} aceito`;
+        `${status.phase || 'unknown'} / ${formatPercent(percent)} finalizado`;
       document.getElementById('eta').textContent =
         status.eta_seconds == null ? 'ETA n/a' : `ETA ${formatNumber(Math.round(status.eta_seconds))}s`;
       document.getElementById('summary').textContent =
-        `${formatNumber(status.attempted || 0)} tentativas, ${formatNumber(status.rejected || 0)} rejeicoes, ` +
+        `${formatNumber(status.attempted_calls ?? status.attempted ?? 0)} chamadas, ` +
+        `${formatNumber(accepted)} aceitos, ${formatNumber(skipped)} pulados, ` +
         `${formatNumber(status.errors || 0)} erros. Atualiza automaticamente.`;
       const pill = document.getElementById('status-pill');
       const dot = document.getElementById('status-dot');
@@ -352,10 +355,10 @@ HTML = """
       dot.className = `dot ${status.status || ''}`;
 
       const metrics = [
-        ['Tentativas', status.attempted, ''],
-        ['Aceitos/min', status.accepted_per_minute, 'good'],
+        ['Aceitos', accepted, 'good'],
+        ['Pulados', skipped, ''],
+        ['Chamadas', status.attempted_calls ?? status.attempted, ''],
         ['Rejeitados', status.rejected, 'bad'],
-        ['Erros', status.errors, 'bad'],
         ['Pendentes', status.pending, 'warn'],
         ['Esgotados', status.exhausted, 'warn']
       ];
@@ -574,6 +577,11 @@ def create_dashboard_app(run_dir: str | Path):
     def recent_successes(limit: int = 20) -> list[dict[str, Any]]:
         with RunState(root / "run.db", read_only=True) as state:
             return state.recent_successes(limit)
+
+    @app.get("/api/recent-skips")
+    def recent_skips(limit: int = 20) -> list[dict[str, Any]]:
+        with RunState(root / "run.db", read_only=True) as state:
+            return state.recent_skips(limit)
 
     @app.get("/api/recent-accepted")
     def recent_accepted(limit: int = 20) -> list[dict[str, Any]]:

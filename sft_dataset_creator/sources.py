@@ -15,6 +15,7 @@ DEFAULT_FIELD_MAP = {
     "title": "title",
     "sections": "sections",
     "license": "license",
+    "source": "source",
 }
 
 
@@ -58,6 +59,7 @@ class MappedSource:
         text = str(get_nested(record, self.field_map["text"], "") or "").strip()
         title = get_nested(record, self.field_map["title"], None)
         license_name = get_nested(record, self.field_map["license"], None)
+        source_name = get_nested(record, self.field_map["source"], self.config.plugin)
         raw_sections = get_nested(record, self.field_map["sections"], None)
         metadata = {key: value for key, value in record.items() if key not in mapped_paths}
         metadata["raw_index"] = index
@@ -68,7 +70,7 @@ class MappedSource:
             sections=_sections(raw_sections),
             metadata=metadata,
             license=str(license_name) if license_name else None,
-            source=self.config.plugin,
+            source=str(source_name or self.config.plugin),
         )
 
 

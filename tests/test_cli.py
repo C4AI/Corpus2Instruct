@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 
-import pytest
 from typer.testing import CliRunner
 
 from sft_dataset_creator.cli import (
@@ -15,24 +14,26 @@ from sft_dataset_creator.cli import (
     _configure_cache_environment,
     _model_params,
     _model_token_limits,
+    _task_filter,
     app,
 )
-from sft_dataset_creator.config import save_config
+from sft_dataset_creator.config import CANONICAL_TASKS, save_config
 
 
 runner = CliRunner()
 
 
-def test_default_task_mix_includes_reasoning() -> None:
-    assert DEFAULT_TASKS == {
-        "closed_qa": 0.2125,
-        "summarization": 0.17,
-        "information_extraction": 0.17,
-        "concept_explanation": 0.17,
-        "classification": 0.1275,
-        "reasoning": 0.15,
-    }
-    assert sum(DEFAULT_TASKS.values()) == pytest.approx(1.0)
+def test_default_task_filter_contains_exactly_the_canonical_25_tasks() -> None:
+    assert DEFAULT_TASKS == CANONICAL_TASKS
+    assert len(DEFAULT_TASKS) == 25
+
+
+def test_task_filter_normalizes_to_canonical_order() -> None:
+    assert _task_filter(["reasoning", "definition", "closed_qa"]) == [
+        "definition",
+        "closed_qa",
+        "reasoning",
+    ]
 
 
 def test_cli_validate_and_schema(project_config, tmp_path) -> None:
@@ -54,7 +55,19 @@ def test_cli_plugins() -> None:
 def test_cli_run_help_has_no_judge_options() -> None:
     result = runner.invoke(app, ["run", "--help"])
     assert result.exit_code == 0, result.output
-    for option in ("judge-model", "judge-plugin", "judge-param", "audit-fraction"):
+    for option in (
+        "judge-model",
+        "judge-plugin",
+        "judge-param",
+        "audit-fraction",
+        "--examples",
+        "--per-document-min",
+        "--per-document-max",
+        "--reserve-fraction",
+        "--same-document-attempts",
+        "--attempt-multiplier",
+        "--difficulty",
+    ):
         assert option not in result.output
 
 
@@ -119,18 +132,14 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
             str(corpus_path),
             "--source",
             "local",
-            "--examples",
-            "4",
             "--documents",
-            "8",
+            "1",
             "--generator-plugin",
             "fake",
             "--model",
             "fake-generator",
             "--task",
-            "reasoning=1",
-            "--difficulty",
-            "easy=1",
+            "reasoning",
             "--generator-param",
             "custom=true",
             "--context-window",
@@ -149,13 +158,17 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
     assert (run_dir / "exports" / "alpaca" / "train.jsonl").exists()
     resolved = json.loads((run_dir / "config.resolved.json").read_text(encoding="utf-8"))
     assert resolved["source"]["params"]["path"] == str(corpus_path)
-    assert resolved["target"]["examples"] == 4
+    assert resolved["planning_mode"] == "document_task_matrix"
+    assert resolved["task_names"] == ["reasoning"]
+    assert resolved["target"] == {"max_attempts_per_slot": 3}
     assert resolved["generation"]["context_window"] == 8_192
     assert resolved["generation"]["max_input_tokens"] == 6_144
     assert resolved["generation"]["max_output_tokens"] == 2_048
     assert resolved["generation"]["params"]["custom"] is True
     assert resolved["evaluation"]["llm"] is None
-    assert resolved["composition"]["tasks"]["weights"] == {"reasoning": 1.0}
+    plan = json.loads((run_dir / "plan.json").read_text(encoding="utf-8"))
+    assert plan["version"] == "3"
+    assert plan["planned_pairs"] == 1
     alpaca_row = json.loads(
         (run_dir / "exports" / "alpaca" / "train.jsonl")
         .read_text(encoding="utf-8")
@@ -165,12 +178,43 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
     assert "</think>\n\n" in alpaca_row["output"]
     resumed = runner.invoke(app, ["run", "--resume", str(run_dir)])
     assert resumed.exit_code == 0, resumed.output
+    status = runner.invoke(app, ["status", str(run_dir)])
+    assert status.exit_code == 0, status.output
+    assert "Finalized" in status.output
+    assert "Skipped" in status.output
 
 
-def test_cli_run_requires_examples_with_dataset(corpus_path) -> None:
+def test_cli_run_requires_exactly_one_selection_volume(corpus_path) -> None:
     result = runner.invoke(app, ["run", "--dataset", str(corpus_path), "--source", "local"])
     assert result.exit_code != 0
-    assert "--examples is required with --dataset" in result.output
+    assert "provide exactly one of --documents or --selection-fraction" in result.output
+
+
+def test_cli_run_rejects_discontinued_legacy_planning_flags(corpus_path) -> None:
+    for option, value in (
+        ("--examples", "1"),
+        ("--per-document-min", "1"),
+        ("--per-document-max", "1"),
+        ("--reserve-fraction", "0.1"),
+        ("--same-document-attempts", "1"),
+        ("--attempt-multiplier", "1"),
+    ):
+        result = runner.invoke(
+            app,
+            [
+                "run",
+                "--dataset",
+                str(corpus_path),
+                "--source",
+                "local",
+                "--documents",
+                "1",
+                option,
+                value,
+            ],
+        )
+        assert result.exit_code == 2
+        assert "No such option" in result.output
 
 
 def test_cli_run_rejects_dataset_revision_placeholder(corpus_path) -> None:
@@ -184,8 +228,8 @@ def test_cli_run_rejects_dataset_revision_placeholder(corpus_path) -> None:
             "local",
             "--dataset-revision",
             "DATASET_COMMIT_SHA",
-            "--examples",
-            "2",
+            "--documents",
+            "1",
         ],
     )
     assert result.exit_code != 0
@@ -201,8 +245,6 @@ def test_cli_run_rejects_multiple_selection_sizes(corpus_path) -> None:
             str(corpus_path),
             "--source",
             "local",
-            "--examples",
-            "2",
             "--documents",
             "2",
             "--selection-fraction",
@@ -210,7 +252,7 @@ def test_cli_run_rejects_multiple_selection_sizes(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "use only one of --documents or --selection-fraction" in result.output
+    assert "provide exactly one of --documents or --selection-fraction" in result.output
 
 
 def test_cli_run_rejects_unknown_task(corpus_path) -> None:
@@ -222,17 +264,58 @@ def test_cli_run_rejects_unknown_task(corpus_path) -> None:
             str(corpus_path),
             "--source",
             "local",
-            "--examples",
-            "2",
+            "--documents",
+            "1",
             "--task",
-            "not-a-task=1",
+            "not-a-task",
         ],
     )
     assert result.exit_code != 0
-    assert "unknown --task value(s): not-a-task" in result.output
+    assert "unknown --task value: not-a-task" in result.output
 
 
-def test_cli_preflight_computes_examples_from_document_count(corpus_path) -> None:
+def test_cli_run_rejects_weighted_task_filter(corpus_path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--dataset",
+            str(corpus_path),
+            "--source",
+            "local",
+            "--documents",
+            "1",
+            "--task",
+            "closed_qa=1",
+        ],
+    )
+    assert result.exit_code != 0
+    assert "--task is a filter and accepts NAME only" in result.output
+    assert "NAME=WEIGHT values are not supported" in result.output
+
+
+def test_cli_run_rejects_duplicate_task_filter(corpus_path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--dataset",
+            str(corpus_path),
+            "--source",
+            "local",
+            "--documents",
+            "1",
+            "--task",
+            "closed_qa",
+            "--task",
+            "closed_qa",
+        ],
+    )
+    assert result.exit_code != 0
+    assert "duplicate --task value: closed_qa" in result.output
+
+
+def test_cli_preflight_computes_matrix_from_document_count(corpus_path) -> None:
     result = runner.invoke(
         app,
         [
@@ -243,10 +326,12 @@ def test_cli_preflight_computes_examples_from_document_count(corpus_path) -> Non
             "local",
             "--documents",
             "4",
-            "--per-document-min",
-            "14",
-            "--per-document-max",
-            "14",
+            "--task",
+            "reasoning",
+            "--task",
+            "definition",
+            "--max-attempts",
+            "4",
             "--progress-every",
             "0",
         ],
@@ -255,10 +340,14 @@ def test_cli_preflight_computes_examples_from_document_count(corpus_path) -> Non
     assert "TOTAL_ROWS=8" in result.output
     assert "ELIGIBLE_DOCS=8" in result.output
     assert "SELECTED_DOCS=4" in result.output
-    assert "RECOMMENDED_EXAMPLES=56" in result.output
+    assert "TASK_COUNT=2" in result.output
+    assert "TASKS_PER_DOCUMENT=2" in result.output
+    assert "PLANNED_PAIRS=8" in result.output
+    assert "INITIAL_REQUESTS=8" in result.output
+    assert "MAX_REQUESTS=32" in result.output
 
 
-def test_cli_preflight_computes_examples_from_selection_fraction(corpus_path) -> None:
+def test_cli_preflight_computes_matrix_from_selection_fraction(corpus_path) -> None:
     result = runner.invoke(
         app,
         [
@@ -269,10 +358,6 @@ def test_cli_preflight_computes_examples_from_selection_fraction(corpus_path) ->
             "local",
             "--selection-fraction",
             "0.25",
-            "--per-document-min",
-            "14",
-            "--per-document-max",
-            "14",
             "--progress-every",
             "0",
         ],
@@ -281,7 +366,10 @@ def test_cli_preflight_computes_examples_from_selection_fraction(corpus_path) ->
     assert "TOTAL_ROWS=8" in result.output
     assert "ELIGIBLE_DOCS=8" in result.output
     assert "SELECTED_DOCS=2" in result.output
-    assert "RECOMMENDED_EXAMPLES=28" in result.output
+    assert "TASK_COUNT=25" in result.output
+    assert "PLANNED_PAIRS=50" in result.output
+    assert "INITIAL_REQUESTS=50" in result.output
+    assert "MAX_REQUESTS=150" in result.output
 
 
 def test_cli_preflight_shell_output_is_machine_readable(corpus_path) -> None:
@@ -295,10 +383,6 @@ def test_cli_preflight_shell_output_is_machine_readable(corpus_path) -> None:
             "local",
             "--selection-fraction",
             "0.25",
-            "--per-document-min",
-            "14",
-            "--per-document-max",
-            "14",
             "--shell",
         ],
     )
@@ -307,11 +391,11 @@ def test_cli_preflight_shell_output_is_machine_readable(corpus_path) -> None:
         "TOTAL_ROWS=8",
         "ELIGIBLE_DOCS=8",
         "SELECTED_DOCS=2",
-        "PER_DOCUMENT_MIN=14",
-        "PER_DOCUMENT_MAX=14",
-        "MINIMUM_EXAMPLES=28",
-        "MAXIMUM_EXAMPLES=28",
-        "RECOMMENDED_EXAMPLES=28",
+        "TASK_COUNT=25",
+        "TASKS_PER_DOCUMENT=25",
+        "PLANNED_PAIRS=50",
+        "INITIAL_REQUESTS=50",
+        "MAX_REQUESTS=150",
     ]
 
 
@@ -331,7 +415,7 @@ def test_cli_preflight_rejects_multiple_selection_sizes(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "use only one of --documents or --selection-fraction" in result.output
+    assert "provide exactly one of --documents or --selection-fraction" in result.output
 
 
 def test_cli_preflight_rejects_zero_selection_fraction(corpus_path) -> None:

@@ -25,12 +25,18 @@ def _parse_json(text: str) -> dict[str, Any]:
     cleaned = re.sub(r"\s*```$", "", cleaned)
     try:
         value = json.loads(cleaned)
-    except json.JSONDecodeError:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start < 0 or end <= start:
-            raise
-        value = json.loads(cleaned[start : end + 1])
+    except json.JSONDecodeError as strict_error:
+        try:
+            # Local constrained decoders can emit literal newlines inside a
+            # JSON string. Non-strict mode accepts those control characters;
+            # task-specific Pydantic validation still runs afterwards.
+            value = json.loads(cleaned, strict=False)
+        except json.JSONDecodeError:
+            start = cleaned.find("{")
+            end = cleaned.rfind("}")
+            if start < 0 or end <= start:
+                raise strict_error
+            value = json.loads(cleaned[start : end + 1], strict=False)
     if not isinstance(value, dict):
         raise ValueError("model response is not a JSON object")
     return value
@@ -77,10 +83,585 @@ def create_token_counter(config: GenerationConfig) -> ApproximateTokenCounter | 
     return ApproximateTokenCounter()
 
 
+_SECTION_HEADER = re.compile(r"(?m)^\[section_id=([^\]\n]+)\]\n")
+_WORD = re.compile(r"\b[\wÀ-ÿ][\wÀ-ÿ-]{3,}\b", re.UNICODE)
+_SENTENCE = re.compile(r"\S(?:.*?)(?:[.!?](?=\s|$)|$)", re.DOTALL)
+_ENTITY = re.compile(
+    r"\b[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ-]{1,}"
+    r"(?:\s+(?:(?:d[aeo]s?|e)\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ-]{1,}){0,3}",
+    re.UNICODE,
+)
+_COPULAR_RELATION = re.compile(
+    r"^(?P<subject>[A-ZÁÉÍÓÚÂÊÔÃÕÇ][^,.;:]{0,70}?)\s+"
+    r"(?P<verb>é|foi|era|são|eram|is|was|are|were)\s+"
+    r"(?P<predicate>[^.;]{3,180})",
+    re.IGNORECASE,
+)
+_CAUSAL_RELATION = re.compile(
+    r"^(?P<effect>[^.;]{3,180}?)\s+"
+    r"(?:ocorreu\s+|aconteceu\s+|sucedeu\s+)?"
+    r"(?:porque|devido a(?:o|os|à|às)?|because|due to)\s+"
+    r"(?P<cause>[^.;]{3,180})",
+    re.IGNORECASE,
+)
+_FAKE_STOPWORDS = {
+    "para",
+    "como",
+    "uma",
+    "mais",
+    "sobre",
+    "entre",
+    "document",
+    "contains",
+    "with",
+    "this",
+    "that",
+}
+
+
+def _request_source(request: GenerationRequest) -> tuple[str | None, list[tuple[str, str]]]:
+    payload: dict[str, Any] = {}
+    for message in reversed(request.messages):
+        if message.role != "user":
+            continue
+        try:
+            value = json.loads(message.content)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(value, dict):
+            payload = value
+            break
+    context = str(payload.get("source_excerpt") or "")
+    title = str(payload.get("title") or "").strip() or None
+    matches = list(_SECTION_HEADER.finditer(context))
+    sections: list[tuple[str, str]] = []
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(context)
+        text = context[match.end() : end]
+        if index + 1 < len(matches) and text.endswith("\n\n"):
+            text = text[:-2]
+        sections.append((match.group(1), text))
+    if not sections:
+        fallback = context or (
+            "Brasil possui história, cultura, geografia e instituições públicas. "
+            "Esse conteúdo existe porque o backend fake precisa de evidência determinística."
+        )
+        sections = [(str(request.metadata.get("chunk_id") or "0"), fallback)]
+    return title, sections
+
+
+def _first_sentence(section_id: str, text: str) -> dict[str, Any]:
+    match = _SENTENCE.search(text)
+    if match is None or not match.group(0).strip():
+        quote = text[: max(1, min(len(text), 120))]
+        start = 0
+    else:
+        quote = match.group(0).strip()
+        start = text.find(quote, match.start())
+    return {
+        "section_id": section_id,
+        "start": start,
+        "end": start + len(quote),
+        "quote": quote,
+    }
+
+
+def _evidence_for_text(section_id: str, section: str, quote: str) -> dict[str, Any]:
+    start = section.find(quote)
+    if start < 0:
+        raise ValueError("fake evidence quote is not present in its section")
+    return {
+        "section_id": section_id,
+        "start": start,
+        "end": start + len(quote),
+        "quote": quote,
+    }
+
+
+def _sentence_evidence(
+    sections: list[tuple[str, str]],
+) -> list[tuple[str, dict[str, Any]]]:
+    sentences: list[tuple[str, dict[str, Any]]] = []
+    for section_id, text in sections:
+        for match in _SENTENCE.finditer(text):
+            quote = match.group(0).strip()
+            if quote:
+                sentences.append(
+                    (quote, _evidence_for_text(section_id, text, quote))
+                )
+    return sentences
+
+
+def _relation(
+    sentences: list[tuple[str, dict[str, Any]]],
+) -> tuple[str, str, dict[str, Any]] | None:
+    for sentence, evidence in sentences:
+        match = _COPULAR_RELATION.match(sentence)
+        if match is None:
+            continue
+        subject = match.group("subject").strip()
+        predicate = match.group("predicate").strip()
+        if subject and predicate:
+            return subject, predicate, evidence
+    return None
+
+
+def _causal_relation(
+    sentences: list[tuple[str, dict[str, Any]]],
+) -> tuple[str, str, dict[str, Any]] | None:
+    for sentence, evidence in sentences:
+        match = _CAUSAL_RELATION.match(sentence)
+        if match is None:
+            continue
+        effect = match.group("effect").strip()
+        cause = match.group("cause").strip()
+        if effect and cause:
+            return effect, cause, evidence
+    return None
+
+
+def _evidence_containing(
+    sections: list[tuple[str, str]],
+    phrase: str,
+) -> dict[str, Any] | None:
+    for section_id, text in sections:
+        position = text.find(phrase)
+        if position < 0:
+            continue
+        for match in _SENTENCE.finditer(text):
+            if match.start() <= position < match.end():
+                quote = match.group(0).strip()
+                return _evidence_for_text(section_id, text, quote)
+        return _evidence_for_text(section_id, text, phrase)
+    return None
+
+
+def _entity_options(
+    sections: list[tuple[str, str]],
+    *,
+    correct: str,
+    correct_evidence: dict[str, Any],
+    count: int,
+) -> list[dict[str, Any]]:
+    values: list[tuple[str, dict[str, Any]]] = [(correct, correct_evidence)]
+    seen = {correct.casefold()}
+    for _section_id, text in sections:
+        for match in _ENTITY.finditer(text):
+            entity = match.group(0).strip()
+            normalized = entity.casefold()
+            if normalized in seen or len(entity) < 3:
+                continue
+            if normalized in correct.casefold() or correct.casefold() in normalized:
+                continue
+            if normalized in _FAKE_STOPWORDS:
+                continue
+            evidence = _evidence_containing(sections, entity)
+            if evidence is None:
+                continue
+            seen.add(normalized)
+            values.append((entity, evidence))
+            if len(values) == count:
+                labels = ("A", "B", "C", "D", "E")
+                return [
+                    {
+                        "label": labels[index],
+                        "text": text_value,
+                        "is_correct": index == 0,
+                        "evidence": [item_evidence],
+                    }
+                    for index, (text_value, item_evidence) in enumerate(values)
+                ]
+    return []
+
+
+def _variation(request: GenerationRequest) -> str:
+    return hashlib.sha256(
+        f"{request.slot_id}:{request.document_id}:{request.task}".encode("utf-8")
+    ).hexdigest()[:8]
+
+
+def _legacy_payload(
+    *,
+    system: str,
+    instruction: str,
+    input_text: str,
+    output: str,
+    evidence: list[dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        "applicable": True,
+        "system": system,
+        "instruction": instruction,
+        "input": input_text,
+        "output": output,
+        "risk": "low",
+        "evidence": evidence,
+    }
+
+
+def _fake_legacy_task_payload(
+    request: GenerationRequest,
+    title: str | None,
+    sections: list[tuple[str, str]],
+    sentences: list[tuple[str, dict[str, Any]]],
+) -> dict[str, Any]:
+    if not sentences:
+        return {"applicable": False, "reason": "insufficient_source_support"}
+    first_sentence, first_evidence = sentences[0]
+    relation = _relation(sentences)
+    subject = (
+        relation[0]
+        if relation is not None
+        else first_sentence.split(maxsplit=1)[0]
+    )
+    predicate = relation[1] if relation is not None else first_sentence
+    relation_evidence = relation[2] if relation is not None else first_evidence
+    marker = f"Código do exercício: {_variation(request)}."
+    system = "Você é um assistente preciso, didático e fiel às informações apresentadas."
+
+    if request.task == "definition":
+        return _legacy_payload(
+            system=system,
+            instruction=f"Defina {subject} de maneira precisa e direta.",
+            input_text=marker,
+            output=first_sentence,
+            evidence=[first_evidence],
+        )
+    if request.task == "closed_qa":
+        return _legacy_payload(
+            system=system,
+            instruction=f"O que é {subject}?",
+            input_text=marker,
+            output=predicate,
+            evidence=[relation_evidence],
+        )
+    if request.task == "summarization":
+        selected = sentences[:2]
+        return _legacy_payload(
+            system=system,
+            instruction=f"Resuma os aspectos centrais de {subject} em até duas frases.",
+            input_text=marker,
+            output=" ".join(sentence for sentence, _evidence in selected),
+            evidence=[evidence for _sentence, evidence in selected],
+        )
+    if request.task == "information_extraction":
+        return _legacy_payload(
+            system=system,
+            instruction="Extraia o tema principal e uma característica factual.",
+            input_text=marker,
+            output=f"Tema: {subject}\nCaracterística: {predicate}",
+            evidence=[relation_evidence],
+        )
+    if request.task == "comparison":
+        if len(sentences) < 2:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        second_sentence, second_evidence = sentences[1]
+        return _legacy_payload(
+            system=system,
+            instruction="Compare objetivamente as duas informações apresentadas.",
+            input_text=(
+                f"Informação A: {first_sentence}\n"
+                f"Informação B: {second_sentence}\n\n{marker}"
+            ),
+            output=(
+                f"A informação A caracteriza {subject}; "
+                f"a informação B acrescenta que {second_sentence}"
+            ),
+            evidence=[first_evidence, second_evidence],
+        )
+    if request.task == "classification":
+        return _legacy_payload(
+            system=system,
+            instruction="Classifique a afirmação como factual ou opinativa.",
+            input_text=f"Afirmação: {first_sentence}\n\n{marker}",
+            output="factual",
+            evidence=[first_evidence],
+        )
+    if request.task == "timeline":
+        dated: list[tuple[int, str, dict[str, Any]]] = []
+        for sentence, evidence in sentences:
+            year_match = re.search(r"\b(?:1[0-9]{3}|20[0-9]{2})\b", sentence)
+            if year_match is not None:
+                dated.append((int(year_match.group(0)), sentence, evidence))
+        if len(dated) < 2:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        dated.sort(key=lambda item: item[0])
+        return _legacy_payload(
+            system=system,
+            instruction="Organize cronologicamente os eventos datados.",
+            input_text=marker,
+            output="\n".join(
+                f"{year} — {sentence}" for year, sentence, _evidence in dated
+            ),
+            evidence=[evidence for _year, _sentence, evidence in dated],
+        )
+    if request.task == "rewrite":
+        return _legacy_payload(
+            system=system,
+            instruction="Reescreva a afirmação de modo conciso, sem alterar os fatos.",
+            input_text=f"Afirmação: {first_sentence}\n\n{marker}",
+            output=f"Em outras palavras, {first_sentence[0].lower() + first_sentence[1:]}",
+            evidence=[first_evidence],
+        )
+    if request.task == "concept_explanation":
+        selected = sentences[:2]
+        return _legacy_payload(
+            system=system,
+            instruction=f"Explique o conceito de {subject} com clareza.",
+            input_text=marker,
+            output=" ".join(sentence for sentence, _evidence in selected),
+            evidence=[evidence for _sentence, evidence in selected],
+        )
+    if request.task == "structured_extraction":
+        return _legacy_payload(
+            system=system,
+            instruction="Extraia o tema e a informação principal em JSON compacto.",
+            input_text=marker,
+            output=json.dumps(
+                {"tema": subject, "informação": predicate},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ),
+            evidence=[relation_evidence],
+        )
+    if request.task == "fact_checking":
+        return _legacy_payload(
+            system=system,
+            instruction="Verifique a afirmação e apresente o veredito com justificativa curta.",
+            input_text=f"Afirmação: {first_sentence}\n\n{marker}",
+            output=f"Verdadeiro. {first_sentence}",
+            evidence=[first_evidence],
+        )
+    if request.task == "taxonomy":
+        options = _entity_options(
+            sections,
+            correct=subject,
+            correct_evidence=relation_evidence,
+            count=4,
+        )
+        if len(options) != 4:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        names = [option["text"] for option in options]
+        evidence = [option["evidence"][0] for option in options]
+        return _legacy_payload(
+            system=system,
+            instruction="Organize os elementos identificados em uma categoria temática.",
+            input_text=marker,
+            output=f"Entidades e conceitos mencionados: {'; '.join(names)}.",
+            evidence=evidence,
+        )
+    if request.task == "short_answer":
+        return _legacy_payload(
+            system=system,
+            instruction=f"Qual entidade é caracterizada como {predicate}?",
+            input_text=marker,
+            output=subject,
+            evidence=[relation_evidence],
+        )
+    if request.task == "didactic_explanation":
+        selected = sentences[:2]
+        return _legacy_payload(
+            system=system,
+            instruction=f"Explique {subject} de forma simples para um estudante.",
+            input_text=marker,
+            output=(
+                "Em termos simples, "
+                + " ".join(sentence for sentence, _evidence in selected)
+            ),
+            evidence=[evidence for _sentence, evidence in selected],
+        )
+    if request.task == "reasoning":
+        output = (
+            "<think>\n"
+            f"A característica apresentada identifica diretamente {subject}, "
+            "sem exigir informação externa.\n"
+            "</think>\n\n"
+            f"{first_sentence}"
+        )
+        return _legacy_payload(
+            system="Você resolve problemas com raciocínio conciso, verificável e factual.",
+            instruction=f"Explique por que {subject} corresponde à característica apresentada.",
+            input_text=marker,
+            output=output,
+            evidence=[first_evidence],
+        )
+    raise ValueError(f"fake backend does not implement legacy task {request.task!r}")
+
+
+def _fake_task_payload(request: GenerationRequest) -> dict[str, Any]:
+    title, sections = _request_source(request)
+    section_id, section = sections[0]
+    passage = _first_sentence(section_id, section)
+    sentences = _sentence_evidence(sections)
+    system = "Você é um assistente preciso e segue rigorosamente o formato solicitado."
+    risk = "low"
+    subject = title or passage["quote"].split(maxsplit=1)[0]
+
+    if request.task in {
+        "definition",
+        "closed_qa",
+        "summarization",
+        "information_extraction",
+        "comparison",
+        "classification",
+        "timeline",
+        "rewrite",
+        "concept_explanation",
+        "structured_extraction",
+        "fact_checking",
+        "taxonomy",
+        "short_answer",
+        "didactic_explanation",
+        "reasoning",
+    }:
+        return _fake_legacy_task_payload(request, title, sections, sentences)
+    if request.task == "multiple_choice_exact":
+        relation = _relation(sentences)
+        if relation is None:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        correct, predicate, relation_evidence = relation
+        choices_4 = _entity_options(
+            sections,
+            correct=correct,
+            correct_evidence=relation_evidence,
+            count=4,
+        )
+        if len(choices_4) != 4:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "question": f"Qual entidade é {predicate}?",
+            "choices": choices_4,
+            "answer": "A",
+        }
+    if request.task == "binary_qa_exact":
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "passage": passage,
+            "question": f"{subject} é mencionado explicitamente?",
+            "answer": "Sim",
+        }
+    if request.task == "textual_entailment":
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "premise": passage,
+            "hypothesis": passage["quote"],
+            "answer": "Implicação",
+            "evidence": [passage],
+        }
+    if request.task == "semantic_similarity":
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "sentence_1": passage["quote"],
+            "sentence_2": passage["quote"],
+            "answer": "5",
+            "sentence_1_evidence": [passage],
+            "sentence_2_evidence": [passage],
+        }
+    if request.task == "extractive_qa":
+        answer_match = _WORD.search(passage["quote"])
+        answer = answer_match.group(0) if answer_match is not None else passage["quote"]
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "passage": passage,
+            "question": "Qual expressão aparece literalmente na passagem?",
+            "answer": answer,
+        }
+    if request.task == "causal_multiple_choice":
+        causal = _causal_relation(sentences)
+        if causal is None:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        effect, cause, causal_evidence = causal
+        choices_4 = _entity_options(
+            sections,
+            correct=cause,
+            correct_evidence=causal_evidence,
+            count=4,
+        )
+        if len(choices_4) != 4:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "question": f"Qual alternativa apresenta a causa de {effect}?",
+            "choices": choices_4,
+            "answer": "A",
+            "causal_evidence": [causal_evidence],
+        }
+    if request.task == "brazilian_cultural_choice":
+        relation = _relation(sentences)
+        if relation is None:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        correct, predicate, brazilian_evidence = relation
+        if re.search(
+            r"\b(?:Brasil|brasileir\w*|Brasília)\b",
+            f"{correct} {predicate} {brazilian_evidence['quote']}",
+            re.IGNORECASE,
+        ) is None:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        choices_5 = _entity_options(
+            sections,
+            correct=correct,
+            correct_evidence=brazilian_evidence,
+            count=5,
+        )
+        if len(choices_5) != 5:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "question": f"Qual entidade brasileira é {predicate}?",
+            "choices": choices_5,
+            "answer": "A",
+            "brazilian_evidence": [brazilian_evidence],
+        }
+    if request.task == "fact_verification_exact":
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "context": passage,
+            "claim": passage["quote"],
+            "answer": "Verdadeiro",
+        }
+    if request.task == "sentiment_exact":
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "text": passage["quote"],
+            "answer": "neutra",
+            "evidence": [passage],
+        }
+    if request.task == "intent_classification":
+        return {
+            "applicable": True,
+            "system": system,
+            "risk": risk,
+            "utterance": f"Quero fazer uma pergunta sobre {subject}.",
+            "answer": "perguntas e respostas",
+            "evidence": [passage],
+        }
+    raise ValueError(f"fake backend does not implement task {request.task!r}")
+
+
 class FakeBackend:
     def __init__(self, config: GenerationConfig) -> None:
         self.config = config
         self.model = config.model
+        self._calls_by_pair: dict[tuple[str, str], int] = {}
 
     def count_tokens(self, text: str) -> int:
         return max(1, (len(text) + 3) // 4)
@@ -103,30 +684,30 @@ class FakeBackend:
                 "issues": [],
             }
         else:
-            marker = hashlib.sha256(f"{request.slot_id}:{request.document_id}".encode("utf-8")).hexdigest()[:20]
-            output = (
-                f"A grounded {request.task} answer for {request.document_id}. "
-                f"Deterministic test marker: {marker}."
-            )
-            if request.task == "reasoning":
-                output = (
-                    "<think>\n"
-                    "A evidência disponível sustenta diretamente a conclusão, "
-                    "sem exigir informações externas.\n"
-                    "</think>\n\n"
-                    f"Resposta fundamentada para {request.document_id}. "
-                    f"Marcador determinístico de teste: {marker}."
+            key = (request.document_id, request.task)
+            call = self._calls_by_pair.get(key, 0) + 1
+            self._calls_by_pair[key] = call
+            error_limits = self.config.params.get("error_attempts_by_task") or {}
+            error_limit = int(error_limits.get(request.task, 0)) if isinstance(error_limits, dict) else 0
+            if call <= error_limit:
+                raise RuntimeError(
+                    f"forced fake backend error for {request.task} attempt {call}"
                 )
-            payload = {
-                "system": "Você é um assistente prestativo que responde com precisão e concisão.",
-                "instruction": f"Complete this {request.task} task at {request.difficulty} difficulty.",
-                "input": "",
-                "output": output,
-                "risk": "low",
-                "evidence": [
-                    {"section_id": str(request.metadata.get("chunk_id") or "0"), "start": 0, "end": 24}
-                ],
-            }
+            invalid_limits = self.config.params.get("invalid_attempts_by_task") or {}
+            invalid_limit = (
+                int(invalid_limits.get(request.task, 0))
+                if isinstance(invalid_limits, dict)
+                else 0
+            )
+            if call <= invalid_limit:
+                payload = {"applicable": True}
+            elif request.task in set(self.config.params.get("inapplicable_tasks") or []):
+                payload = {
+                    "applicable": False,
+                    "reason": "insufficient_source_support",
+                }
+            else:
+                payload = _fake_task_payload(request)
         return BackendResponse(payload=payload, backend="fake", model=self.model)
 
     def generate_json(self, request: GenerationRequest) -> BackendResponse:
@@ -296,8 +877,12 @@ class VLLMLocalBackend:
             from vllm.sampling_params import StructuredOutputsParams
 
             kwargs["structured_outputs"] = StructuredOutputsParams(json=request.response_schema)
-        except (ImportError, TypeError, ValueError):
+        except ImportError:
             pass
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(
+                f"vLLM rejected the structured-output schema for task {request.task}"
+            ) from exc
         return self._sampling_cls(**kwargs)
 
     def _messages(self, request: GenerationRequest) -> list[dict[str, Any]]:

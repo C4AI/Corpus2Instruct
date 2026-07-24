@@ -12,6 +12,23 @@ def test_local_source_maps_fields(project_config) -> None:
     assert documents[0].metadata["domain"] == "science"
 
 
+def test_local_source_preserves_explicit_record_source(tmp_path) -> None:
+    path = tmp_path / "snapshot.jsonl"
+    path.write_text(
+        '{"id":"0","title":"Brasil","text":"Conteúdo enciclopédico suficiente.",'
+        '"source":"huggingface"}\n',
+        encoding="utf-8",
+    )
+    config = SourceConfig(
+        plugin="local",
+        params={"path": str(path), "format": "jsonl"},
+    )
+
+    document = next(create("sources", "local", config).iter_documents())
+
+    assert document.source == "huggingface"
+
+
 def test_registry_lists_builtin_plugins() -> None:
     from sft_dataset_creator.registry import available_plugins
 

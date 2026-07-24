@@ -1,6 +1,11 @@
 """Composable synthetic SFT dataset planning and generation."""
 
-from sft_dataset_creator.config import BatchingConfig, ProjectConfig, load_config
+from sft_dataset_creator.config import (
+    BatchingConfig,
+    MatrixProjectConfig,
+    ProjectConfig,
+    load_config,
+)
 from sft_dataset_creator.engine import execute_plan
 from sft_dataset_creator.exporters import export_run
 from sft_dataset_creator.models import BatchGenerationResult
@@ -11,6 +16,7 @@ from sft_dataset_creator.tuning import tune_project
 __all__ = [
     "BatchGenerationResult",
     "BatchingConfig",
+    "MatrixProjectConfig",
     "ProjectConfig",
     "build_plan",
     "execute_plan",

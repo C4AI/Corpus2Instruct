@@ -7,12 +7,12 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from sft_dataset_creator.config import OutputConfig, ProjectConfig, load_config
+from sft_dataset_creator.config import AnyProjectConfig, OutputConfig, load_config
 from sft_dataset_creator.models import SFTCandidate
-from sft_dataset_creator.prompts import DEFAULT_SFT_SYSTEM_PROMPT
 from sft_dataset_creator.quality import candidate_source_reference
 from sft_dataset_creator.registry import create, register
 from sft_dataset_creator.state import RunState
+from sft_dataset_creator.task_contracts import candidate_contract_reference_values
 
 
 class MessagesExporter:
@@ -20,8 +20,6 @@ class MessagesExporter:
 
     def render(self, candidate: SFTCandidate) -> dict[str, Any]:
         messages = [message.model_dump() for message in candidate.messages]
-        if not messages or messages[0]["role"] != "system":
-            messages.insert(0, {"role": "system", "content": DEFAULT_SFT_SYSTEM_PROMPT})
         return {
             "id": candidate.id,
             "messages": messages,
@@ -35,7 +33,7 @@ class PromptCompletionExporter:
     def render(self, candidate: SFTCandidate) -> dict[str, Any]:
         prompt = candidate.instruction
         if candidate.input:
-            prompt = f"{prompt}\n\nContext:\n{candidate.input}"
+            prompt = f"{prompt}\n\nEntrada:\n{candidate.input}"
         return {"id": candidate.id, "prompt": prompt, "completion": candidate.output, **_metadata(candidate)}
 
 
@@ -111,7 +109,7 @@ def _write_parquet(path: Path, rows: list[dict[str, Any]]) -> None:
     pq.write_table(pa.Table.from_pylist(rows), path)
 
 
-def _dataset_card(config: ProjectConfig, examples: int, enabled_splits: set[str]) -> str:
+def _dataset_card(config: AnyProjectConfig, examples: int, enabled_splits: set[str]) -> str:
     container = "parquet" if "parquet" in config.output.containers else "jsonl"
     lines = ["---", "configs:"]
     for format_name in config.output.formats:
@@ -145,21 +143,21 @@ def _dataset_card(config: ProjectConfig, examples: int, enabled_splits: set[str]
     return "\n".join(lines)
 
 
-def export_run(run_dir: str | Path, *, config: ProjectConfig | None = None) -> Path:
+def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -> Path:
     root = Path(run_dir)
     if config is None:
         config = load_config(root / "config.resolved.json")
     with RunState(root / "run.db") as state:
         candidates = list(state.accepted_candidates())
+        counts = state.counts()
+    plan_payload: dict[str, Any] = {}
+    plan_path = root / "plan.json"
+    if plan_path.exists():
+        plan_payload = json.loads(plan_path.read_text(encoding="utf-8"))
     source_dependent = [
         candidate.id
         for candidate in candidates
-        if candidate_source_reference(
-            candidate.instruction,
-            candidate.input,
-            candidate.output,
-            *(message.content for message in candidate.messages),
-        )
+        if candidate_source_reference(*candidate_contract_reference_values(candidate))
     ]
     if source_dependent:
         preview = ", ".join(source_dependent[:10])
@@ -197,10 +195,23 @@ def export_run(run_dir: str | Path, *, config: ProjectConfig | None = None) -> P
                 _write_parquet(format_dir / f"{split}.parquet", rows)
     info = {
         "project": config.name,
+        "planning_mode": plan_payload.get("planning_mode")
+        or getattr(config, "planning_mode", None),
         "examples": len(candidates),
+        "task_names": list(
+            plan_payload.get("task_names")
+            or getattr(config, "task_names", [])
+            or sorted({item.task for item in candidates})
+        ),
+        "planned_pairs": counts["target"],
+        "initial_requests": plan_payload.get("initial_requests"),
+        "max_requests": plan_payload.get("max_requests"),
+        "accepted_examples": counts["accepted"],
+        "skipped_pairs": counts["skipped"],
         "formats": config.output.formats,
         "containers": config.output.containers,
         "generator": config.generation.model,
+        "generator_backend": config.generation.plugin,
         "evaluator": "deterministic only",
         "config_hash": config.config_hash,
     }

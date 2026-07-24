@@ -19,6 +19,14 @@ _PORTUGUESE_PATTERNS = (
     rf"(?:neste|nesta|nesse|nessa|no|na)\s+{_SOURCE}\b",
     rf"\b(?:o|a|este|esta|esse|essa)\s+{_SOURCE}\s+"
     r"(?:afirma|apresenta|cita|descreve|fornece|informa|menciona|mostra)\b",
+    rf"\b(?:informacoes|dados|fatos)\s+"
+    rf"(?:fornecid[oa]s?|apresentad[oa]s?|contid[oa]s?)\s+"
+    rf"(?:neste|nesta|nesse|nessa|no|na)\s+{_SOURCE}\b",
+    rf"\b(?:aparece|aparecem|consta|constam)\s+"
+    rf"(?:neste|nesta|nesse|nessa|no|na)\s+{_SOURCE}\b"
+    r"(?!\s+(?:constitucional|legal|literario|literaria|jornalistico|jornalistica))",
+    rf"\b(?:consulte|leia|use|utilize|examine)\s+"
+    rf"(?:(?:o|a|este|esta|esse|essa)\s+)?{_SOURCE}\b",
 )
 _ENGLISH_PATTERNS = (
     r"\b(?:according to|based on)\s+(?:(?:the|this|that|provided|above|below)\s+)?"

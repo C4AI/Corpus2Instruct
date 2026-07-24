@@ -1,0 +1,103 @@
+{
+  "planning_mode": "document_task_matrix",
+  "name": "smoke-gemma4-wikipedia-brasil-matrix-25",
+  "language": "pt-BR",
+  "source": {
+    "plugin": "local",
+    "params": {
+      "path": "runs/wiki-brazil-full-1000/corpus-selected.jsonl",
+      "format": "jsonl"
+    },
+    "field_map": {
+      "id": "id",
+      "text": "text",
+      "title": "title",
+      "sections": "sections",
+      "license": "license",
+      "source": "source"
+    }
+  },
+  "selection": {
+    "count": 1,
+    "seed": 42,
+    "filters": {
+      "id": "0"
+    }
+  },
+  "target": {
+    "max_attempts_per_slot": 5
+  },
+  "task_names": [
+    "definition",
+    "closed_qa",
+    "summarization",
+    "information_extraction",
+    "comparison",
+    "classification",
+    "timeline",
+    "rewrite",
+    "concept_explanation",
+    "structured_extraction",
+    "fact_checking",
+    "taxonomy",
+    "short_answer",
+    "didactic_explanation",
+    "reasoning",
+    "multiple_choice_exact",
+    "binary_qa_exact",
+    "textual_entailment",
+    "semantic_similarity",
+    "extractive_qa",
+    "causal_multiple_choice",
+    "brazilian_cultural_choice",
+    "fact_verification_exact",
+    "sentiment_exact",
+    "intent_classification"
+  ],
+  "generation": {
+    "plugin": "vllm_local",
+    "model": "google/gemma-4-31B-it-qat-w4a16-ct",
+    "params": {
+      "download_dir": ".cache/sft-dataset-creator/models",
+      "tensor_parallel_size": 4,
+      "gpu_memory_utilization": 0.92,
+      "quantization": "compressed-tensors",
+      "kv_cache_dtype": "fp8",
+      "enable_thinking": false,
+      "max_num_seqs": 1,
+      "max_num_batched_tokens": 16384,
+      "enable_chunked_prefill": true,
+      "enable_prefix_caching": true
+    },
+    "context_window": 262144,
+    "max_input_tokens": 258048,
+    "max_output_tokens": 4096,
+    "temperature": 0.1,
+    "batching": {
+      "mode": "async",
+      "max_inflight_requests": 1,
+      "queue_capacity": 1,
+      "preparation_batch_size": 25,
+      "request_timeout_seconds": 1800.0
+    }
+  },
+  "runtime": {
+    "run_root": "runs",
+    "cache_dir": ".cache/sft-dataset-creator",
+    "fail_on_partial": true,
+    "checkpoint": {
+      "enabled": true,
+      "formats": [
+        "canonical",
+        "messages",
+        "prompt_completion",
+        "alpaca"
+      ],
+      "shard_size": 25,
+      "progress_interval_seconds": 5.0,
+      "scheduler_batch_size": 25,
+      "document_cache_size": 1,
+      "attempt_storage": "full"
+    }
+  }
+}

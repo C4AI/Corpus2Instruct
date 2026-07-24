@@ -10,7 +10,14 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from sft_dataset_creator.chunking import chunk_document
-from sft_dataset_creator.config import DistributionConfig, ProjectConfig, save_config
+from sft_dataset_creator.config import (
+    DOCUMENT_TASK_MATRIX,
+    AnyProjectConfig,
+    DistributionConfig,
+    MatrixProjectConfig,
+    ProjectConfig,
+    save_config,
+)
 from sft_dataset_creator.models import DatasetPlan, Document, DocumentIndex, PlannedSlot, RunManifest
 from sft_dataset_creator.profiles import document_is_eligible
 from sft_dataset_creator.registry import create
@@ -75,7 +82,7 @@ def _expand_counts(counts: dict[str, int], seed: int) -> list[str]:
     return values
 
 
-def _select_documents(indexes: list[DocumentIndex], config: ProjectConfig) -> list[DocumentIndex]:
+def _select_documents(indexes: list[DocumentIndex], config: AnyProjectConfig) -> list[DocumentIndex]:
     if config.selection.count is not None:
         wanted = min(config.selection.count, len(indexes))
     else:
@@ -152,12 +159,14 @@ def _iter_document_order(
 
 
 def _snapshot_documents(
-    config: ProjectConfig,
+    config: AnyProjectConfig,
     selected_ids: set[str],
     roles: dict[str, str],
     target_dir: Path,
     state: RunState,
     shard_size: int = 10_000,
+    *,
+    preserve_document_sections: bool = False,
 ) -> Path:
     source = create("sources", config.source.plugin, config.source)
     found: set[str] = set()
@@ -183,23 +192,27 @@ def _snapshot_documents(
                 shard_index += 1
                 shard_count = 0
                 shard_bytes = 0
-            chunked = chunk_document(
-                document,
-                config.target.chunk_size_characters,
-                config.target.chunk_overlap_characters,
+            snapshot_document = (
+                document
+                if preserve_document_sections
+                else chunk_document(
+                    document,
+                    config.target.chunk_size_characters,
+                    config.target.chunk_overlap_characters,
+                )
             )
-            payload = (chunked.model_dump_json() + "\n").encode("utf-8")
+            payload = (snapshot_document.model_dump_json() + "\n").encode("utf-8")
             offset = handle.tell()
             handle.write(payload)
             document_rows.append(
                 {
-                    "document_id": chunked.id,
-                    "source": chunked.source,
-                    "title": chunked.title,
-                    "estimated_tokens": _estimate_tokens(chunked.text),
-                    "stratum": _stratum(chunked, config.selection.strata),
-                    "metadata": chunked.metadata,
-                    "role": roles.get(chunked.id, "primary"),
+                    "document_id": snapshot_document.id,
+                    "source": snapshot_document.source,
+                    "title": snapshot_document.title,
+                    "estimated_tokens": _estimate_tokens(snapshot_document.text),
+                    "stratum": _stratum(snapshot_document, config.selection.strata),
+                    "metadata": snapshot_document.metadata,
+                    "role": roles.get(snapshot_document.id, "primary"),
                     "shard_path": str(shard_path.relative_to(target_dir)),
                     "byte_offset": offset,
                     "byte_length": len(payload),
@@ -226,7 +239,7 @@ def _snapshot_documents(
     return snapshot_dir
 
 
-def build_plan(config: ProjectConfig, run_dir: str | Path | None = None) -> DatasetPlan:
+def _build_legacy_plan(config: ProjectConfig, run_dir: str | Path | None = None) -> DatasetPlan:
     run_id = _run_id(config.name, config.config_hash)
     target_dir = Path(run_dir) if run_dir else config.runtime.run_root / run_id
     target_dir.mkdir(parents=True, exist_ok=False)
@@ -379,6 +392,183 @@ def build_plan(config: ProjectConfig, run_dir: str | Path | None = None) -> Data
     )
     (target_dir / "manifest.json").write_text(manifest.model_dump_json(indent=2), encoding="utf-8")
     return plan
+
+
+def _build_matrix_plan(
+    config: MatrixProjectConfig,
+    run_dir: str | Path | None = None,
+) -> DatasetPlan:
+    run_id = _run_id(config.name, config.config_hash)
+    target_dir = Path(run_dir) if run_dir else config.runtime.run_root / run_id
+    target_dir.mkdir(parents=True, exist_ok=False)
+    database_path = target_dir / "run.db"
+    source = create("sources", config.source.plugin, config.source)
+    indexes: list[DocumentIndex] = []
+    seen_ids: set[str] = set()
+    scan_path = target_dir / "corpus-index.jsonl"
+    with scan_path.open("w", encoding="utf-8") as handle:
+        for document in source.iter_documents():
+            if document.id in seen_ids:
+                raise ValueError(f"duplicate document id from source: {document.id}")
+            seen_ids.add(document.id)
+            if not document_is_eligible(document, config.profile) or not _matches_filters(
+                document, config.selection.filters
+            ):
+                continue
+            index = DocumentIndex(
+                id=document.id,
+                source=document.source,
+                title=document.title,
+                estimated_tokens=_estimate_tokens(document.text),
+                stratum=_stratum(document, config.selection.strata),
+                metadata={
+                    "license": document.license,
+                    "section_count": len(document.evidence_sections()),
+                },
+            )
+            indexes.append(index)
+            handle.write(index.model_dump_json() + "\n")
+    if not indexes:
+        shutil.rmtree(target_dir)
+        raise ValueError("no eligible documents found in source")
+
+    selected = _select_documents(indexes, config)
+    selected.sort(
+        key=lambda item: (
+            _stable_value(config.selection.seed + 4, item.id),
+            item.id,
+        )
+    )
+    task_names = list(config.task_names)
+    tasks_per_document = len(task_names)
+    planned_pairs = len(selected) * tasks_per_document
+    initial_requests = planned_pairs
+    max_requests = planned_pairs * config.target.max_attempts_per_slot
+    difficulty_counts = _distribution_counts(
+        DistributionConfig(weights={"easy": 0.25, "medium": 0.50, "hard": 0.25}),
+        planned_pairs,
+    )
+    assigned_difficulties: dict[str, int] = {}
+    roles = {item.id: "primary" for item in selected}
+    selected_ids = set(roles)
+    seen_pairs: set[tuple[str, str]] = set()
+
+    with RunState(database_path) as state:
+        snapshot_path = _snapshot_documents(
+            config,
+            selected_ids,
+            roles,
+            target_dir,
+            state,
+            preserve_document_sections=True,
+        )
+        slot_batch: list[PlannedSlot] = []
+        ordinal = 0
+        for document in selected:
+            for task_name in task_names:
+                pair = (document.id, task_name)
+                if pair in seen_pairs:
+                    shutil.rmtree(target_dir)
+                    raise ValueError(f"planner emitted duplicate document-task pair: {pair!r}")
+                seen_pairs.add(pair)
+                ordinal += 1
+                slot_batch.append(
+                    PlannedSlot(
+                        id=f"slot-{ordinal:08d}",
+                        document_id=document.id,
+                        task=task_name,
+                        difficulty=_scheduled_value(
+                            difficulty_counts,
+                            assigned_difficulties,
+                            ordinal - 1,
+                            config.selection.seed + 1,
+                        ),
+                        ordinal=ordinal,
+                        chunk_id=None,
+                    )
+                )
+                if len(slot_batch) >= 10_000:
+                    state.insert_slots(slot_batch)
+                    slot_batch = []
+        if slot_batch:
+            state.insert_slots(slot_batch)
+        if len(seen_pairs) != planned_pairs or state.slot_count() != planned_pairs:
+            shutil.rmtree(target_dir)
+            raise ValueError("matrix planner did not emit exactly one slot per document-task pair")
+        state.set_metadata(
+            "plan",
+            {
+                "run_id": run_id,
+                "project_name": config.name,
+                "config_hash": config.config_hash,
+                "seed": config.selection.seed,
+                "planning_mode": DOCUMENT_TASK_MATRIX,
+                "task_names": task_names,
+                "tasks_per_document": tasks_per_document,
+                "planned_pairs": planned_pairs,
+                "initial_requests": initial_requests,
+                "max_requests": max_requests,
+            },
+        )
+
+    plan = DatasetPlan(
+        version="3",
+        planning_mode=DOCUMENT_TASK_MATRIX,
+        project_name=config.name,
+        run_id=run_id,
+        config_hash=config.config_hash,
+        seed=config.selection.seed,
+        corpus_snapshot=str(snapshot_path.resolve()),
+        database_path=str(database_path.resolve()),
+        documents=[],
+        reserve_document_ids=[],
+        slots=[],
+        task_names=task_names,
+        tasks_per_document=tasks_per_document,
+        planned_pairs=planned_pairs,
+        initial_requests=initial_requests,
+        max_requests=max_requests,
+        estimates={
+            "planning_mode": DOCUMENT_TASK_MATRIX,
+            "eligible_documents": len(indexes),
+            "selected_documents": len(selected),
+            "primary_documents": len(selected),
+            "reserve_documents": 0,
+            "task_names": task_names,
+            "tasks_per_document": tasks_per_document,
+            "planned_pairs": planned_pairs,
+            "initial_requests": initial_requests,
+            "max_requests": max_requests,
+            "estimated_input_tokens": sum(
+                item.estimated_tokens * tasks_per_document for item in selected
+            ),
+        },
+    )
+    config_path = save_config(config, target_dir / "config.resolved.json")
+    plan_path = target_dir / "plan.json"
+    plan_path.write_text(plan.model_dump_json(indent=2), encoding="utf-8")
+    manifest = RunManifest(
+        run_id=run_id,
+        project_name=config.name,
+        status="planned",
+        config_path=str(config_path.resolve()),
+        plan_path=str(plan_path.resolve()),
+        database_path=str(database_path.resolve()),
+    )
+    (target_dir / "manifest.json").write_text(
+        manifest.model_dump_json(indent=2),
+        encoding="utf-8",
+    )
+    return plan
+
+
+def build_plan(
+    config: AnyProjectConfig,
+    run_dir: str | Path | None = None,
+) -> DatasetPlan:
+    if isinstance(config, MatrixProjectConfig):
+        return _build_matrix_plan(config, run_dir)
+    return _build_legacy_plan(config, run_dir)
 
 
 def load_plan(path: str | Path) -> DatasetPlan:

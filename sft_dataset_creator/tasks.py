@@ -12,41 +12,22 @@ from sft_dataset_creator.models import (
     SFTCandidate,
 )
 from sft_dataset_creator.prompts import (
-    DEFAULT_SFT_SYSTEM_PROMPT,
     GENERATOR_SYSTEM_PROMPT,
     REASONING_GENERATOR_SYSTEM_PROMPT,
     TASK_INSTRUCTIONS,
 )
 from sft_dataset_creator.registry import register
+from sft_dataset_creator.task_contracts import (
+    CANONICAL_TASK_NAMES,
+    InapplicableTaskResult,
+    response_schema_for_task,
+    validate_task_response,
+)
 
 
-CANDIDATE_SCHEMA = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["system", "instruction", "input", "output", "evidence", "risk"],
-    "properties": {
-        "system": {"type": "string", "minLength": 1},
-        "instruction": {"type": "string"},
-        "input": {"type": "string"},
-        "output": {"type": "string"},
-        "risk": {"type": "string", "enum": ["low", "medium", "high"]},
-        "evidence": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["section_id", "start", "end"],
-                "properties": {
-                    "section_id": {"type": "string"},
-                    "start": {"type": "integer", "minimum": 0},
-                    "end": {"type": "integer", "minimum": 1},
-                    "quote": {"type": "string"},
-                },
-            },
-        },
-    },
-}
+# Backward-compatible import for integrations that inspected the former shared
+# schema. New requests use the task-specific schema returned below.
+CANDIDATE_SCHEMA = response_schema_for_task("closed_qa")
 
 CHAT_TEMPLATE_TOKEN_MARGIN = 128
 
@@ -131,7 +112,7 @@ def _context(document: Document, max_tokens: int, counter: Callable[[str], int])
 
 
 class GenericTaskRecipe:
-    def __init__(self, name: str, language: str = "en") -> None:
+    def __init__(self, name: str, language: str = "pt-BR") -> None:
         if name not in TASK_INSTRUCTIONS:
             raise ValueError(f"unknown built-in task: {name}")
         self.name = name
@@ -194,14 +175,14 @@ class GenericTaskRecipe:
         truncated: bool,
     ) -> dict[str, object]:
         return {
+            "source_excerpt": context,
+            "document_id": document.id,
+            "title": document.title,
+            "context_truncated": truncated,
             "task": self.name,
             "language": self.language,
             "difficulty": difficulty,
             "task_guidance": TASK_INSTRUCTIONS[self.name],
-            "document_id": document.id,
-            "title": document.title,
-            "context_truncated": truncated,
-            "source_excerpt": context,
         }
 
     def _prompt_without_context(self, document: Document, difficulty: str) -> str:
@@ -226,7 +207,7 @@ class GenericTaskRecipe:
                 ChatMessage(role="system", content=self.generator_system_prompt),
                 ChatMessage(role="user", content=json.dumps(user, ensure_ascii=False)),
             ],
-            response_schema=CANDIDATE_SCHEMA,
+            response_schema=response_schema_for_task(self.name),
             max_output_tokens=4096,
             metadata={"context_truncated": truncated},
         )
@@ -240,23 +221,25 @@ class GenericTaskRecipe:
         attempt: int,
         generator: str,
         model: str,
-    ) -> SFTCandidate:
-        payload = response.payload
+    ) -> SFTCandidate | InapplicableTaskResult:
+        parsed = validate_task_response(self.name, response.payload, document)
+        if isinstance(parsed, InapplicableTaskResult):
+            return parsed
         evidence = [
             EvidenceSpan(
                 document_id=document.id,
-                section_id=str(item.get("section_id", "0")),
-                start=int(item.get("start", 0)),
-                end=int(item.get("end", 0)),
-                quote=str(item["quote"]) if item.get("quote") else None,
+                section_id=item.section_id,
+                start=item.start,
+                end=item.end,
+                quote=item.quote,
             )
-            for item in payload.get("evidence", [])
+            for item in parsed.evidence
         ]
-        instruction = str(payload.get("instruction") or "").strip()
-        input_text = str(payload.get("input") or "").strip()
-        output = str(payload.get("output") or "").strip()
-        system = str(payload.get("system") or DEFAULT_SFT_SYSTEM_PROMPT).strip()
-        user_content = instruction if not input_text else f"{instruction}\n\nContext:\n{input_text}"
+        user_content = (
+            parsed.instruction
+            if not parsed.input
+            else f"{parsed.instruction}\n\nEntrada:\n{parsed.input}"
+        )
         return SFTCandidate(
             id=f"{slot_id}-a{attempt}",
             slot_id=slot_id,
@@ -265,31 +248,32 @@ class GenericTaskRecipe:
             document_id=document.id,
             source_title=document.title,
             task=self.name,
-            difficulty=str(payload.get("difficulty") or "medium"),
-            instruction=instruction,
-            input=input_text,
-            output=output,
+            difficulty="medium",
+            instruction=parsed.instruction,
+            input=parsed.input,
+            output=parsed.output,
             messages=[
-                ChatMessage(role="system", content=system),
+                ChatMessage(role="system", content=parsed.system),
                 ChatMessage(role="user", content=user_content),
-                ChatMessage(role="assistant", content=output),
+                ChatMessage(role="assistant", content=parsed.output),
             ],
             evidence=evidence,
             metadata={
-                "risk": str(payload.get("risk") or "medium"),
+                "risk": parsed.risk,
                 "raw_response_stored": response.raw_text is not None,
+                **parsed.metadata,
             },
             generator=generator,
             model=model,
         )
 
 
-for _task_name in TASK_INSTRUCTIONS:
+for _task_name in CANONICAL_TASK_NAMES:
     register(
         "tasks",
         _task_name,
         lambda config, name=_task_name: GenericTaskRecipe(
             name,
-            language=str(config.get("language", "en")) if isinstance(config, dict) else "en",
+            language=str(config.get("language", "pt-BR")) if isinstance(config, dict) else "pt-BR",
         ),
     )

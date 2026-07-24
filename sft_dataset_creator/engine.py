@@ -16,7 +16,7 @@ from typing import Any, Callable
 from sft_dataset_creator.backends import BackendProcess, create_token_counter
 from sft_dataset_creator.checkpoints import CheckpointWriter
 from sft_dataset_creator.chunking import select_chunk
-from sft_dataset_creator.config import GenerationConfig, ProjectConfig
+from sft_dataset_creator.config import AnyProjectConfig, GenerationConfig
 from sft_dataset_creator.document_store import DocumentStore, LegacyDocumentStore, SQLiteDocumentStore
 from sft_dataset_creator.evaluators import deterministic_evaluation
 from sft_dataset_creator.exporters import export_run
@@ -35,6 +35,7 @@ from sft_dataset_creator.progress import ProgressReporter
 from sft_dataset_creator.quality import candidate_fingerprint
 from sft_dataset_creator.registry import create
 from sft_dataset_creator.state import RunState
+from sft_dataset_creator.task_contracts import InapplicableTaskResult
 
 
 EventCallback = Callable[[str, dict], None]
@@ -49,6 +50,20 @@ class GenerationJob:
     @property
     def request_id(self) -> str:
         return f"{self.slot.id}-a{self.attempt}"
+
+
+@dataclass(frozen=True)
+class PreparationFailure:
+    job: GenerationJob
+    error: str
+
+
+def _is_matrix_plan(plan: DatasetPlan) -> bool:
+    return plan.version == "3" or plan.planning_mode == "document_task_matrix"
+
+
+def _max_attempts(config: AnyProjectConfig) -> int:
+    return int(config.target.max_attempts_per_slot)
 
 
 def _emit(callback: EventCallback | None, kind: str, payload: dict) -> None:
@@ -92,31 +107,39 @@ def _document_for_attempt(
 def _generation_jobs(
     state: RunState,
     plan: DatasetPlan,
-    config: ProjectConfig,
+    config: AnyProjectConfig,
     reserve_document_ids: Sequence[str],
 ) -> list[GenerationJob]:
-    maximum_attempts = math.ceil(config.target.examples * config.target.max_total_attempt_multiplier)
-    remaining = maximum_attempts - state.counts()["attempted"]
+    if _is_matrix_plan(plan):
+        maximum_attempts = state.slot_count() * _max_attempts(config)
+        used_attempts = state.counts()["attempted_calls"]
+    else:
+        maximum_attempts = math.ceil(config.target.examples * config.target.max_total_attempt_multiplier)
+        used_attempts = state.counts()["attempted"]
+    remaining = maximum_attempts - used_attempts
     if remaining <= 0:
         return []
     document_loads = state.accepted_document_counts() if reserve_document_ids else {}
     jobs: list[GenerationJob] = []
     for slot, attempt in state.pending_slots(
-        config.target.max_attempts_per_slot,
+        _max_attempts(config),
         limit=min(config.runtime.checkpoint.scheduler_batch_size, remaining),
     ):
-        document_id = _document_for_attempt(
-            plan,
-            reserve_document_ids,
-            slot.id,
-            slot.document_id,
-            attempt,
-            config.target.same_document_attempts,
-            document_loads,
-            config.target.per_document.maximum,
-        )
+        if _is_matrix_plan(plan):
+            document_id = slot.document_id
+        else:
+            document_id = _document_for_attempt(
+                plan,
+                reserve_document_ids,
+                slot.id,
+                slot.document_id,
+                attempt,
+                config.target.same_document_attempts,
+                document_loads,
+                config.target.per_document.maximum,
+            )
         jobs.append(GenerationJob(slot=slot, attempt=attempt, document_id=document_id))
-        if attempt > config.target.same_document_attempts:
+        if not _is_matrix_plan(plan) and attempt > config.target.same_document_attempts:
             document_loads[document_id] = document_loads.get(document_id, 0) + 1
         if len(jobs) >= remaining:
             break
@@ -130,6 +153,7 @@ def _prepare_request_chunk(
     language: str,
     plan_seed: int,
     counter: Any,
+    matrix: bool = False,
 ) -> list[GenerationRequest]:
     prepared: list[GenerationRequest | None] = [None] * len(jobs)
     groups: dict[str, list[tuple[int, GenerationJob]]] = defaultdict(list)
@@ -141,10 +165,14 @@ def _prepare_request_chunk(
             (
                 index,
                 job,
-                select_chunk(
-                    documents.get(job.document_id),
-                    job.slot.chunk_id,
-                    fallback_index=job.slot.ordinal + job.attempt - 2,
+                (
+                    documents.get(job.document_id)
+                    if matrix
+                    else select_chunk(
+                        documents.get(job.document_id),
+                        job.slot.chunk_id,
+                        fallback_index=job.slot.ordinal + job.attempt - 2,
+                    )
                 ),
             )
             for index, job in entries
@@ -187,7 +215,121 @@ def _prepare_request_chunk(
     return [request for request in prepared if request is not None]
 
 
+def _preparation_error(exc: BaseException) -> str:
+    return f"request preparation failed: {type(exc).__name__}: {exc}"
+
+
+def _prepare_matrix_request_chunk(
+    jobs: Sequence[GenerationJob],
+    documents: DocumentStore,
+    config: GenerationConfig,
+    language: str,
+    plan_seed: int,
+    counter: Any,
+) -> tuple[list[GenerationRequest], list[PreparationFailure]]:
+    """Prepare matrix cells independently while retaining batched tokenization."""
+
+    prepared: list[GenerationRequest | None] = [None] * len(jobs)
+    failures: list[PreparationFailure] = []
+    groups: dict[str, list[tuple[int, GenerationJob]]] = defaultdict(list)
+    for index, job in enumerate(jobs):
+        groups[job.slot.task].append((index, job))
+
+    for task_name, entries in groups.items():
+        try:
+            recipe = create("tasks", task_name, {"name": task_name, "language": language})
+        except Exception as exc:
+            failures.extend(
+                PreparationFailure(job=job, error=_preparation_error(exc))
+                for _index, job in entries
+            )
+            continue
+
+        generation_entries: list[tuple[int, GenerationJob, Any]] = []
+        for index, job in entries:
+            try:
+                document = documents.get(job.document_id)
+            except Exception as exc:
+                failures.append(PreparationFailure(job=job, error=_preparation_error(exc)))
+                continue
+            generation_entries.append((index, job, document))
+        if not generation_entries:
+            continue
+
+        requests: list[GenerationRequest] | None = None
+        batch_error: Exception | None = None
+        batch_builder = getattr(recipe, "build_requests", None)
+        if batch_builder is not None:
+            try:
+                requests = batch_builder(
+                    [
+                        (document, job.slot.id, job.slot.difficulty)
+                        for _index, job, document in generation_entries
+                    ],
+                    max_input_tokens=config.max_input_tokens,
+                    token_counter_many=counter.count_tokens_many,
+                )
+                if len(requests) != len(generation_entries):
+                    raise ValueError(
+                        "batch request builder returned "
+                        f"{len(requests)} requests for {len(generation_entries)} slots"
+                    )
+            except Exception as exc:
+                batch_error = exc
+                requests = None
+
+        if requests is None:
+            single_builder = getattr(recipe, "build_request", None)
+            if single_builder is None:
+                error = _preparation_error(
+                    batch_error or RuntimeError("task recipe has no request builder")
+                )
+                failures.extend(
+                    PreparationFailure(job=job, error=error)
+                    for _index, job, _document in generation_entries
+                )
+                continue
+            requests = []
+            successful_entries: list[tuple[int, GenerationJob, Any]] = []
+            for index, job, document in generation_entries:
+                try:
+                    request = single_builder(
+                        document,
+                        slot_id=job.slot.id,
+                        difficulty=job.slot.difficulty,
+                        max_input_tokens=config.max_input_tokens,
+                        token_counter=counter.count_tokens,
+                    )
+                except Exception as exc:
+                    failures.append(PreparationFailure(job=job, error=_preparation_error(exc)))
+                    continue
+                requests.append(request)
+                successful_entries.append((index, job, document))
+            generation_entries = successful_entries
+
+        for (index, job, document), request in zip(generation_entries, requests, strict=True):
+            try:
+                selected_chunk_id = document.metadata.get("selected_chunk_id")
+                prepared[index] = request.model_copy(
+                    update={
+                        "request_id": job.request_id,
+                        "seed": _request_seed(plan_seed, job.request_id),
+                        "max_output_tokens": config.max_output_tokens,
+                        "metadata": {
+                            **request.metadata,
+                            "chunk_id": selected_chunk_id,
+                            "document_title": document.title,
+                        },
+                    }
+                )
+            except Exception as exc:
+                failures.append(PreparationFailure(job=job, error=_preparation_error(exc)))
+
+    return [request for request in prepared if request is not None], failures
+
+
 def _request_stream(
+    state: RunState,
     jobs: Sequence[GenerationJob],
     documents: DocumentStore,
     config: GenerationConfig,
@@ -198,17 +340,66 @@ def _request_stream(
     prepared_lock: threading.Lock,
     progress: ProgressReporter | None,
     stop_requested: threading.Event,
+    store_model_io: bool,
+    matrix: bool = False,
 ) -> Iterator[GenerationRequest]:
     size = config.batching.preparation_batch_size
     for start in range(0, len(jobs), size):
         if stop_requested.is_set():
             break
-        requests = _prepare_request_chunk(
-            jobs[start : start + size], documents, config, language, plan_seed, counter
-        )
+        chunk_jobs = list(jobs[start : start + size])
+        if matrix:
+            reserved_jobs = [
+                job
+                for job in chunk_jobs
+                if state.reserve_attempt(
+                    slot_id=job.slot.id,
+                    attempt=job.attempt,
+                    document_id=job.document_id,
+                    request_id=job.request_id,
+                    backend=config.plugin,
+                    model=config.model,
+                )
+            ]
+            requests, failures = _prepare_matrix_request_chunk(
+                reserved_jobs,
+                documents,
+                config,
+                language,
+                plan_seed,
+                counter,
+            )
+            for failure in failures:
+                state.record_attempt(
+                    None,
+                    slot_id=failure.job.slot.id,
+                    attempt=failure.job.attempt,
+                    document_id=failure.job.document_id,
+                    error=failure.error,
+                    request_id=failure.job.request_id,
+                    backend=config.plugin,
+                    model=config.model,
+                )
+                if progress is not None:
+                    progress.write()
+        else:
+            requests = _prepare_request_chunk(
+                chunk_jobs,
+                documents,
+                config,
+                language,
+                plan_seed,
+                counter,
+                matrix=False,
+            )
         for request in requests:
             if stop_requested.is_set():
                 break
+            if matrix and not state.mark_attempt_prepared(
+                str(request.request_id),
+                request_json=request.model_dump_json() if store_model_io else None,
+            ):
+                continue
             with prepared_lock:
                 prepared[str(request.request_id)] = request
             if progress is not None:
@@ -281,7 +472,7 @@ def _generate(
     jobs: Sequence[GenerationJob],
     documents: DocumentStore,
     plan: DatasetPlan,
-    config: ProjectConfig,
+    config: AnyProjectConfig,
     callback: EventCallback | None,
     round_number: int,
     counter: Any,
@@ -304,6 +495,7 @@ def _generate(
     output_tokens = 0
     max_queue_depth = 0
     generated = 0
+    skipped = 0
     monitor = GPUMonitor()
     started = 0.0
     startup_seconds = 0.0
@@ -314,35 +506,46 @@ def _generate(
         if generator_process is not None
         else BackendProcess(config.generation)
     )
+    matrix = _is_matrix_plan(plan)
     store_model_io = config.runtime.checkpoint.attempt_storage == "full" or config.runtime.store_model_io is True
+    requests: list[GenerationRequest] = []
     with backend_context as generator:
         startup_seconds = generator.startup_seconds if record_startup else 0.0
         monitor.start()
         started = time.perf_counter()
-        requests = list(
-            _request_stream(
-                jobs,
-                documents,
-                config.generation,
-                config.language,
-                plan.seed,
-                counter,
-                prepared,
-                prepared_lock,
-                progress,
-                stop_requested,
-            )
-        )
-        if not requests:
-            return _empty_stage_metrics()
         try:
-            for result in generator.generate_many(requests):
+            requests = list(
+                _request_stream(
+                    state,
+                    jobs,
+                    documents,
+                    config.generation,
+                    config.language,
+                    plan.seed,
+                    counter,
+                    prepared,
+                    prepared_lock,
+                    progress,
+                    stop_requested,
+                    store_model_io,
+                    matrix=matrix,
+                )
+            )
+            if matrix:
+                dispatched = state.mark_attempts_dispatched(
+                    [str(request.request_id) for request in requests]
+                )
+                requests = [
+                    request
+                    for request in requests
+                    if str(request.request_id) in dispatched
+                ]
+            for result in generator.generate_many(requests) if requests else ():
                 latencies.append(result.latency_seconds)
                 max_queue_depth = max(max_queue_depth, result.queue_depth)
                 job = job_by_id[result.request_id]
                 with prepared_lock:
                     request = prepared.pop(result.request_id, None)
-                document = documents.get(job.document_id)
                 if result.error is not None or result.response is None:
                     state.record_attempt(
                         None,
@@ -353,12 +556,19 @@ def _generate(
                         error=result.error or "backend returned no response",
                         request_id=result.request_id,
                         latency_seconds=result.latency_seconds,
+                        backend=config.generation.plugin,
+                        model=config.generation.model,
+                        dispatched=matrix,
+                        backend_result_received=True,
                     )
+                    if progress is not None:
+                        progress.write()
                     continue
                 response = result.response
                 try:
+                    document = documents.get(job.document_id)
                     recipe = create("tasks", job.slot.task, {"name": job.slot.task})
-                    candidate = recipe.candidate_from_response(
+                    parsed = recipe.candidate_from_response(
                         response,
                         document=document,
                         slot_id=job.slot.id,
@@ -366,6 +576,28 @@ def _generate(
                         generator=config.generation.plugin,
                         model=config.generation.model,
                     )
+                    if isinstance(parsed, InapplicableTaskResult):
+                        state.record_skip(
+                            slot_id=job.slot.id,
+                            attempt=job.attempt,
+                            document_id=job.document_id,
+                            reason=parsed.reason,
+                            request_json=request.model_dump_json() if request and store_model_io else None,
+                            response_json=response.model_dump_json() if store_model_io else None,
+                            request_id=result.request_id,
+                            input_tokens=response.input_tokens,
+                            output_tokens=response.output_tokens,
+                            latency_seconds=result.latency_seconds,
+                            backend=response.backend,
+                            model=response.model,
+                        )
+                        skipped += 1
+                        input_tokens += response.input_tokens or 0
+                        output_tokens += response.output_tokens or 0
+                        if progress is not None:
+                            progress.write()
+                        continue
+                    candidate = parsed
                     candidate = candidate.model_copy(
                         update={
                             "difficulty": job.slot.difficulty,
@@ -383,6 +615,10 @@ def _generate(
                         input_tokens=response.input_tokens,
                         output_tokens=response.output_tokens,
                         latency_seconds=result.latency_seconds,
+                        backend=response.backend,
+                        model=response.model,
+                        dispatched=matrix,
+                        backend_result_received=True,
                     )
                     generated += 1
                 except Exception as exc:
@@ -398,17 +634,39 @@ def _generate(
                         input_tokens=response.input_tokens,
                         output_tokens=response.output_tokens,
                         latency_seconds=result.latency_seconds,
+                        backend=response.backend,
+                        model=response.model,
+                        dispatched=matrix,
+                        backend_result_received=True,
                     )
                 input_tokens += response.input_tokens or 0
                 output_tokens += response.output_tokens or 0
                 if progress is not None:
                     progress.write()
+        except Exception as exc:
+            if not matrix:
+                raise
+            state.recover_inflight_attempts(
+                error=f"backend batch failed: {type(exc).__name__}: {exc}",
+                request_ids=set(prepared),
+            )
+            prepared.clear()
         finally:
+            if matrix and prepared:
+                state.recover_inflight_attempts(
+                    error="backend returned no result; request was not replayed",
+                    request_ids=set(prepared),
+                )
+                prepared.clear()
             duration = time.perf_counter() - started
             gpu = monitor.stop()
             if progress is not None:
                 progress.set_gpu_stats(gpu)
-    _emit(callback, "generation_finished", {"round": round_number, "generated": generated})
+    _emit(
+        callback,
+        "generation_finished",
+        {"round": round_number, "generated": generated, "skipped": skipped},
+    )
     return {
         **stage_metrics(
             requests=len(requests),
@@ -428,7 +686,7 @@ def _evaluate_generated(
     state: RunState,
     documents: DocumentStore,
     plan: DatasetPlan,
-    config: ProjectConfig,
+    config: AnyProjectConfig,
     callback: EventCallback | None,
     round_number: int,
     checkpoint_writer: CheckpointWriter | None = None,
@@ -470,7 +728,7 @@ def _evaluate_generated(
 
 def execute_plan(
     plan: DatasetPlan,
-    config: ProjectConfig,
+    config: AnyProjectConfig,
     *,
     run_dir: str | Path | None = None,
     callback: EventCallback | None = None,
@@ -510,7 +768,7 @@ def execute_plan(
 
 def _execute_locked(
     plan: DatasetPlan,
-    config: ProjectConfig,
+    config: AnyProjectConfig,
     *,
     target_dir: Path,
     database: Path,
@@ -520,16 +778,23 @@ def _execute_locked(
 ) -> RunReport:
     with RunState(database) as state:
         state.initialize(plan)
+        matrix = _is_matrix_plan(plan)
+        if matrix:
+            recovered_inflight = state.recover_inflight_attempts()
+            if recovered_inflight:
+                payload = {"attempts": recovered_inflight}
+                state.event("inflight_recovered", payload)
+                _emit(callback, "inflight_recovered", payload)
         if state.document_count():
             documents: DocumentStore = SQLiteDocumentStore(
                 target_dir,
                 state,
                 cache_size=config.runtime.checkpoint.document_cache_size,
             )
-            reserve_document_ids = state.reserve_document_ids()
+            reserve_document_ids = [] if matrix else state.reserve_document_ids()
         else:
             documents = LegacyDocumentStore(plan.corpus_snapshot)
-            reserve_document_ids = plan.reserve_document_ids
+            reserve_document_ids = [] if matrix else plan.reserve_document_ids
         progress = ProgressReporter(target_dir, config, state)
         checkpoint_writer = CheckpointWriter(target_dir, state, config) if config.runtime.checkpoint.enabled else None
         if checkpoint_writer is not None:
@@ -549,7 +814,8 @@ def _execute_locked(
         if recovered_metrics["requests"]:
             evaluation_rounds.append(recovered_metrics)
         round_number = 0
-        counts = state.counts()
+        max_attempts = _max_attempts(config)
+        counts = state.progress_counts(max_attempts)
         jobs = _generation_jobs(state, plan, config, reserve_document_ids)
         counter = create_token_counter(config.generation) if jobs else None
 
@@ -584,29 +850,40 @@ def _execute_locked(
                     progress=progress,
                 )
             )
-            counts = state.counts()
+            counts = state.progress_counts(max_attempts)
             _emit(callback, "round_finished", {"round": round_number, **counts})
             progress.write(force=True)
             jobs = [] if stop_requested.is_set() else _generation_jobs(state, plan, config, reserve_document_ids)
 
         if jobs:
             with BackendProcess(config.generation) as generator_process:
-                while jobs and counts["accepted"] < config.target.examples and not stop_requested.is_set():
+                while (
+                    jobs
+                    and (matrix or counts["accepted"] < config.target.examples)
+                    and not stop_requested.is_set()
+                ):
                     execute_round(generator_process)
         if checkpoint_writer is not None:
             checkpoint_writer.close()
 
         generation_metrics = _aggregate_stage_metrics(generation_rounds)
         evaluation_metrics = _aggregate_stage_metrics(evaluation_rounds)
-        counts = state.counts()
+        counts = state.progress_counts(max_attempts)
+        terminal_pairs = counts["accepted"] + counts["skipped"]
         status = (
             "interrupted"
             if stop_requested.is_set()
             else "completed"
-            if counts["accepted"] >= config.target.examples
+            if (
+                terminal_pairs == counts["target"]
+                if matrix
+                else counts["accepted"] >= config.target.examples
+            )
             else "partial"
         )
         tokens = state.token_totals()
+        skips_by_task, skips_by_reason = state.skip_counts()
+        attempted_calls = counts["attempted_calls"] if matrix else counts["attempted"]
         state.event("run_finished", {"status": status, **counts})
         progress.set_phase("finished", status=status)
         report = RunReport(
@@ -619,12 +896,26 @@ def _execute_locked(
             reviewed_examples=counts["reviewed"],
             speculative_examples=counts["speculative"],
             llm_judged_examples=0,
+            planned_pairs=counts["target"] if matrix else None,
+            skipped_pairs=counts["skipped"],
+            exhausted_pairs=counts["exhausted"],
+            attempted_calls=attempted_calls,
+            skips_by_task=skips_by_task,
+            skips_by_reason=skips_by_reason,
             deficits=state.deficits(),
             metrics={
-                "acceptance_rate": counts["accepted"] / counts["attempted"] if counts["attempted"] else 0.0,
+                "acceptance_rate": (
+                    counts["accepted"] / attempted_calls
+                    if attempted_calls
+                    else 0.0
+                ),
                 "llm_judge_coverage": 0.0,
                 "semantic_judge_configured": False,
                 "python": platform.python_version(),
+                "backend_calls": {
+                    "dispatched": attempted_calls,
+                    "results_received": counts["completed_calls"],
+                },
                 "generation": generation_metrics,
                 "evaluation": evaluation_metrics,
                 "tokens": tokens,

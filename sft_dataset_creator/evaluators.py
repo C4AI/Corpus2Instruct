@@ -17,6 +17,12 @@ from sft_dataset_creator.models import (
 from sft_dataset_creator.prompts import JUDGE_CRITERIA, JUDGE_SYSTEM_PROMPT
 from sft_dataset_creator.registry import register
 from sft_dataset_creator.quality import candidate_fingerprint, candidate_source_reference
+from sft_dataset_creator.task_contracts import (
+    EXACT_TASK_NAMES,
+    LEGACY_TASK_NAMES,
+    candidate_contract_reference_values,
+    exact_output_issue,
+)
 
 
 JUDGE_SCHEMA = {
@@ -40,13 +46,13 @@ JUDGE_SCHEMA = {
 }
 
 _REASONING_OUTPUT = re.compile(
-    r"\A<think>\s*(?P<reasoning>.*?)\s*</think>\s*(?P<answer>.*)\Z",
+    r"\A<think>\n(?P<reasoning>\S(?:.*?\S)?)\n</think>\n\n(?P<answer>\S(?:.*\S)?)\Z",
     re.DOTALL,
 )
 
 
 def _reasoning_format_issues(candidate: SFTCandidate) -> list[str]:
-    output = candidate.output.strip()
+    output = candidate.output
     opening_count = output.count("<think>")
     closing_count = output.count("</think>")
     all_values = [
@@ -84,6 +90,23 @@ def _reasoning_format_issues(candidate: SFTCandidate) -> list[str]:
     return issues
 
 
+def _message_format_issues(candidate: SFTCandidate) -> list[str]:
+    if [message.role for message in candidate.messages] != [
+        "system",
+        "user",
+        "assistant",
+    ]:
+        return ["invalid_message_roles"]
+    issues: list[str] = []
+    if any(not message.content.strip() for message in candidate.messages):
+        issues.append("empty_message_content")
+    if candidate.messages[2].content != candidate.output:
+        issues.append("assistant_output_mismatch")
+    if candidate.messages[0].content.strip() != candidate.messages[0].content:
+        issues.append("invalid_system_message")
+    return issues
+
+
 def _evidence_text(document: Document, candidate: SFTCandidate) -> tuple[list[str], list[str]]:
     sections = {section.id: section.text for section in document.evidence_sections()}
     snippets: list[str] = []
@@ -97,7 +120,10 @@ def _evidence_text(document: Document, candidate: SFTCandidate) -> tuple[list[st
             issues.append("invalid_evidence_offsets")
             continue
         quote = section[evidence.start : evidence.end]
-        if evidence.quote and evidence.quote.strip() != quote.strip():
+        if evidence.quote is None:
+            issues.append("missing_evidence_quote")
+            continue
+        if evidence.quote != quote:
             issues.append("evidence_quote_mismatch")
             continue
         if len(quote.strip()) < 20:
@@ -120,14 +146,18 @@ def deterministic_evaluation(
         issues.append("empty_instruction_or_output")
     if len(candidate.instruction) < 12:
         issues.append("instruction_too_short")
-    if candidate_source_reference(
-        candidate.instruction,
-        candidate.input,
-        candidate.output,
-        *(message.content for message in candidate.messages),
-    ):
+    if candidate_source_reference(*candidate_contract_reference_values(candidate)):
         issues.append("source_reference_in_candidate")
+    issues.extend(_message_format_issues(candidate))
     issues.extend(_reasoning_format_issues(candidate))
+    exact_issue = exact_output_issue(candidate.task, candidate.output)
+    if exact_issue is not None:
+        issues.append(exact_issue)
+    if candidate.task in EXACT_TASK_NAMES and not isinstance(
+        candidate.metadata.get("task_contract"),
+        dict,
+    ):
+        issues.append("missing_task_contract")
     fingerprint = candidate_fingerprint(candidate.instruction, candidate.input, candidate.output)
     if accepted_fingerprints is None:
         accepted_fingerprints = {
@@ -137,12 +167,17 @@ def deterministic_evaluation(
         issues.append("duplicate_candidate")
     snippets, evidence_issues = _evidence_text(document, candidate)
     issues.extend(evidence_issues)
+    if candidate.task in LEGACY_TASK_NAMES and sum(
+        len(snippet.strip()) for snippet in snippets
+    ) < 20:
+        issues.append("insufficient_generic_grounding")
     critical = {
         "empty_instruction_or_output",
         "invalid_section",
         "invalid_evidence_offsets",
         "evidence_quote_mismatch",
         "missing_grounding",
+        "missing_evidence_quote",
         "source_reference_in_candidate",
         "instruction_too_short",
         "duplicate_candidate",
@@ -151,6 +186,14 @@ def deterministic_evaluation(
         "missing_final_answer",
         "unexpected_reasoning_tags",
         "misplaced_reasoning_tags",
+        "invalid_message_roles",
+        "empty_message_content",
+        "assistant_output_mismatch",
+        "invalid_system_message",
+        "invalid_exact_output",
+        "invalid_extractive_output",
+        "missing_task_contract",
+        "insufficient_generic_grounding",
     }
     verdict = "reject" if critical.intersection(issues) else "accept"
     return EvaluationResult(

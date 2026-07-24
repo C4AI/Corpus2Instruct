@@ -6,6 +6,11 @@ e servir como base metodologica para a escrita de um artigo: primeiro uma
 descricao conceitual do fluxo, depois uma versao mais operacional, com os
 artefatos, regras e numeros observados na run `wiki-brazil-all-tasks-22596`.
 
+> **Nota de versao:** os numeros e a metodologia dessa run documentam o fluxo
+> legado v1, com composicao ponderada de tasks e chunking por slot. Eles sao
+> mantidos como registro historico e nao descrevem o planejamento matricial v3
+> usado por novas execucoes.
+
 ## Resumo em uma frase
 
 O sistema constroi um dataset sintetico de SFT a partir de documentos da

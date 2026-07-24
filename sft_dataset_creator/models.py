@@ -72,6 +72,7 @@ class PlannedSlot(StrictModel):
 
 class DatasetPlan(StrictModel):
     version: str = "2"
+    planning_mode: str | None = None
     project_name: str
     run_id: str
     config_hash: str
@@ -82,6 +83,11 @@ class DatasetPlan(StrictModel):
     documents: list[DocumentIndex] = Field(default_factory=list)
     reserve_document_ids: list[str] = Field(default_factory=list)
     slots: list[PlannedSlot] = Field(default_factory=list)
+    task_names: list[str] = Field(default_factory=list)
+    tasks_per_document: int | None = None
+    planned_pairs: int | None = None
+    initial_requests: int | None = None
+    max_requests: int | None = None
     estimates: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -173,6 +179,12 @@ class RunReport(StrictModel):
     reviewed_examples: int
     speculative_examples: int = 0
     llm_judged_examples: int
+    planned_pairs: int | None = None
+    skipped_pairs: int = 0
+    exhausted_pairs: int = 0
+    attempted_calls: int | None = None
+    skips_by_task: dict[str, int] = Field(default_factory=dict)
+    skips_by_reason: dict[str, int] = Field(default_factory=dict)
     deficits: dict[str, int] = Field(default_factory=dict)
     metrics: dict[str, Any] = Field(default_factory=dict)
     finished_at: str = Field(default_factory=utc_now)

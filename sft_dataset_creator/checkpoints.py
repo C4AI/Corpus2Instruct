@@ -4,14 +4,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from sft_dataset_creator.config import ProjectConfig
+from sft_dataset_creator.config import AnyProjectConfig
 from sft_dataset_creator.exporters import AlpacaExporter, MessagesExporter, PromptCompletionExporter
 from sft_dataset_creator.models import SFTCandidate
 from sft_dataset_creator.state import RunState
 
 
 class CheckpointWriter:
-    def __init__(self, run_dir: str | Path, state: RunState, config: ProjectConfig) -> None:
+    def __init__(self, run_dir: str | Path, state: RunState, config: AnyProjectConfig) -> None:
         self.run_dir = Path(run_dir)
         self.state = state
         self.config = config

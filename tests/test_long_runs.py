@@ -3,10 +3,16 @@ from __future__ import annotations
 import json
 
 from sft_dataset_creator.checkpoints import CheckpointWriter
-from sft_dataset_creator.config import DistributionConfig
+from sft_dataset_creator.config import (
+    DistributionConfig,
+    MatrixProjectConfig,
+    MatrixTargetConfig,
+)
 from sft_dataset_creator.document_store import SQLiteDocumentStore
 from sft_dataset_creator.engine import execute_plan
+from sft_dataset_creator.models import PlannedSlot
 from sft_dataset_creator.planner import build_plan
+from sft_dataset_creator.progress import ProgressReporter
 from sft_dataset_creator.state import RunState
 
 
@@ -71,6 +77,55 @@ def test_progress_json_reflects_run_counts(project_config, tmp_path) -> None:
     assert progress["eta_seconds"] is None
     assert "current_slot_id" not in progress
     assert progress["checkpoint_shards"]
+
+
+def test_matrix_progress_uses_accepted_plus_skipped(project_config, tmp_path) -> None:
+    config = MatrixProjectConfig(
+        name=project_config.name,
+        language="pt-BR",
+        source=project_config.source,
+        selection=project_config.selection,
+        target=MatrixTargetConfig(max_attempts_per_slot=3),
+        task_names=["timeline"],
+        generation=project_config.generation,
+        evaluation=project_config.evaluation,
+        output=project_config.output,
+        runtime=project_config.runtime,
+        publish=project_config.publish,
+    )
+    run_dir = tmp_path / "matrix-progress"
+    run_dir.mkdir()
+    with RunState(run_dir / "run.db") as state:
+        state.insert_slots(
+            [
+                PlannedSlot(
+                    id="slot-1",
+                    document_id="doc-1",
+                    task="timeline",
+                    difficulty="medium",
+                    ordinal=1,
+                )
+            ]
+        )
+        state.record_skip(
+            slot_id="slot-1",
+            attempt=1,
+            document_id="doc-1",
+            reason="insufficient_source_support",
+            backend="fake",
+            model="fake",
+        )
+        reporter = ProgressReporter(run_dir, config, state)
+        reporter.set_phase("finished", status="completed")
+
+    progress = json.loads((run_dir / "progress.json").read_text(encoding="utf-8"))
+    assert progress["target"] == 1
+    assert progress["accepted"] == 0
+    assert progress["skipped"] == 1
+    assert progress["finalized"] == 1
+    assert progress["accepted_percent"] == 0.0
+    assert progress["finalized_percent"] == 100.0
+    assert progress["eta_seconds"] is None
 
 
 def test_recent_rejections_are_dashboard_friendly(project_config, tmp_path) -> None:

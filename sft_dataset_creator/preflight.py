@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
-from sft_dataset_creator.config import SourceConfig
+from sft_dataset_creator.config import CANONICAL_TASKS, SourceConfig
 from sft_dataset_creator.profiles import document_is_eligible
 from sft_dataset_creator.registry import create
 
@@ -14,22 +14,28 @@ class PreflightResult:
     total_rows: int
     eligible_documents: int
     selected_documents: int
-    per_document_minimum: int
-    per_document_maximum: int
+    task_names: tuple[str, ...]
+    max_attempts: int
 
     @property
-    def minimum_examples(self) -> int:
-        return self.selected_documents * self.per_document_minimum
+    def task_count(self) -> int:
+        return len(self.task_names)
 
     @property
-    def maximum_examples(self) -> int:
-        return self.selected_documents * self.per_document_maximum
+    def tasks_per_document(self) -> int:
+        return self.task_count
 
     @property
-    def recommended_examples(self) -> int | None:
-        if self.per_document_minimum != self.per_document_maximum:
-            return None
-        return self.selected_documents * self.per_document_maximum
+    def planned_pairs(self) -> int:
+        return self.selected_documents * self.tasks_per_document
+
+    @property
+    def initial_requests(self) -> int:
+        return self.planned_pairs
+
+    @property
+    def max_requests(self) -> int:
+        return self.planned_pairs * self.max_attempts
 
 
 def count_preflight(
@@ -38,17 +44,27 @@ def count_preflight(
     profile: str | None,
     document_count: int | None,
     selection_fraction: float | None,
-    per_document_minimum: int,
-    per_document_maximum: int,
+    task_names: tuple[str, ...] | list[str] = CANONICAL_TASKS,
+    max_attempts: int = 3,
     progress_every: int = 100_000,
     progress_callback: Callable[[int, int], None] | None = None,
 ) -> PreflightResult:
-    if document_count is not None and selection_fraction is not None:
-        raise ValueError("use only one of document_count or selection_fraction")
+    if (document_count is None) == (selection_fraction is None):
+        raise ValueError("define exactly one of document_count or selection_fraction")
     if selection_fraction is not None and selection_fraction <= 0.0:
         raise ValueError("selection_fraction must be greater than zero")
-    if per_document_minimum > per_document_maximum:
-        raise ValueError("per-document minimum cannot exceed maximum")
+    if max_attempts < 1:
+        raise ValueError("max_attempts must be at least one")
+    requested_tasks = tuple(task_names)
+    if not requested_tasks:
+        raise ValueError("at least one task is required")
+    if len(set(requested_tasks)) != len(requested_tasks):
+        raise ValueError("task names must be unique")
+    unknown = sorted(set(requested_tasks) - set(CANONICAL_TASKS))
+    if unknown:
+        raise ValueError(f"unknown task name(s): {', '.join(unknown)}")
+    requested = set(requested_tasks)
+    normalized_tasks = tuple(name for name in CANONICAL_TASKS if name in requested)
 
     source = create("sources", source_config.plugin, source_config)
     total = 0
@@ -70,6 +86,6 @@ def count_preflight(
         total_rows=total,
         eligible_documents=eligible,
         selected_documents=selected,
-        per_document_minimum=per_document_minimum,
-        per_document_maximum=per_document_maximum,
+        task_names=normalized_tasks,
+        max_attempts=max_attempts,
     )
