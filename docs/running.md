@@ -109,25 +109,107 @@ Não é necessário transformar esses valores em outro argumento da run.
 O fake cobre os 25 contratos e permite testar skips/retries, mas não mede
 qualidade de linguagem.
 
-## Perfil B: API externa
+## Perfil B: OpenAI Responses API oficial
 
 ```bash
 python -m pip install -e '.[dev,hf,openai]'
 export OPENAI_API_KEY=<chave>
 
 .venv/bin/sft-dataset run \
-  --dataset costadev00/wiki-brazil \
-  --documents 20 \
+  --dataset runs/wiki-brazil-full-1000/corpus-selected.jsonl \
+  --source local \
+  --source-format jsonl \
+  --documents 1 \
   --language pt-BR \
-  --id-field __row_index__ \
   --profile wikipedia_ptbr \
-  --generator-plugin openai_compatible \
-  --model <modelo-do-endpoint> \
-  --generator-param base_url=https://api.openai.com/v1 \
-  --generator-param api_key_env=OPENAI_API_KEY \
+  --generator-plugin openai_api \
+  --model gpt-5.6-luna \
+  --api-mode online \
+  --budget-usd 5 \
+  --budget-stop-usd 4.50 \
+  --reasoning-effort low \
   --max-attempts 3 \
-  --run-dir runs/api-matrix-20docs
+  --run-dir runs/openai-luna-online-brasil
 ```
+
+`openai_api` fixa o endpoint oficial e ignora `OPENAI_BASE_URL`. A chave nunca
+é serializada. Para produção, troque para `--api-mode batch`,
+`--budget-usd 100` e `--budget-stop-usd 95`. O Batch oferece desconto de 50%,
+pode levar até 24 horas e mantém até dois batches ativos, cada um com no máximo
+100 requests e 4,5 milhões de tokens enfileirados.
+
+O backend usa Structured Outputs estrito, `store=false`,
+`truncation=disabled`, `reasoning.effort=low`, `text.verbosity=low`, cache
+implícito por documento e saída máxima de 4.096 tokens. Não há fallback para
+JSON sem schema nem troca silenciosa de modelo.
+
+`openai_compatible` continua disponível para endpoints de terceiros baseados
+em Chat Completions, mas não é usado pelo fluxo oficial acima.
+
+### Bake-off reproduzível
+
+As três configurações em `smoke/openai-pilot-*.json` usam o mesmo registro
+Brasil e stops cuja soma é US$ 4,70, abaixo do teto conjunto de US$ 5:
+
+```bash
+for MODEL in gpt-5.4-mini gpt-5.6-luna gpt-5.6-terra; do
+  RUN="runs/openai-bakeoff-${MODEL}-brasil-25-<sufixo-novo>"
+  .venv/bin/sft-dataset plan \
+    --config "smoke/openai-pilot-${MODEL}-brasil.json" \
+    --run-dir "$RUN"
+  .venv/bin/sft-dataset run --plan "$RUN/plan.json"
+done
+
+.venv/bin/sft-dataset openai-bakeoff \
+  runs/openai-bakeoff-gpt-5.4-mini-brasil-25-<sufixo> \
+  runs/openai-bakeoff-gpt-5.6-luna-brasil-25-<sufixo> \
+  runs/openai-bakeoff-gpt-5.6-terra-brasil-25-<sufixo> \
+  --budget-usd 5 \
+  --output runs/openai-bakeoff-report.json
+```
+
+No bake-off de 24 de julho de 2026, mini terminou 24/25 e Luna 23/25. Terra
+terminou 25/25, sem esgotamentos, com 24/25 aceitos na primeira tentativa e
+custo online de US$ 2,3343. Pela regra objetiva, Terra venceu.
+
+Produção sobre o mesmo snapshot congelado, mantendo Gemma em outro `run_dir`:
+
+```bash
+.venv/bin/sft-dataset run \
+  --dataset runs/wiki-brazil-full-1000/corpus-selected.jsonl \
+  --source local \
+  --source-format jsonl \
+  --selection-fraction 1 \
+  --generator-plugin openai_api \
+  --model gpt-5.6-terra \
+  --api-mode batch \
+  --budget-usd 100 \
+  --budget-stop-usd 95 \
+  --reasoning-effort low \
+  --max-attempts 3 \
+  --run-dir runs/openai-terra-batch-wiki-brazil-producao
+```
+
+O stop é por run. Subtraia do `--budget-stop-usd` qualquer gasto de pilotos ou
+diagnósticos que deva compartilhar o mesmo teto financeiro global.
+
+### Smoke Batch do vencedor
+
+```bash
+RUN=runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-<sufixo-novo>
+
+.venv/bin/sft-dataset plan \
+  --config smoke/openai-smoke-gpt-5.6-terra-batch-brasil.json \
+  --run-dir "$RUN"
+.venv/bin/sft-dataset run --plan "$RUN/plan.json"
+.venv/bin/sft-dataset run --resume "$RUN"
+.venv/bin/python smoke/verify_openai_batch_run.py "$RUN"
+```
+
+O segundo `run --resume` comprova a idempotência: não cria batch nem chamada
+adicional para slots terminais. Só considere o smoke aprovado quando o
+verificador confirmar plano v3, Brasil × 25, contratos, exports, custos
+conciliados e backend `openai_api` em modalidade Batch.
 
 ## Perfil C: Gemma 4 em quatro GPUs
 
@@ -215,8 +297,41 @@ o mesmo par até `--max-attempts`. A run:
 .venv/bin/sft-dataset run --resume runs/minha-run
 ```
 
+Comparação de runs isoladas, por exemplo Gemma e OpenAI em paralelo:
+
+```bash
+.venv/bin/sft-dataset dashboard \
+  runs/gemma-producao runs/openai-producao \
+  --host 127.0.0.1 --port 8765
+```
+
+Em runs OpenAI, `progress.json`, `report.json` e o dashboard mostram gasto real,
+reservado e projetado, saldo, cache hit, reasoning tokens, custo por task,
+latência, retries e estado dos batches. O diretório `api_batches/` preserva os
+JSONL submetidos, resultados e erros; `run.db` permanece a fonte de verdade.
+
+Retomar uma run Batch consulta primeiro os IDs remotos e a metadata
+`run_id`/`batch_key`, baixa arquivos atomicamente e só retenta requests
+explicitamente falhos, expirados ou ausentes:
+
+```bash
+.venv/bin/sft-dataset run --resume runs/openai-producao
+.venv/bin/sft-dataset status runs/openai-producao --watch --interval 30
+```
+
 Slots `accepted` e `skipped` são terminais e não são chamados novamente.
 Checkpoints e retomada são idempotentes.
+
+Depois de uma mudança explícita de validator, respostas armazenadas de slots
+ainda pendentes podem ser reprocessadas sem nova chamada paga:
+
+```bash
+.venv/bin/sft-dataset revalidate runs/openai-producao --task reasoning
+.venv/bin/sft-dataset run --resume runs/openai-producao
+```
+
+Esse comando não altera respostas aceitas, não chama a API e registra um evento
+de auditoria para cada conversão.
 
 ## Planejar com arquivo de configuração
 

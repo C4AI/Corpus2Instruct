@@ -150,6 +150,11 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
     with RunState(root / "run.db") as state:
         candidates = list(state.accepted_candidates())
         counts = state.counts()
+        tokens = state.token_totals()
+        costs = state.cost_totals()
+        costs_by_task = state.costs_by_task()
+        remote_batches = state.remote_batches()
+        api_operations = state.api_operational_metrics()
     plan_payload: dict[str, Any] = {}
     plan_path = root / "plan.json"
     if plan_path.exists():
@@ -212,6 +217,12 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
         "containers": config.output.containers,
         "generator": config.generation.model,
         "generator_backend": config.generation.plugin,
+        "billing_mode": config.generation.params.get("api_mode"),
+        "tokens": tokens,
+        "cost": {**costs, "by_task": costs_by_task},
+        "api_operations": api_operations,
+        "remote_batches": remote_batches,
+        "price_snapshot": config.generation.params.get("price_snapshot"),
         "evaluator": "deterministic only",
         "config_hash": config.config_hash,
     }

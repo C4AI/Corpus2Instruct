@@ -413,6 +413,43 @@ def _deduplicate_evidence(items: list[EvidencePayload]) -> list[EvidencePayload]
     return result
 
 
+def _expand_brazilian_evidence(
+    document: Document,
+    items: list[EvidencePayload],
+) -> list[EvidencePayload]:
+    """Include one adjacent sentence when it supplies the Brazilian marker."""
+
+    sections = {section.id: section.text for section in document.evidence_sections()}
+    expanded: list[EvidencePayload] = []
+    for item in items:
+        section = sections[item.section_id]
+        current_start = max(
+            section.rfind("\n", 0, item.start),
+            section.rfind(".", 0, item.start),
+        ) + 1
+        previous_start = max(
+            section.rfind("\n", 0, max(0, current_start - 1)),
+            section.rfind(".", 0, max(0, current_start - 1)),
+        ) + 1
+        next_period = section.find(".", item.end)
+        next_newline = section.find("\n", item.end)
+        possible_ends = [
+            position + 1
+            for position in (next_period, next_newline)
+            if position >= 0
+        ]
+        expanded_end = min(possible_ends) if possible_ends else item.end
+        candidate = item.model_copy(
+            update={
+                "start": previous_start,
+                "end": max(item.end, expanded_end),
+                "quote": section[previous_start : max(item.end, expanded_end)],
+            }
+        )
+        expanded.append(candidate)
+    return expanded
+
+
 def validate_evidence(
     document: Document,
     items: list[EvidencePayload],
@@ -518,6 +555,11 @@ _BRAZILIAN_SUPPORT = re.compile(
     r"\b(?:brasil|brasileir\w*|brasilia|amazoni\w*|"
     r"republica federativa|sistema unico de saude|sus|ibge|tupi|guarani|"
     r"caatinga|cerrado|pantanal|carnaval|samba|bossa nova)\b"
+)
+_BRAZILIAN_RELATION = re.compile(
+    r"\b(?:cultur\w*|histori\w*|geograf\w*|cidad\w*|servic\w*|"
+    r"lingu\w*|socied\w*|orig\w*|criad\w*|desenvolv\w*|"
+    r"tradici\w*|manifest\w*|esport\w*)\b"
 )
 _POSITIVE_SENTIMENT = re.compile(
     r"\b(?:admiravel|aclamad[oa]s?|alegr\w*|benefic\w*|bom|boa|bons|boas|"
@@ -939,7 +981,14 @@ def _render_applicable(
             " ".join(item.quote for item in brazilian_evidence)
         )
         if _BRAZILIAN_SUPPORT.search(brazilian_text) is None:
-            raise ValueError("missing_explicit_brazilian_content")
+            expanded = _expand_brazilian_evidence(document, brazilian_evidence)
+            expanded_text = _normalize(" ".join(item.quote for item in expanded))
+            if (
+                _BRAZILIAN_SUPPORT.search(expanded_text) is None
+                or _BRAZILIAN_RELATION.search(expanded_text) is None
+            ):
+                raise ValueError("missing_explicit_brazilian_content")
+            brazilian_evidence = expanded
         evidence.extend(brazilian_evidence)
         return ParsedTaskPayload(
             system=value.system,

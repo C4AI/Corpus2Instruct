@@ -125,6 +125,21 @@ def _model_params(
 
 
 def _model_token_limits(model: str) -> tuple[int, int, int]:
+    if model in {
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-5.6-luna",
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+    }:
+        from sft_dataset_creator.openai_api import MODEL_PRICES
+
+        price = MODEL_PRICES[model]
+        return (
+            price.context_window,
+            price.context_window - 4_096,
+            4_096,
+        )
     if _is_full_context_gemma_4(model):
         return (
             GEMMA_4_CONTEXT_WINDOW,
@@ -239,6 +254,11 @@ def _matrix_direct_config(
     generator_plugin: str,
     model: str,
     generator_params: list[str],
+    api_mode: str,
+    budget_usd: float,
+    budget_stop_usd: float,
+    reasoning_effort: str,
+    api_poll_interval: float,
     context_window: int | None,
     max_input_tokens: int | None,
     max_output_tokens: int | None,
@@ -274,6 +294,8 @@ def _matrix_direct_config(
         sections_field=sections_field,
         license_field=license_field,
     )
+    if generator_plugin == "openai_api" and model == DEFAULT_MODEL:
+        model = "gpt-5.6-luna"
 
     generation_params = _model_params(
         generator_params,
@@ -282,10 +304,23 @@ def _matrix_direct_config(
         model=model,
         cache_dir=cache_dir,
     )
+    if generator_plugin == "openai_api":
+        from sft_dataset_creator.openai_api import with_openai_defaults
+
+        generation_params = with_openai_defaults(
+            generation_params,
+            model=model,
+            api_mode=api_mode,
+            budget_usd=budget_usd,
+            budget_stop_usd=budget_stop_usd,
+            reasoning_effort=reasoning_effort,
+            poll_interval_seconds=api_poll_interval,
+        )
     default_context_window, default_max_input_tokens, default_max_output_tokens = (
         _model_token_limits(model)
     )
     gemma_batching = _is_full_context_gemma_4(model)
+    openai_batching = generator_plugin == "openai_api"
     generation = GenerationConfig(
         plugin=generator_plugin,
         model=model,
@@ -296,6 +331,13 @@ def _matrix_direct_config(
         batching=(
             BatchingConfig(max_inflight_requests=1)
             if gemma_batching
+            else BatchingConfig(
+                mode="async",
+                max_inflight_requests=4,
+                queue_capacity=8,
+                request_timeout_seconds=900,
+            )
+            if openai_batching
             else BatchingConfig()
         ),
     )
@@ -587,6 +629,26 @@ def run_command(
         list[str],
         typer.Option("--generator-param", help="Repeat backend-specific KEY=VALUE"),
     ] = [],
+    api_mode: Annotated[
+        str,
+        typer.Option("--api-mode", help="OpenAI execution mode: online or batch"),
+    ] = "online",
+    budget_usd: Annotated[
+        float,
+        typer.Option("--budget-usd", min=0.01, help="Nominal OpenAI run budget in USD"),
+    ] = 100.0,
+    budget_stop_usd: Annotated[
+        float,
+        typer.Option("--budget-stop-usd", min=0.01, help="Stop dispatching before this USD amount"),
+    ] = 95.0,
+    reasoning_effort: Annotated[
+        str,
+        typer.Option("--reasoning-effort", help="OpenAI reasoning effort"),
+    ] = "low",
+    api_poll_interval: Annotated[
+        float,
+        typer.Option("--api-poll-interval", min=1.0, help="Seconds between OpenAI Batch polls"),
+    ] = 30.0,
     context_window: Annotated[
         int | None,
         typer.Option("--context-window", min=1, help="Total model context window in tokens"),
@@ -644,6 +706,11 @@ def run_command(
             generator_plugin=generator_plugin,
             model=model,
             generator_params=generator_params,
+            api_mode=api_mode,
+            budget_usd=budget_usd,
+            budget_stop_usd=budget_stop_usd,
+            reasoning_effort=reasoning_effort,
+            api_poll_interval=api_poll_interval,
             context_window=context_window,
             max_input_tokens=max_input_tokens,
             max_output_tokens=max_output_tokens,
@@ -814,13 +881,34 @@ def checkpoint_command(run_dir: Annotated[Path, typer.Argument()]) -> None:
     console.print(f"[green]Checkpoint catch-up complete:[/green] {written} accepted candidates processed")
 
 
+@app.command("revalidate")
+def revalidate_command(
+    run_dir: Annotated[Path, typer.Argument()],
+    tasks: Annotated[
+        list[str],
+        typer.Option("--task", help="Only revalidate these tasks"),
+    ] = [],
+) -> None:
+    """Explicitly reparse stored responses after validator improvements."""
+    unknown = sorted(set(tasks) - set(CANONICAL_TASKS))
+    if unknown:
+        raise typer.BadParameter(f"unknown task(s): {', '.join(unknown)}")
+    from sft_dataset_creator.revalidation import revalidate_stored_responses
+
+    converted = revalidate_stored_responses(run_dir, tasks=tasks)
+    console.print(
+        f"[green]Stored responses revalidated:[/green] {converted}. "
+        "Resume the run to evaluate converted candidates."
+    )
+
+
 @app.command("dashboard")
 def dashboard_command(
-    run_dir: Annotated[Path, typer.Argument()],
+    run_dir: Annotated[list[Path], typer.Argument(help="One or more run directories")],
     host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port", min=1, max=65535)] = 8765,
 ) -> None:
-    """Serve a read-only local dashboard for a run."""
+    """Serve a read-only dashboard for one run or compare several side by side."""
     try:
         import uvicorn
         from sft_dataset_creator.dashboard import create_dashboard_app
@@ -829,6 +917,29 @@ def dashboard_command(
     app_value = create_dashboard_app(run_dir)
     console.print(f"[green]Dashboard:[/green] http://{host}:{port}")
     uvicorn.run(app_value, host=host, port=port)
+
+
+@app.command("openai-bakeoff")
+def openai_bakeoff_command(
+    run_dir: Annotated[list[Path], typer.Argument(help="Completed OpenAI pilot runs")],
+    budget_usd: Annotated[
+        float,
+        typer.Option("--budget-usd", min=0.01, help="Combined actual-cost ceiling"),
+    ] = 5.0,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional JSON report path"),
+    ] = None,
+) -> None:
+    """Select the cheapest qualified OpenAI pilot by actual accepted-example cost."""
+    from sft_dataset_creator.bakeoff import evaluate_openai_bakeoff
+
+    report = evaluate_openai_bakeoff(run_dir, budget_usd=budget_usd)
+    serialized = json.dumps(report, indent=2, ensure_ascii=False)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(serialized, encoding="utf-8")
+    console.print(Panel.fit(serialized, title="OpenAI bake-off"))
 
 
 @app.command("audit-sample")

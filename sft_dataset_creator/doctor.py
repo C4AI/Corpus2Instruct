@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from sft_dataset_creator.backends import BackendProcess
-from sft_dataset_creator.config import ProjectConfig
+from sft_dataset_creator.config import AnyProjectConfig
 from sft_dataset_creator.models import ChatMessage, GenerationRequest
 from sft_dataset_creator.prompts import DOCTOR_SYSTEM_PROMPT, DOCTOR_USER_PROMPT
 from sft_dataset_creator.registry import available_plugins
@@ -82,7 +82,7 @@ def _smoke_backend(config) -> dict[str, Any]:
     return {"ok": response.payload.get("ok") is True, "model": response.model, "backend": response.backend}
 
 
-def collect_doctor_report(config: ProjectConfig | None = None, *, smoke_models: bool = False) -> dict[str, Any]:
+def collect_doctor_report(config: AnyProjectConfig | None = None, *, smoke_models: bool = False) -> dict[str, Any]:
     report: dict[str, Any] = {
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -90,7 +90,16 @@ def collect_doctor_report(config: ProjectConfig | None = None, *, smoke_models: 
         "plugins": available_plugins(),
         "packages": {
             name: importlib.util.find_spec(name) is not None
-            for name in ("pydantic", "typer", "rich", "datasets", "vllm", "openai", "pyarrow")
+            for name in (
+                "pydantic",
+                "typer",
+                "rich",
+                "datasets",
+                "vllm",
+                "openai",
+                "tiktoken",
+                "pyarrow",
+            )
         },
         "paths": [],
         "models": [],
@@ -125,10 +134,30 @@ def collect_doctor_report(config: ProjectConfig | None = None, *, smoke_models: 
                     )
             if model_config.plugin == "openai_compatible" and not report["packages"]["openai"]:
                 report["errors"].append(f"{stage} requires the 'openai' extra")
+            if model_config.plugin == "openai_api":
+                if not report["packages"]["openai"] or not report["packages"]["tiktoken"]:
+                    report["errors"].append(
+                        f"{stage} openai_api requires the openai and tiktoken packages"
+                    )
+                if not os.getenv("OPENAI_API_KEY"):
+                    report["errors"].append("OPENAI_API_KEY is not set")
         report["warnings"].append("Deterministic-only evaluation enabled.")
         if smoke_models and not report["errors"]:
             try:
-                smoke = _smoke_backend(config.generation)
+                smoke_config = config.generation
+                if (
+                    smoke_config.plugin == "openai_api"
+                    and smoke_config.params.get("api_mode") == "batch"
+                ):
+                    smoke_config = smoke_config.model_copy(
+                        update={
+                            "params": {
+                                **smoke_config.params,
+                                "api_mode": "online",
+                            }
+                        }
+                    )
+                smoke = _smoke_backend(smoke_config)
                 report["models"].append(smoke)
                 if not smoke["ok"]:
                     report["errors"].append(

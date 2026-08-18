@@ -23,6 +23,7 @@ from sft_dataset_creator.exporters import export_run
 from sft_dataset_creator.locks import RunLock
 from sft_dataset_creator.metrics import GPUMonitor, stage_metrics
 from sft_dataset_creator.models import (
+    BatchGenerationResult,
     DatasetPlan,
     GenerationRequest,
     PlannedSlot,
@@ -119,11 +120,26 @@ def _generation_jobs(
     remaining = maximum_attempts - used_attempts
     if remaining <= 0:
         return []
+    scheduler_limit = config.runtime.checkpoint.scheduler_batch_size
+    if config.generation.plugin == "openai_api":
+        from sft_dataset_creator.openai_api import openai_params
+
+        api = openai_params(config.generation)
+        if api.api_mode == "batch":
+            scheduler_limit = min(
+                scheduler_limit,
+                api.batch_max_requests * api.max_active_batches,
+            )
+        else:
+            scheduler_limit = min(
+                scheduler_limit,
+                config.generation.batching.max_inflight_requests,
+            )
     document_loads = state.accepted_document_counts() if reserve_document_ids else {}
     jobs: list[GenerationJob] = []
     for slot, attempt in state.pending_slots(
         _max_attempts(config),
-        limit=min(config.runtime.checkpoint.scheduler_batch_size, remaining),
+        limit=min(scheduler_limit, remaining),
     ):
         if _is_matrix_plan(plan):
             document_id = slot.document_id
@@ -392,14 +408,46 @@ def _request_stream(
                 counter,
                 matrix=False,
             )
-        for request in requests:
+        for request_index, request in enumerate(requests):
             if stop_requested.is_set():
-                break
+                if matrix:
+                    for remaining_request in requests[request_index:]:
+                        state.release_prepared_attempt(str(remaining_request.request_id))
+                return
             if matrix and not state.mark_attempt_prepared(
                 str(request.request_id),
                 request_json=request.model_dump_json() if store_model_io else None,
             ):
                 continue
+            if config.plugin == "openai_api":
+                from sft_dataset_creator.openai_api import (
+                    estimate_request_cost_microusd,
+                    openai_params,
+                )
+
+                api = openai_params(config)
+                prompt_text = "\n".join(message.content for message in request.messages)
+                estimated_cost = estimate_request_cost_microusd(
+                    config=config,
+                    input_tokens=counter.count_tokens(prompt_text),
+                    billing_mode=api.api_mode,
+                )
+                if not state.reserve_attempt_cost(
+                    str(request.request_id),
+                    estimated_cost_microusd=estimated_cost,
+                    stop_microusd=int(round(api.budget_stop_usd * 1_000_000)),
+                ):
+                    state.release_prepared_attempt(str(request.request_id))
+                    state.event(
+                        "budget_stop_reached",
+                        {
+                            "budget_stop_usd": api.budget_stop_usd,
+                            "next_estimated_cost_microusd": estimated_cost,
+                        },
+                    )
+                    for remaining_request in requests[request_index + 1 :]:
+                        state.release_prepared_attempt(str(remaining_request.request_id))
+                    return
             with prepared_lock:
                 prepared[str(request.request_id)] = request
             if progress is not None:
@@ -467,6 +515,125 @@ def _aggregate_stage_metrics(rounds: Sequence[dict[str, Any]]) -> dict[str, Any]
     }
 
 
+def _record_backend_result(
+    *,
+    state: RunState,
+    result: BatchGenerationResult,
+    job: GenerationJob,
+    request: GenerationRequest | None,
+    documents: DocumentStore,
+    config: AnyProjectConfig,
+    store_model_io: bool,
+    matrix: bool,
+    progress: ProgressReporter | None,
+) -> tuple[int, int, int, int]:
+    """Persist one physical result and return generated, skipped, input, output."""
+
+    if result.error is not None or result.response is None:
+        state.record_attempt(
+            None,
+            slot_id=job.slot.id,
+            attempt=job.attempt,
+            document_id=job.document_id,
+            request_json=request.model_dump_json() if request and store_model_io else None,
+            error=result.error or "backend returned no response",
+            request_id=result.request_id,
+            latency_seconds=result.latency_seconds,
+            backend=config.generation.plugin,
+            model=config.generation.model,
+            dispatched=matrix,
+            backend_result_received=True,
+            **result.usage,
+        )
+        if progress is not None:
+            progress.write()
+        return 0, 0, 0, 0
+    response = result.response
+    usage = {
+        "input_tokens": response.input_tokens,
+        "cached_input_tokens": response.cached_input_tokens,
+        "cache_write_tokens": response.cache_write_tokens,
+        "output_tokens": response.output_tokens,
+        "reasoning_tokens": response.reasoning_tokens,
+        "estimated_cost_microusd": response.estimated_cost_microusd,
+        "actual_cost_microusd": response.actual_cost_microusd,
+        "provider_request_id": response.provider_request_id,
+        "billing_mode": response.billing_mode,
+        "remote_batch_id": response.remote_batch_id,
+    }
+    try:
+        document = documents.get(job.document_id)
+        recipe = create("tasks", job.slot.task, {"name": job.slot.task})
+        parsed = recipe.candidate_from_response(
+            response,
+            document=document,
+            slot_id=job.slot.id,
+            attempt=job.attempt,
+            generator=config.generation.plugin,
+            model=config.generation.model,
+        )
+        if isinstance(parsed, InapplicableTaskResult):
+            state.record_skip(
+                slot_id=job.slot.id,
+                attempt=job.attempt,
+                document_id=job.document_id,
+                reason=parsed.reason,
+                request_json=request.model_dump_json() if request and store_model_io else None,
+                response_json=response.model_dump_json() if store_model_io else None,
+                request_id=result.request_id,
+                latency_seconds=result.latency_seconds,
+                backend=response.backend,
+                model=response.model,
+                **usage,
+            )
+            if progress is not None:
+                progress.write()
+            return 0, 1, response.input_tokens or 0, response.output_tokens or 0
+        candidate = parsed.model_copy(
+            update={
+                "difficulty": job.slot.difficulty,
+                "metadata": {**parsed.metadata, **(request.metadata if request else {})},
+            }
+        )
+        state.record_attempt(
+            candidate,
+            slot_id=job.slot.id,
+            attempt=job.attempt,
+            document_id=job.document_id,
+            request_json=request.model_dump_json() if request and store_model_io else None,
+            response_json=response.model_dump_json() if store_model_io else None,
+            request_id=result.request_id,
+            latency_seconds=result.latency_seconds,
+            backend=response.backend,
+            model=response.model,
+            dispatched=matrix,
+            backend_result_received=True,
+            **usage,
+        )
+        generated = 1
+    except Exception as exc:
+        state.record_attempt(
+            None,
+            slot_id=job.slot.id,
+            attempt=job.attempt,
+            document_id=job.document_id,
+            request_json=request.model_dump_json() if request and store_model_io else None,
+            response_json=response.model_dump_json() if store_model_io else None,
+            error=str(exc),
+            request_id=result.request_id,
+            latency_seconds=result.latency_seconds,
+            backend=response.backend,
+            model=response.model,
+            dispatched=matrix,
+            backend_result_received=True,
+            **usage,
+        )
+        generated = 0
+    if progress is not None:
+        progress.write()
+    return generated, 0, response.input_tokens or 0, response.output_tokens or 0
+
+
 def _generate(
     state: RunState,
     jobs: Sequence[GenerationJob],
@@ -501,16 +668,41 @@ def _generate(
     startup_seconds = 0.0
     duration = 0.0
     gpu: dict[str, Any] = {}
-    backend_context = (
-        nullcontext(generator_process)
-        if generator_process is not None
-        else BackendProcess(config.generation)
+    api_batch = (
+        config.generation.plugin == "openai_api"
+        and config.generation.params.get("api_mode") == "batch"
     )
+    remote_batch_ids: list[str] = []
+    if api_batch:
+        from sft_dataset_creator.openai_api import OpenAIBatchCoordinator
+
+        backend_context = nullcontext(
+            OpenAIBatchCoordinator(
+                config.generation,
+                Path(plan.corpus_snapshot).parent,
+                state,
+                plan.run_id,
+            )
+        )
+    else:
+        backend_context = (
+            nullcontext(generator_process)
+            if generator_process is not None
+            else BackendProcess(config.generation)
+        )
     matrix = _is_matrix_plan(plan)
-    store_model_io = config.runtime.checkpoint.attempt_storage == "full" or config.runtime.store_model_io is True
+    store_model_io = (
+        api_batch
+        or config.runtime.checkpoint.attempt_storage == "full"
+        or config.runtime.store_model_io is True
+    )
     requests: list[GenerationRequest] = []
     with backend_context as generator:
-        startup_seconds = generator.startup_seconds if record_startup else 0.0
+        startup_seconds = (
+            float(getattr(generator, "startup_seconds", 0.0))
+            if record_startup
+            else 0.0
+        )
         monitor.start()
         started = time.perf_counter()
         try:
@@ -531,6 +723,12 @@ def _generate(
                     matrix=matrix,
                 )
             )
+            if (
+                config.generation.plugin == "openai_api"
+                and jobs
+                and not requests
+            ):
+                stop_requested.set()
             if matrix:
                 dispatched = state.mark_attempts_dispatched(
                     [str(request.request_id) for request in requests]
@@ -540,124 +738,68 @@ def _generate(
                     for request in requests
                     if str(request.request_id) in dispatched
                 ]
-            for result in generator.generate_many(requests) if requests else ():
+            if api_batch and requests:
+                remote_batch_ids, batch_results = generator.submit_and_wait(
+                    requests,
+                    stop_requested,
+                    progress_callback=(
+                        (lambda: progress.write(force=True))
+                        if progress is not None
+                        else None
+                    ),
+                )
+                result_stream = batch_results
+            else:
+                result_stream = generator.generate_many(requests) if requests else ()
+            for result in result_stream:
                 latencies.append(result.latency_seconds)
                 max_queue_depth = max(max_queue_depth, result.queue_depth)
                 job = job_by_id[result.request_id]
                 with prepared_lock:
                     request = prepared.pop(result.request_id, None)
-                if result.error is not None or result.response is None:
-                    state.record_attempt(
-                        None,
-                        slot_id=job.slot.id,
-                        attempt=job.attempt,
-                        document_id=job.document_id,
-                        request_json=request.model_dump_json() if request and store_model_io else None,
-                        error=result.error or "backend returned no response",
-                        request_id=result.request_id,
-                        latency_seconds=result.latency_seconds,
-                        backend=config.generation.plugin,
-                        model=config.generation.model,
-                        dispatched=matrix,
-                        backend_result_received=True,
-                    )
-                    if progress is not None:
-                        progress.write()
-                    continue
-                response = result.response
-                try:
-                    document = documents.get(job.document_id)
-                    recipe = create("tasks", job.slot.task, {"name": job.slot.task})
-                    parsed = recipe.candidate_from_response(
-                        response,
-                        document=document,
-                        slot_id=job.slot.id,
-                        attempt=job.attempt,
-                        generator=config.generation.plugin,
-                        model=config.generation.model,
-                    )
-                    if isinstance(parsed, InapplicableTaskResult):
-                        state.record_skip(
-                            slot_id=job.slot.id,
-                            attempt=job.attempt,
-                            document_id=job.document_id,
-                            reason=parsed.reason,
-                            request_json=request.model_dump_json() if request and store_model_io else None,
-                            response_json=response.model_dump_json() if store_model_io else None,
-                            request_id=result.request_id,
-                            input_tokens=response.input_tokens,
-                            output_tokens=response.output_tokens,
-                            latency_seconds=result.latency_seconds,
-                            backend=response.backend,
-                            model=response.model,
-                        )
-                        skipped += 1
-                        input_tokens += response.input_tokens or 0
-                        output_tokens += response.output_tokens or 0
-                        if progress is not None:
-                            progress.write()
-                        continue
-                    candidate = parsed
-                    candidate = candidate.model_copy(
-                        update={
-                            "difficulty": job.slot.difficulty,
-                            "metadata": {**candidate.metadata, **(request.metadata if request else {})},
-                        }
-                    )
-                    state.record_attempt(
-                        candidate,
-                        slot_id=job.slot.id,
-                        attempt=job.attempt,
-                        document_id=job.document_id,
-                        request_json=request.model_dump_json() if request and store_model_io else None,
-                        response_json=response.model_dump_json() if store_model_io else None,
-                        request_id=result.request_id,
-                        input_tokens=response.input_tokens,
-                        output_tokens=response.output_tokens,
-                        latency_seconds=result.latency_seconds,
-                        backend=response.backend,
-                        model=response.model,
-                        dispatched=matrix,
-                        backend_result_received=True,
-                    )
-                    generated += 1
-                except Exception as exc:
-                    state.record_attempt(
-                        None,
-                        slot_id=job.slot.id,
-                        attempt=job.attempt,
-                        document_id=job.document_id,
-                        request_json=request.model_dump_json() if request and store_model_io else None,
-                        response_json=response.model_dump_json() if store_model_io else None,
-                        error=str(exc),
-                        request_id=result.request_id,
-                        input_tokens=response.input_tokens,
-                        output_tokens=response.output_tokens,
-                        latency_seconds=result.latency_seconds,
-                        backend=response.backend,
-                        model=response.model,
-                        dispatched=matrix,
-                        backend_result_received=True,
-                    )
-                input_tokens += response.input_tokens or 0
-                output_tokens += response.output_tokens or 0
-                if progress is not None:
-                    progress.write()
+                delta = _record_backend_result(
+                    state=state,
+                    result=result,
+                    job=job,
+                    request=request,
+                    documents=documents,
+                    config=config,
+                    store_model_io=store_model_io,
+                    matrix=matrix,
+                    progress=progress,
+                )
+                generated += delta[0]
+                skipped += delta[1]
+                input_tokens += delta[2]
+                output_tokens += delta[3]
+            if api_batch and remote_batch_ids and not prepared:
+                for remote_batch_id in remote_batch_ids:
+                    generator.mark_processed(remote_batch_id)
         except Exception as exc:
             if not matrix:
                 raise
-            state.recover_inflight_attempts(
-                error=f"backend batch failed: {type(exc).__name__}: {exc}",
-                request_ids=set(prepared),
-            )
-            prepared.clear()
+            if api_batch:
+                state.event(
+                    "api_batch_interrupted",
+                    {"error": f"{type(exc).__name__}: {exc}"},
+                )
+                stop_requested.set()
+            else:
+                state.recover_inflight_attempts(
+                    error=f"backend batch failed: {type(exc).__name__}: {exc}",
+                    request_ids=set(prepared),
+                )
+                prepared.clear()
         finally:
-            if matrix and prepared:
+            if matrix and prepared and not api_batch:
                 state.recover_inflight_attempts(
                     error="backend returned no result; request was not replayed",
                     request_ids=set(prepared),
                 )
                 prepared.clear()
+            close = getattr(generator, "close", None)
+            if api_batch and close is not None:
+                close()
             duration = time.perf_counter() - started
             gpu = monitor.stop()
             if progress is not None:
@@ -698,31 +840,32 @@ def _evaluate_generated(
     _emit(callback, "evaluation_started", {"round": round_number, "candidates": len(candidates)})
     if progress is not None:
         progress.set_phase("evaluating", current={"round": round_number, "candidates": len(candidates)})
-    accepted_slots = state.accepted_slot_ids_for({candidate.slot_id for candidate in candidates})
+    terminal_slots = state.terminal_slot_ids_for({candidate.slot_id for candidate in candidates})
     accepted_this_batch: set[str] = set()
     fingerprints_this_batch: set[str] = set()
-    for candidate in candidates:
-        if candidate.slot_id in accepted_slots or candidate.slot_id in accepted_this_batch:
-            state.mark_superseded(candidate)
-            continue
-        document = documents.get(candidate.document_id)
-        fingerprint = candidate_fingerprint(candidate.instruction, candidate.input, candidate.output)
-        duplicate = fingerprint in fingerprints_this_batch or state.accepted_fingerprint_exists(fingerprint)
-        evaluation = deterministic_evaluation(
-            candidate,
-            document,
-            [],
-            config.evaluation,
-            accepted_fingerprints={fingerprint} if duplicate else set(),
-        )
-        state.record_evaluation(candidate, evaluation)
-        if evaluation.verdict == "accept":
-            fingerprints_this_batch.add(fingerprint)
-            accepted_this_batch.add(candidate.slot_id)
-            if checkpoint_writer is not None:
-                checkpoint_writer.write(candidate)
-        if progress is not None:
-            progress.write()
+    with state.transaction():
+        for candidate in candidates:
+            if candidate.slot_id in terminal_slots or candidate.slot_id in accepted_this_batch:
+                state.mark_superseded(candidate)
+                continue
+            document = documents.get(candidate.document_id)
+            fingerprint = candidate_fingerprint(candidate.instruction, candidate.input, candidate.output)
+            duplicate = fingerprint in fingerprints_this_batch or state.accepted_fingerprint_exists(fingerprint)
+            evaluation = deterministic_evaluation(
+                candidate,
+                document,
+                [],
+                config.evaluation,
+                accepted_fingerprints={fingerprint} if duplicate else set(),
+            )
+            state.record_evaluation(candidate, evaluation)
+            if evaluation.verdict == "accept":
+                fingerprints_this_batch.add(fingerprint)
+                accepted_this_batch.add(candidate.slot_id)
+                if checkpoint_writer is not None:
+                    checkpoint_writer.write(candidate)
+            if progress is not None:
+                progress.write()
     return {**_empty_stage_metrics(), "round": round_number}
 
 
@@ -779,7 +922,11 @@ def _execute_locked(
     with RunState(database) as state:
         state.initialize(plan)
         matrix = _is_matrix_plan(plan)
-        if matrix:
+        api_batch = (
+            config.generation.plugin == "openai_api"
+            and config.generation.params.get("api_mode") == "batch"
+        )
+        if matrix and not api_batch:
             recovered_inflight = state.recover_inflight_attempts()
             if recovered_inflight:
                 payload = {"attempts": recovered_inflight}
@@ -799,6 +946,66 @@ def _execute_locked(
         checkpoint_writer = CheckpointWriter(target_dir, state, config) if config.runtime.checkpoint.enabled else None
         if checkpoint_writer is not None:
             checkpoint_writer.catch_up()
+        if api_batch:
+            from sft_dataset_creator.openai_api import OpenAIBatchCoordinator
+
+            progress.set_phase("reconciling_batches")
+            coordinator = OpenAIBatchCoordinator(
+                config.generation,
+                target_dir,
+                state,
+                plan.run_id,
+            )
+            # Matrix v3 plans keep the materialized slots in run.db instead of
+            # duplicating them in plan.json. Resume/reconciliation must hydrate
+            # the lookup from the database when the compact plan has no slots.
+            slots_by_id = {
+                slot.id: slot
+                for slot in (plan.slots if plan.slots else state.slots())
+            }
+            try:
+                for remote_batch_id, results in coordinator.reconcile(
+                    stop_requested,
+                    progress_callback=lambda: progress.write(force=True),
+                ):
+                    for result in results:
+                        row = state.connection.execute(
+                            "SELECT slot_id, attempt_no, document_id, request_json "
+                            "FROM attempts WHERE request_id = ?",
+                            (result.request_id,),
+                        ).fetchone()
+                        if row is None or row["slot_id"] not in slots_by_id:
+                            continue
+                        request = (
+                            GenerationRequest.model_validate_json(row["request_json"])
+                            if row["request_json"]
+                            else None
+                        )
+                        _record_backend_result(
+                            state=state,
+                            result=result,
+                            job=GenerationJob(
+                                slot=slots_by_id[str(row["slot_id"])],
+                                attempt=int(row["attempt_no"]),
+                                document_id=str(row["document_id"]),
+                            ),
+                            request=request,
+                            documents=documents,
+                            config=config,
+                            store_model_io=True,
+                            matrix=True,
+                            progress=progress,
+                        )
+                    coordinator.mark_processed(remote_batch_id)
+                if not stop_requested.is_set():
+                    unlinked = state.unlinked_inflight_request_ids()
+                    if unlinked:
+                        state.recover_inflight_attempts(
+                            error="OpenAI Batch submission was not found remotely during resume",
+                            request_ids=unlinked,
+                        )
+            finally:
+                coordinator.close()
         generation_rounds: list[dict[str, Any]] = []
         evaluation_rounds: list[dict[str, Any]] = []
         recovered_metrics = _evaluate_generated(
@@ -856,13 +1063,21 @@ def _execute_locked(
             jobs = [] if stop_requested.is_set() else _generation_jobs(state, plan, config, reserve_document_ids)
 
         if jobs:
-            with BackendProcess(config.generation) as generator_process:
+            if api_batch:
                 while (
                     jobs
                     and (matrix or counts["accepted"] < config.target.examples)
                     and not stop_requested.is_set()
                 ):
-                    execute_round(generator_process)
+                    execute_round(None)
+            else:
+                with BackendProcess(config.generation) as generator_process:
+                    while (
+                        jobs
+                        and (matrix or counts["accepted"] < config.target.examples)
+                        and not stop_requested.is_set()
+                    ):
+                        execute_round(generator_process)
         if checkpoint_writer is not None:
             checkpoint_writer.close()
 
@@ -882,6 +1097,8 @@ def _execute_locked(
             else "partial"
         )
         tokens = state.token_totals()
+        costs = state.cost_totals()
+        costs_by_task = state.costs_by_task()
         skips_by_task, skips_by_reason = state.skip_counts()
         attempted_calls = counts["attempted_calls"] if matrix else counts["attempted"]
         state.event("run_finished", {"status": status, **counts})
@@ -919,6 +1136,12 @@ def _execute_locked(
                 "generation": generation_metrics,
                 "evaluation": evaluation_metrics,
                 "tokens": tokens,
+                "cost": {
+                    **costs,
+                    "by_task": costs_by_task,
+                },
+                "api_operations": state.api_operational_metrics(),
+                "remote_batches": state.remote_batches(),
             },
         )
     (target_dir / "report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")

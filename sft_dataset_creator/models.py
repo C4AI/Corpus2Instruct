@@ -108,7 +108,15 @@ class BackendResponse(StrictModel):
     payload: dict[str, Any]
     raw_text: str | None = None
     input_tokens: int | None = None
+    cached_input_tokens: int | None = None
+    cache_write_tokens: int | None = None
     output_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    provider_request_id: str | None = None
+    estimated_cost_microusd: int | None = None
+    actual_cost_microusd: int | None = None
+    billing_mode: Literal["online", "batch"] | None = None
+    remote_batch_id: str | None = None
     backend: str
     model: str
 
@@ -117,6 +125,7 @@ class BatchGenerationResult(StrictModel):
     request_id: str
     response: BackendResponse | None = None
     error: str | None = None
+    usage: dict[str, Any] = Field(default_factory=dict)
     latency_seconds: float = Field(default=0.0, ge=0.0)
     queue_depth: int = Field(default=0, ge=0)
 

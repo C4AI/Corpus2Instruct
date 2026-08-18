@@ -236,6 +236,29 @@ HTML = """
 
     <section class="cards" id="cards"></section>
 
+    <section class="grid-2" id="api-panels" style="display:none">
+      <div class="panel">
+        <h2>Custos e tokens da OpenAI</h2>
+        <div class="machine-grid" id="api-cost-cards"></div>
+        <div class="subtle" id="api-token-summary"></div>
+      </div>
+      <div class="panel">
+        <h2>Batches remotos</h2>
+        <table>
+          <thead><tr><th>Batch</th><th>Status</th><th>Concluídas</th><th>Custo</th></tr></thead>
+          <tbody id="remote-batches"><tr><td class="empty" colspan="4">Nenhum batch.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="task-cost-panel" style="display:none; margin-bottom:14px">
+      <h2>Custo por tarefa</h2>
+      <table>
+        <thead><tr><th>Tarefa</th><th>Chamadas</th><th>Custo real</th><th>Custo por aceito</th></tr></thead>
+        <tbody id="task-costs"></tbody>
+      </table>
+    </section>
+
     <section class="grid-2">
       <div class="panel">
         <h2>Uso da maquina</h2>
@@ -381,6 +404,57 @@ HTML = """
       }
     }
 
+    function formatUsd(value) {
+      return Number(value || 0).toLocaleString('pt-BR', {
+        style: 'currency', currency: 'USD', minimumFractionDigits: 4, maximumFractionDigits: 6
+      });
+    }
+
+    function renderApi(status, byTask) {
+      const cost = status.cost || {};
+      const visible = Object.keys(cost).length > 0;
+      document.getElementById('api-panels').style.display = visible ? 'grid' : 'none';
+      document.getElementById('task-cost-panel').style.display = visible ? 'block' : 'none';
+      if (!visible) return;
+      const costCards = [
+        ['Gasto real', formatUsd(cost.actual_cost_usd)],
+        ['Reservado', formatUsd(cost.reserved_cost_usd)],
+        ['Projetado', formatUsd(cost.projected_cost_usd)],
+        ['Saldo nominal', formatUsd(cost.remaining_nominal_usd)],
+        ['Retries', formatNumber((status.api_operations || {}).retries || 0)],
+        ['Rate limits', formatNumber((status.api_operations || {}).rate_limit_errors || 0)],
+        ['Latência p50', `${formatNumber((status.api_operations || {}).latency_p50_seconds || 0)}s`],
+        ['Latência p95', `${formatNumber((status.api_operations || {}).latency_p95_seconds || 0)}s`],
+        ['Batch p50', `${formatNumber((status.api_operations || {}).batch_duration_p50_seconds || 0)}s`],
+        ['Batch p95', `${formatNumber((status.api_operations || {}).batch_duration_p95_seconds || 0)}s`]
+      ];
+      document.getElementById('api-cost-cards').innerHTML = costCards.map(([label, value]) => `
+        <div class="metric"><div class="label">${label}</div><div class="value">${value}</div></div>
+      `).join('');
+      const tokens = status.tokens || {};
+      document.getElementById('api-token-summary').textContent =
+        `Limite de despacho ${formatUsd(cost.dispatch_stop_usd)} · ` +
+        `${formatPercent(cost.spent_percent)} do orçamento nominal · ` +
+        `${formatNumber(tokens.ordinary_input_tokens || 0)} comuns, ` +
+        `${formatNumber(tokens.cached_input_tokens || 0)} em cache, ` +
+        `${formatNumber(tokens.reasoning_tokens || 0)} de reasoning · ` +
+        `cache hit ${formatPercent((tokens.cache_hit_rate || 0) * 100)}.`;
+      const batches = cost.remote_batches || [];
+      document.getElementById('remote-batches').innerHTML = batches.length ? batches.map(batch => `
+        <tr>
+          <td class="mono">${escapeHtml((batch.remote_batch_id || batch.batch_key || '').slice(0, 24))}</td>
+          <td>${escapeHtml(batch.status)}</td>
+          <td>${formatNumber(batch.completed_count || 0)}/${formatNumber(batch.request_count || 0)}</td>
+          <td>${formatUsd((batch.actual_cost_microusd || 0) / 1000000)}</td>
+        </tr>
+      `).join('') : '<tr><td class="empty" colspan="4">Nenhum batch.</td></tr>';
+      const entries = Object.entries(byTask || {}).sort((a, b) => b[1].actual_cost_usd - a[1].actual_cost_usd);
+      document.getElementById('task-costs').innerHTML = entries.length ? entries.map(([task, item]) => `
+        <tr><td>${escapeHtml(task)}</td><td>${formatNumber(item.calls)}</td>
+        <td>${formatUsd(item.actual_cost_usd)}</td><td>${formatUsd(item.cost_per_accepted_usd)}</td></tr>
+      `).join('') : '<tr><td class="empty" colspan="4">Nenhum custo registrado.</td></tr>';
+    }
+
     function renderDeficits(deficits) {
       const entries = Object.entries(deficits || {}).sort((a, b) => b[1] - a[1]);
       const body = document.getElementById('deficits');
@@ -460,14 +534,16 @@ HTML = """
     }
 
     async function refresh() {
-      const [status, deficits, successes, rejections, machine] = await Promise.all([
+      const [status, deficits, successes, rejections, machine, byTask] = await Promise.all([
         fetchJson('/api/status', {}),
         fetchJson('/api/deficits', {}),
         fetchJson('/api/recent-successes?limit=12', []),
         fetchJson('/api/recent-rejections?limit=20', []),
-        fetchJson('/api/machine', {})
+        fetchJson('/api/machine', {}),
+        fetchJson('/api/cost-by-task', {})
       ]);
       renderStatus(status);
+      renderApi(status, byTask);
       renderDeficits(deficits);
       renderSuccesses(successes);
       renderRejections(rejections);
@@ -479,6 +555,53 @@ HTML = """
   </script>
 </body>
 </html>
+"""
+
+
+MULTI_HTML = """
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SFT Runs</title>
+  <style>
+    body{margin:0;background:#f6f7f9;color:#17202a;font-family:Inter,system-ui,sans-serif}
+    main{max-width:1500px;margin:auto;padding:24px} h1{margin:0 0 6px}.sub{color:#667085}
+    #runs{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-top:20px}
+    .run{background:white;border:1px solid #d9dee7;border-radius:10px;padding:16px}
+    .head{display:flex;justify-content:space-between;gap:12px}.name{font-weight:750}.status{color:#2563eb}
+    .bar{height:12px;background:#e7ebf2;border-radius:99px;overflow:hidden;margin:14px 0}
+    .bar span{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#0f9f6e)}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .metric{background:#fbfcfe;border:1px solid #edf0f5;border-radius:7px;padding:10px}
+    .label{font-size:11px;text-transform:uppercase;color:#667085}.value{font-size:20px;font-weight:700;margin-top:4px}
+    .path{word-break:break-all;font-size:12px;color:#667085;margin-top:12px}
+  </style>
+</head>
+<body><main><h1>Execuções SFT em paralelo</h1>
+<div class="sub">Comparação read-only de runs Gemma local e OpenAI.</div><div id="runs"></div></main>
+<script>
+  const fmt = value => Number(value || 0).toLocaleString('pt-BR');
+  const usd = value => Number(value || 0).toLocaleString('pt-BR',{style:'currency',currency:'USD',minimumFractionDigits:4,maximumFractionDigits:6});
+  const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function refresh(){
+    const response=await fetch('/api/runs',{cache:'no-store'}); const runs=await response.json();
+    document.getElementById('runs').innerHTML=runs.map(run=>{
+      const p=run.progress||{}, c=p.cost||{}, percent=p.finalized_percent||0;
+      return `<article class="run"><div class="head"><div class="name">${esc(run.name)}</div><div class="status">${esc(p.status||'unknown')}</div></div>
+      <div class="sub">${esc(run.backend||'-')} · ${esc(run.model||'-')}</div>
+      <div class="bar"><span style="width:${Math.min(100,Math.max(0,percent))}%"></span></div>
+      <div class="metrics">
+      <div class="metric"><div class="label">Finalizados</div><div class="value">${fmt(p.finalized)}/${fmt(p.target)}</div></div>
+      <div class="metric"><div class="label">Chamadas</div><div class="value">${fmt(p.attempted_calls)}</div></div>
+      <div class="metric"><div class="label">Gasto real</div><div class="value">${usd(c.actual_cost_usd)}</div></div>
+      <div class="metric"><div class="label">Aceitos</div><div class="value">${fmt(p.accepted)}</div></div>
+      <div class="metric"><div class="label">Pulados</div><div class="value">${fmt(p.skipped)}</div></div>
+      <div class="metric"><div class="label">Esgotados</div><div class="value">${fmt(p.exhausted)}</div></div>
+      </div><div class="path">${esc(run.path)}</div></article>`;
+    }).join('');
+  } refresh(); setInterval(refresh,2500);
+</script></body></html>
 """
 
 
@@ -536,19 +659,47 @@ def _machine_status() -> dict[str, Any]:
     return payload
 
 
-def create_dashboard_app(run_dir: str | Path):
+def create_dashboard_app(run_dir: str | Path | list[str | Path]):
     try:
         from fastapi import FastAPI
         from fastapi.responses import HTMLResponse
     except ImportError as exc:
         raise ImportError("dashboard requires the optional 'dashboard' extra") from exc
 
-    root = Path(run_dir)
+    roots = (
+        [Path(item) for item in run_dir]
+        if isinstance(run_dir, list)
+        else [Path(run_dir)]
+    )
+    if not roots:
+        raise ValueError("dashboard requires at least one run directory")
+    root = roots[0]
     app = FastAPI(title="sft-dataset dashboard")
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:
-        return HTML
+        return MULTI_HTML if len(roots) > 1 else HTML
+
+    @app.get("/api/runs")
+    def runs() -> list[dict[str, Any]]:
+        output: list[dict[str, Any]] = []
+        for item in roots:
+            config: dict[str, Any] = {}
+            config_path = item / "config.resolved.json"
+            if config_path.exists():
+                config = json.loads(config_path.read_text(encoding="utf-8"))
+            generation = config.get("generation") or {}
+            output.append(
+                {
+                    "name": item.name,
+                    "project_name": config.get("name"),
+                    "path": str(item),
+                    "backend": generation.get("plugin"),
+                    "model": generation.get("model"),
+                    "progress": _read_progress(item),
+                }
+            )
+        return output
 
     @app.get("/api/status")
     def status() -> dict[str, Any]:
@@ -598,5 +749,15 @@ def create_dashboard_app(run_dir: str | Path):
     def errors(limit: int = 20) -> list[dict[str, Any]]:
         with RunState(root / "run.db", read_only=True) as state:
             return state.recent_errors(limit)
+
+    @app.get("/api/cost-by-task")
+    def cost_by_task() -> dict[str, dict[str, int | float]]:
+        with RunState(root / "run.db", read_only=True) as state:
+            return state.costs_by_task()
+
+    @app.get("/api/batches")
+    def batches() -> list[dict[str, Any]]:
+        with RunState(root / "run.db", read_only=True) as state:
+            return state.remote_batches()
 
     return app

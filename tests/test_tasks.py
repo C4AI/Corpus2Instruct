@@ -822,6 +822,44 @@ def test_cultural_task_requires_brazilian_evidence(
         validate_task_response("brazilian_cultural_choice", payload, brazil_document)
 
 
+def test_cultural_evidence_can_expand_to_adjacent_brazilian_relation(
+    brazil_document: Document,
+) -> None:
+    suffix = (
+        " Algumas variações de esportes têm suas origens no Brasil. "
+        "Futebol de praia, futsal, futetênis, futebol de saco e futevôlei "
+        "emergiram de variações do futebol."
+    )
+    text = brazil_document.text + suffix
+    document = brazil_document.model_copy(
+        update={
+            "text": text,
+            "sections": [Section(id="intro", title="Brasil", text=text)],
+        }
+    )
+    payload = _valid_payload("brazilian_cultural_choice", document)
+    quote = (
+        "Futebol de praia, futsal, futetênis, futebol de saco e futevôlei "
+        "emergiram de variações do futebol."
+    )
+    start = text.index(quote)
+    payload["brazilian_evidence"] = [
+        {
+            "section_id": "intro",
+            "start": start,
+            "end": start + len(quote),
+            "quote": quote,
+        }
+    ]
+    parsed = validate_task_response(
+        "brazilian_cultural_choice",
+        payload,
+        document,
+    )
+    assert not isinstance(parsed, InapplicableTaskResult)
+    assert any("Brasil" in item.quote for item in parsed.evidence)
+
+
 def test_semantic_similarity_requires_evidence_for_each_sentence(
     brazil_document: Document,
 ) -> None:

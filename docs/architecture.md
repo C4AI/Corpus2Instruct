@@ -160,6 +160,7 @@ esgotado, termina `partial`.
 | --- | --- |
 | `fake` | testes CPU/CI e injeção determinística de falhas |
 | `openai_compatible` | endpoint HTTP de chat completions |
+| `openai_api` | Responses API oficial, online ou Batch, com Structured Outputs |
 | `vllm_local` | modelo local em subprocesso isolado |
 
 O fake implementa os 25 contratos, span extrativo literal, skip forçado e
@@ -181,6 +182,39 @@ max_inflight_requests=1
 
 O backend persiste sua identidade em cada tentativa, inclusive em slots
 `skipped`.
+
+### OpenAI oficial
+
+`openai_api` não compartilha resolução de endpoint com
+`openai_compatible`: usa sempre `https://api.openai.com/v1` e lê somente o nome
+fixo `OPENAI_API_KEY`; outro nome de variável é rejeitado pela configuração.
+Requests online usam concorrência quatro. Requests Batch são agrupados por
+limites de quantidade e tokens, com até dois batches ativos.
+
+O custo é contabilizado em microdólares inteiros a partir do snapshot de preço
+presente em `generation.params`. Antes do despacho, uma transação SQLite
+confere:
+
+```text
+custo_real + custo_reservado + próxima_reserva <= budget_stop
+```
+
+Depois do usage real, a reserva deixa de compor o projetado. Tokens comuns,
+cached, cache write, output e reasoning são persistidos separadamente;
+reasoning aparece nas métricas, mas não é cobrado novamente além do total de
+output informado pela API.
+
+`remote_batches` guarda a chave determinística, IDs remoto/de arquivos, status,
+contadores, timestamps e custos. Os artefatos correspondentes vivem em
+`api_batches/`. Em resume, a metadata remota permite reencontrar um batch até
+quando a queda ocorreu depois da criação remota e antes da gravação do ID
+local. O casamento de resultados é sempre `custom_id=request_id`.
+
+Para `reasoning`, o transporte troca temporariamente as tags por marcadores de
+justificativa pública compatíveis com Structured Outputs e restaura o contrato
+canônico `<think>...</think>` antes da validação. Isso não expõe raciocínio
+privado nem muda candidates, schemas internos ou exports. As outras 24 tasks
+continuam rejeitando qualquer tag `<think>`.
 
 ## Avaliação e exports
 
@@ -207,7 +241,9 @@ pulados. `report.json` inclui:
 - skips por motivo.
 
 Progresso e dashboard usam slots finalizados (`accepted + skipped`) sobre o
-total real do banco.
+total real do banco. Para OpenAI, também expõem gasto real/reservado/projetado,
+saldo, tokens/cache/reasoning, custo por task e batches. A visão multi-run lê
+vários bancos isolados e os apresenta lado a lado sem escrever neles.
 
 ## Estrutura de uma run
 
@@ -222,6 +258,7 @@ runs/<run-id>/
   run.db
   progress.json
   report.json
+  api_batches/
   checkpoints/
   exports/
 ```

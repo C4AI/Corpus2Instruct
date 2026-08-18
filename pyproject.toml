@@ -26,7 +26,7 @@ hf = [
     "huggingface_hub>=0.30,<2",
     "pyarrow>=18,<24",
 ]
-openai = ["openai>=1.60,<3"]
+openai = ["openai>=2,<3", "tiktoken>=0.9,<1"]
 local = ["vllm>=0.20,<0.24"]
 dashboard = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
 dev = [
@@ -37,7 +37,8 @@ all = [
     "datasets>=3,<5",
     "huggingface_hub>=0.30,<2",
     "pyarrow>=18,<24",
-    "openai>=1.60,<3",
+    "openai>=2,<3",
+    "tiktoken>=0.9,<1",
     "vllm>=0.20,<0.24",
     "fastapi>=0.115,<1",
     "uvicorn>=0.30,<1",

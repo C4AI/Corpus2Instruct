@@ -62,6 +62,9 @@ REASONING_GENERATOR_SYSTEM_PROMPT = f"""
 - Esta é a única task que permite tags de raciocínio.
 - output deve conter exatamente um bloco <think> com raciocínio conciso e
   verificável, seguido de uma resposta final autossuficiente.
+- O conteúdo de <think> é uma justificativa didática pública de uma a três
+  frases, baseada nas evidências, e não uma transcrição de raciocínio privado.
+  Escreva essa justificativa explicitamente; não a omita nem deixe a tag vazia.
 - Use tags somente em output, nunca em system, instruction ou input.
 - Use exatamente esta estrutura:
   "<think>\nEtapas necessárias do raciocínio.\n</think>\n\nResposta final."
@@ -779,10 +782,12 @@ _TASK_INSTRUCTION_SPECS = {
             "Confirme que a fonte trata do Brasil, não apenas que está escrita em português.",
             "Defina uma relação cultural, histórica, geográfica ou cívica com resposta única.",
             "Selecione cinco opções reais como spans literais e evidencie cada uma.",
-            "Inclua brazilian_evidence, marque uma única correta e serialize somente a letra.",
+            "Inclua brazilian_evidence cujo quote contenha literalmente Brasil, brasileiro ou outro marcador brasileiro inequívoco; amplie o span se necessário.",
+            "Marque uma única correta e serialize somente a letra.",
         ),
         (
             "Todas as opções são fatos sustentados e apenas uma responde ao alvo nomeado.",
+            "brazilian_evidence contém no próprio quote um marcador explícito de brasilidade.",
             "Há labels A–E e answer contém somente uma dessas letras.",
         ),
         _BRAZILIAN_CULTURE_SOURCE,

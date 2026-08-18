@@ -80,6 +80,10 @@ class HuggingFaceTokenCounter:
 def create_token_counter(config: GenerationConfig) -> ApproximateTokenCounter | HuggingFaceTokenCounter:
     if config.plugin == "vllm_local":
         return HuggingFaceTokenCounter(config)
+    if config.plugin == "openai_api":
+        from sft_dataset_creator.openai_api import OpenAITokenCounter
+
+        return OpenAITokenCounter(config.model)
     return ApproximateTokenCounter()
 
 
@@ -1237,5 +1241,13 @@ register(
     "backends",
     "openai_compatible",
     lambda config: OpenAICompatibleBackend(GenerationConfig.model_validate(config)),
+)
+register(
+    "backends",
+    "openai_api",
+    lambda config: __import__(
+        "sft_dataset_creator.openai_api",
+        fromlist=["OpenAIAPIBackend"],
+    ).OpenAIAPIBackend(GenerationConfig.model_validate(config)),
 )
 register("backends", "vllm_local", lambda config: VLLMLocalBackend(GenerationConfig.model_validate(config)))

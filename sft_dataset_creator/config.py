@@ -323,9 +323,16 @@ def load_config(path: str | Path) -> AnyProjectConfig:
     except json.JSONDecodeError as exc:
         raise ValueError(f"invalid JSON configuration at {config_path}: {exc}") from exc
     if payload.get("planning_mode") == DOCUMENT_TASK_MATRIX:
-        return MatrixProjectConfig.model_validate(payload)
-    config = ProjectConfig.model_validate(payload)
-    config._canonical_source_payload = deepcopy(payload)
+        config: AnyProjectConfig = MatrixProjectConfig.model_validate(payload)
+    else:
+        config = ProjectConfig.model_validate(payload)
+        config._canonical_source_payload = deepcopy(payload)
+    if config.generation.plugin == "openai_api":
+        from sft_dataset_creator.openai_api import openai_params
+
+        openai_params(config.generation)
+    if isinstance(config, MatrixProjectConfig):
+        return config
     return config
 
 

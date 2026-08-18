@@ -20,6 +20,7 @@ O fluxo atual inclui:
 - validação Pydantic estrita depois da resposta do backend;
 - documento completo no prompt, limitado apenas pelo orçamento real de tokens;
 - Gemma 4 31B QAT local em quatro GPUs, com janela de 262.144 tokens;
+- OpenAI Responses API oficial, online ou Batch, com orçamento e retomada;
 - avaliação determinística, checkpoints e retomada idempotente;
 - exports `messages`, `prompt_completion` e `alpaca` somente de candidatos
   aceitos.
@@ -44,6 +45,9 @@ Para backend HTTP compatível com OpenAI:
 ```bash
 python -m pip install -e '.[dev,hf,openai]'
 ```
+
+O extra `openai` instala o SDK oficial e `tiktoken`. A credencial é lida
+somente de `OPENAI_API_KEY`; ela não entra na configuração, banco ou logs.
 
 ## As 25 tasks
 
@@ -173,6 +177,60 @@ O contexto não é reduzido silenciosamente. Se todas as seções couberem no
 orçamento real, `source_excerpt` contém o documento completo e
 `context_truncated=false`.
 
+## OpenAI API em paralelo
+
+`openai_api` usa exclusivamente a Responses API oficial em
+`https://api.openai.com/v1`, mesmo se `OPENAI_BASE_URL` estiver definido.
+Cada run fixa um único modelo e permanece isolada da run Gemma:
+
+```bash
+.venv/bin/sft-dataset run \
+  --dataset data/corpus.jsonl \
+  --source local --source-format jsonl \
+  --documents 10 \
+  --generator-plugin openai_api \
+  --model gpt-5.6-terra \
+  --api-mode batch \
+  --budget-usd 100 \
+  --budget-stop-usd 95 \
+  --reasoning-effort low \
+  --run-dir runs/openai-terra-batch-10docs
+```
+
+O modo `online` é apropriado para pilotos; `batch` tem desconto de 50% e pode
+levar até 24 horas. `gpt-5.6-luna` é o default inicial sensível a custo, mas o
+bake-off real Brasil × 25 de 24 de julho de 2026 qualificou somente
+`gpt-5.6-terra` (96% na primeira tentativa), portanto Terra é o modelo escolhido
+para a produção deste corpus. As opções específicas ficam em
+`generation.params`, junto com um snapshot datado de preços. Antes de cada
+despacho, a run reserva o custo máximo estimado e não ultrapassa o stop interno.
+Usage real substitui a reserva após cada resultado.
+
+Batch salva entrada, saída e erros em `api_batches/`. Na retomada, resultados
+são casados por `custom_id=request_id`; batches já submetidos são encontrados
+por metadata e slots terminais nunca são reenviados.
+
+Para acompanhar Gemma e OpenAI lado a lado:
+
+```bash
+.venv/bin/sft-dataset dashboard \
+  runs/gemma-producao runs/openai-terra-batch-10docs \
+  --host 127.0.0.1 --port 8765
+```
+
+As configurações reproduzíveis do bake-off e do smoke Batch ficam em `smoke/`.
+O seletor aplica 25/25 pares terminais, nenhum esgotado, mínimo de 92% na
+primeira tentativa e menor custo por aceito:
+
+```bash
+.venv/bin/sft-dataset openai-bakeoff \
+  runs/openai-bakeoff-gpt-5.4-mini-brasil-25-<id> \
+  runs/openai-bakeoff-gpt-5.6-luna-brasil-25-<id> \
+  runs/openai-bakeoff-gpt-5.6-terra-brasil-25-<id> \
+  --budget-usd 5 \
+  --output runs/openai-bakeoff-report.json
+```
+
 ## Estados, retentativas e retomada
 
 - `accepted`: candidato validado e exportável;
@@ -213,6 +271,7 @@ runs/<run-id>/
   run.db
   progress.json
   report.json
+  api_batches/
   checkpoints/
   exports/
     generation_info.json
@@ -222,8 +281,9 @@ runs/<run-id>/
 ```
 
 `report.json` inclui pares planejados, aceitos, pulados, esgotados, chamadas
-realizadas e skips agrupados por task e motivo. `generation_info.json` registra
-as tasks habilitadas e os totais planejado, aceito e pulado.
+realizadas, skips, tokens, cache, custos por task e batches remotos.
+`generation_info.json` registra as tasks habilitadas, totais planejado, aceito
+e pulado, snapshot de preços e custo reconciliado.
 
 ## Compatibilidade
 

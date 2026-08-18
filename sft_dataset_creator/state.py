@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
@@ -49,7 +50,15 @@ CREATE TABLE IF NOT EXISTS attempts (
     error TEXT,
     request_id TEXT,
     input_tokens INTEGER,
+    cached_input_tokens INTEGER,
+    cache_write_tokens INTEGER,
     output_tokens INTEGER,
+    reasoning_tokens INTEGER,
+    estimated_cost_microusd INTEGER,
+    actual_cost_microusd INTEGER,
+    provider_request_id TEXT,
+    billing_mode TEXT,
+    remote_batch_id TEXT,
     latency_seconds REAL,
     backend TEXT,
     model TEXT,
@@ -116,6 +125,22 @@ CREATE TABLE IF NOT EXISTS run_metadata (
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS remote_batches (
+    batch_key TEXT PRIMARY KEY,
+    remote_batch_id TEXT UNIQUE,
+    input_file_id TEXT,
+    output_file_id TEXT,
+    error_file_id TEXT,
+    status TEXT NOT NULL,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    completed_count INTEGER NOT NULL DEFAULT 0,
+    failed_count INTEGER NOT NULL DEFAULT 0,
+    estimated_cost_microusd INTEGER NOT NULL DEFAULT 0,
+    actual_cost_microusd INTEGER NOT NULL DEFAULT 0,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
@@ -133,6 +158,7 @@ class RunState:
         self.connection.execute("PRAGMA busy_timeout = 30000")
         if not read_only:
             self.connection.execute("PRAGMA journal_mode = WAL")
+            self.connection.execute("PRAGMA synchronous = NORMAL")
             self.connection.executescript(SCHEMA)
             self._migrate()
             self._create_indexes()
@@ -142,7 +168,15 @@ class RunState:
         additions = {
             "request_id": "TEXT",
             "input_tokens": "INTEGER",
+            "cached_input_tokens": "INTEGER",
+            "cache_write_tokens": "INTEGER",
             "output_tokens": "INTEGER",
+            "reasoning_tokens": "INTEGER",
+            "estimated_cost_microusd": "INTEGER",
+            "actual_cost_microusd": "INTEGER",
+            "provider_request_id": "TEXT",
+            "billing_mode": "TEXT",
+            "remote_batch_id": "TEXT",
             "latency_seconds": "REAL",
             "backend": "TEXT",
             "model": "TEXT",
@@ -181,6 +215,15 @@ class RunState:
 
     def __exit__(self, *_args) -> None:
         self.close()
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Group multiple writes into a single commit; joins an already-open transaction."""
+        if self.connection.in_transaction:
+            yield
+        else:
+            with self.connection:
+                yield
 
     def initialize(self, plan: DatasetPlan) -> None:
         if not plan.slots:
@@ -343,6 +386,153 @@ class RunState:
                 dispatched.update(newly_dispatched)
         return dispatched
 
+    def reserve_attempt_cost(
+        self,
+        request_id: str,
+        *,
+        estimated_cost_microusd: int,
+        stop_microusd: int,
+    ) -> bool:
+        """Reserve estimated API spend before a prepared request is dispatched."""
+
+        with self.connection:
+            totals = self.connection.execute(
+                "SELECT COALESCE(SUM(actual_cost_microusd), 0) actual, "
+                "COALESCE(SUM(CASE WHEN status IN ('reserved', 'prepared', 'inflight') "
+                "AND actual_cost_microusd IS NULL "
+                "THEN estimated_cost_microusd ELSE 0 END), 0) reserved "
+                "FROM attempts"
+            ).fetchone()
+            projected = (
+                int(totals["actual"] or 0)
+                + int(totals["reserved"] or 0)
+                + int(estimated_cost_microusd)
+            )
+            if projected > stop_microusd:
+                return False
+            updated = self.connection.execute(
+                "UPDATE attempts SET estimated_cost_microusd = ? "
+                "WHERE request_id = ? AND status = 'prepared'",
+                (estimated_cost_microusd, request_id),
+            )
+        return updated.rowcount == 1
+
+    def release_prepared_attempt(self, request_id: str) -> bool:
+        """Undo a reservation that was never dispatched, including its slot attempt."""
+
+        with self.connection:
+            row = self.connection.execute(
+                "SELECT slot_id, attempt_no FROM attempts "
+                "WHERE request_id = ? AND status IN ('reserved', 'prepared') AND dispatched = 0",
+                (request_id,),
+            ).fetchone()
+            if row is None:
+                return False
+            self.connection.execute("DELETE FROM attempts WHERE request_id = ?", (request_id,))
+            self.connection.execute(
+                "UPDATE slots SET attempt_count = MAX(0, attempt_count - 1) "
+                "WHERE id = ? AND status = 'pending' AND attempt_count = ?",
+                (row["slot_id"], row["attempt_no"]),
+            )
+        return True
+
+    def upsert_remote_batch(
+        self,
+        *,
+        batch_key: str,
+        status: str,
+        remote_batch_id: str | None = None,
+        input_file_id: str | None = None,
+        output_file_id: str | None = None,
+        error_file_id: str | None = None,
+        request_count: int = 0,
+        completed_count: int = 0,
+        failed_count: int = 0,
+        estimated_cost_microusd: int = 0,
+        actual_cost_microusd: int = 0,
+        metadata: dict | None = None,
+    ) -> None:
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO remote_batches("
+                "batch_key, remote_batch_id, input_file_id, output_file_id, error_file_id, "
+                "status, request_count, completed_count, failed_count, estimated_cost_microusd, "
+                "actual_cost_microusd, metadata_json"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(batch_key) DO UPDATE SET "
+                "remote_batch_id=COALESCE(excluded.remote_batch_id, remote_batches.remote_batch_id), "
+                "input_file_id=COALESCE(excluded.input_file_id, remote_batches.input_file_id), "
+                "output_file_id=COALESCE(excluded.output_file_id, remote_batches.output_file_id), "
+                "error_file_id=COALESCE(excluded.error_file_id, remote_batches.error_file_id), "
+                "status=excluded.status, request_count=MAX(remote_batches.request_count, excluded.request_count), "
+                "completed_count=excluded.completed_count, failed_count=excluded.failed_count, "
+                "estimated_cost_microusd=MAX(remote_batches.estimated_cost_microusd, excluded.estimated_cost_microusd), "
+                "actual_cost_microusd=MAX(remote_batches.actual_cost_microusd, excluded.actual_cost_microusd), "
+                "metadata_json=excluded.metadata_json, updated_at=CURRENT_TIMESTAMP",
+                (
+                    batch_key,
+                    remote_batch_id,
+                    input_file_id,
+                    output_file_id,
+                    error_file_id,
+                    status,
+                    request_count,
+                    completed_count,
+                    failed_count,
+                    estimated_cost_microusd,
+                    actual_cost_microusd,
+                    json.dumps(metadata or {}, ensure_ascii=False),
+                ),
+            )
+
+    def remote_batches(self, *, terminal: bool | None = None) -> list[dict]:
+        condition = ""
+        if terminal is True:
+            condition = " WHERE status IN ('completed', 'failed', 'expired', 'cancelled', 'processed')"
+        elif terminal is False:
+            condition = " WHERE status NOT IN ('completed', 'failed', 'expired', 'cancelled', 'processed')"
+        rows = self.connection.execute(
+            "SELECT * FROM remote_batches" + condition + " ORDER BY created_at, batch_key"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def link_attempts_to_remote_batch(
+        self,
+        *,
+        request_ids: list[str],
+        remote_batch_id: str,
+    ) -> None:
+        if not request_ids:
+            return
+        with self.connection:
+            for start in range(0, len(request_ids), 900):
+                chunk = request_ids[start : start + 900]
+                placeholders = ",".join("?" for _ in chunk)
+                self.connection.execute(
+                    f"UPDATE attempts SET remote_batch_id = ?, billing_mode = 'batch', "
+                    f"status = 'inflight', dispatched = 1 "
+                    f"WHERE request_id IN ({placeholders})",
+                    [remote_batch_id, *chunk],
+                )
+
+    def inflight_batch_attempts(self, remote_batch_id: str) -> list[dict]:
+        rows = self.connection.execute(
+            "SELECT * FROM attempts WHERE remote_batch_id = ? "
+            "AND status IN ('reserved', 'prepared', 'inflight') ORDER BY slot_id, attempt_no",
+            (remote_batch_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def unlinked_inflight_request_ids(self) -> set[str]:
+        return {
+            str(row["request_id"])
+            for row in self.connection.execute(
+                "SELECT request_id FROM attempts "
+                "WHERE status IN ('reserved', 'prepared', 'inflight') "
+                "AND remote_batch_id IS NULL AND request_id IS NOT NULL"
+            )
+        }
+
     def mark_attempt_inflight(
         self,
         request_id: str,
@@ -410,7 +600,15 @@ class RunState:
         error: str | None = None,
         request_id: str | None = None,
         input_tokens: int | None = None,
+        cached_input_tokens: int | None = None,
+        cache_write_tokens: int | None = None,
         output_tokens: int | None = None,
+        reasoning_tokens: int | None = None,
+        estimated_cost_microusd: int | None = None,
+        actual_cost_microusd: int | None = None,
+        provider_request_id: str | None = None,
+        billing_mode: str | None = None,
+        remote_batch_id: str | None = None,
         latency_seconds: float | None = None,
         backend: str | None = None,
         model: str | None = None,
@@ -419,13 +617,22 @@ class RunState:
     ) -> None:
         candidate_id = candidate.id if candidate else f"{slot_id}-a{attempt}"
         status = "generated" if candidate else "error"
+        if estimated_cost_microusd is None and request_id is not None:
+            existing = self.connection.execute(
+                "SELECT estimated_cost_microusd FROM attempts WHERE request_id = ?",
+                (request_id,),
+            ).fetchone()
+            if existing is not None:
+                estimated_cost_microusd = existing["estimated_cost_microusd"]
         with self.connection:
             self.connection.execute(
                 "INSERT OR REPLACE INTO attempts("
                 "candidate_id, slot_id, attempt_no, document_id, status, candidate_json, request_json, "
-                "response_json, error, request_id, input_tokens, output_tokens, latency_seconds, backend, model, "
+                "response_json, error, request_id, input_tokens, cached_input_tokens, cache_write_tokens, "
+                "output_tokens, reasoning_tokens, estimated_cost_microusd, actual_cost_microusd, "
+                "provider_request_id, billing_mode, remote_batch_id, latency_seconds, backend, model, "
                 "dispatched, backend_result_received"
-                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     candidate_id,
                     slot_id,
@@ -438,7 +645,15 @@ class RunState:
                     error,
                     request_id,
                     input_tokens,
+                    cached_input_tokens,
+                    cache_write_tokens,
                     output_tokens,
+                    reasoning_tokens,
+                    estimated_cost_microusd,
+                    actual_cost_microusd,
+                    provider_request_id,
+                    billing_mode,
+                    remote_batch_id,
                     latency_seconds,
                     backend,
                     model,
@@ -462,33 +677,63 @@ class RunState:
         response_json: str | None = None,
         request_id: str | None = None,
         input_tokens: int | None = None,
+        cached_input_tokens: int | None = None,
+        cache_write_tokens: int | None = None,
         output_tokens: int | None = None,
+        reasoning_tokens: int | None = None,
+        estimated_cost_microusd: int | None = None,
+        actual_cost_microusd: int | None = None,
+        provider_request_id: str | None = None,
+        billing_mode: str | None = None,
+        remote_batch_id: str | None = None,
         latency_seconds: float | None = None,
         backend: str | None = None,
         model: str | None = None,
     ) -> None:
         candidate_id = f"{slot_id}-a{attempt}"
+        if estimated_cost_microusd is None and request_id is not None:
+            existing = self.connection.execute(
+                "SELECT estimated_cost_microusd FROM attempts WHERE request_id = ?",
+                (request_id,),
+            ).fetchone()
+            if existing is not None:
+                estimated_cost_microusd = existing["estimated_cost_microusd"]
         with self.connection:
             self.connection.execute(
                 "INSERT OR REPLACE INTO attempts("
                 "candidate_id, slot_id, attempt_no, document_id, status, candidate_json, request_json, "
-                "response_json, error, request_id, input_tokens, output_tokens, latency_seconds, backend, model, "
+                "response_json, error, request_id, input_tokens, cached_input_tokens, cache_write_tokens, "
+                "output_tokens, reasoning_tokens, estimated_cost_microusd, actual_cost_microusd, "
+                "provider_request_id, billing_mode, remote_batch_id, latency_seconds, backend, model, "
                 "skip_reason, dispatched, backend_result_received"
-                ") VALUES (?, ?, ?, ?, 'skipped', NULL, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 1, 1)",
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     candidate_id,
                     slot_id,
                     attempt,
                     document_id,
+                    "skipped",
+                    None,
                     request_json,
                     response_json,
+                    None,
                     request_id,
                     input_tokens,
+                    cached_input_tokens,
+                    cache_write_tokens,
                     output_tokens,
+                    reasoning_tokens,
+                    estimated_cost_microusd,
+                    actual_cost_microusd,
+                    provider_request_id,
+                    billing_mode,
+                    remote_batch_id,
                     latency_seconds,
                     backend,
                     model,
                     reason,
+                    1,
+                    1,
                 ),
             )
             self.connection.execute(
@@ -524,6 +769,22 @@ class RunState:
             accepted.update(str(row["id"]) for row in rows)
         return accepted
 
+    def terminal_slot_ids_for(self, slot_ids: set[str]) -> set[str]:
+        if not slot_ids:
+            return set()
+        terminal: set[str] = set()
+        values = list(slot_ids)
+        for start in range(0, len(values), 900):
+            chunk = values[start : start + 900]
+            placeholders = ",".join("?" for _ in chunk)
+            rows = self.connection.execute(
+                f"SELECT id FROM slots WHERE status IN ('accepted', 'skipped') "
+                f"AND id IN ({placeholders})",
+                chunk,
+            )
+            terminal.update(str(row["id"]) for row in rows)
+        return terminal
+
     def generated_candidates(self) -> Iterator[SFTCandidate]:
         rows = self.connection.execute(
             "SELECT candidate_json FROM attempts WHERE status = 'generated' AND candidate_json IS NOT NULL "
@@ -535,7 +796,7 @@ class RunState:
     def generated_candidates_batch(self, limit: int) -> Iterator[SFTCandidate]:
         rows = self.connection.execute(
             "SELECT a.candidate_json FROM attempts a JOIN slots s ON s.id = a.slot_id "
-            "WHERE a.status = 'generated' AND a.candidate_json IS NOT NULL AND s.status = 'pending' "
+            "WHERE a.status = 'generated' AND a.candidate_json IS NOT NULL "
             "ORDER BY s.ordinal, a.attempt_no LIMIT ?",
             (limit,),
         )
@@ -550,15 +811,15 @@ class RunState:
             )
         }
 
-    def mark_superseded(self, candidate: SFTCandidate, reason: str = "slot_already_accepted") -> None:
-        with self.connection:
+    def mark_superseded(self, candidate: SFTCandidate, reason: str = "slot_already_terminal") -> None:
+        with self.transaction():
             self.connection.execute(
                 "UPDATE attempts SET status = 'superseded', speculative = 1, error = ? WHERE candidate_id = ?",
                 (reason, candidate.id),
             )
 
     def record_evaluation(self, candidate: SFTCandidate, evaluation: EvaluationResult) -> None:
-        with self.connection:
+        with self.transaction():
             self.connection.execute(
                 "UPDATE attempts SET status = ?, evaluation_json = ? WHERE candidate_id = ?",
                 (evaluation.verdict, evaluation.model_dump_json(), candidate.id),
@@ -632,13 +893,129 @@ class RunState:
         counts["finalized"] = counts["accepted"] + counts["skipped"]
         return counts
 
-    def token_totals(self) -> dict[str, int]:
+    def token_totals(self) -> dict[str, int | float]:
         row = self.connection.execute(
-            "SELECT SUM(input_tokens) input_tokens, SUM(output_tokens) output_tokens FROM attempts"
+            "SELECT SUM(input_tokens) input_tokens, SUM(cached_input_tokens) cached_input_tokens, "
+            "SUM(cache_write_tokens) cache_write_tokens, SUM(output_tokens) output_tokens, "
+            "SUM(reasoning_tokens) reasoning_tokens FROM attempts"
         ).fetchone()
+        input_tokens = int(row["input_tokens"] or 0)
+        cached_tokens = int(row["cached_input_tokens"] or 0)
+        cache_write_tokens = int(row["cache_write_tokens"] or 0)
         return {
-            "input_tokens": int(row["input_tokens"] or 0),
+            "input_tokens": input_tokens,
+            "ordinary_input_tokens": max(0, input_tokens - cached_tokens - cache_write_tokens),
+            "cached_input_tokens": cached_tokens,
+            "cache_write_tokens": int(row["cache_write_tokens"] or 0),
             "output_tokens": int(row["output_tokens"] or 0),
+            "reasoning_tokens": int(row["reasoning_tokens"] or 0),
+            "cache_hit_rate": round(cached_tokens / input_tokens, 6) if input_tokens else 0.0,
+        }
+
+    def cost_totals(self) -> dict[str, int | float]:
+        row = self.connection.execute(
+            "SELECT COALESCE(SUM(actual_cost_microusd), 0) actual, "
+            "COALESCE(SUM(estimated_cost_microusd), 0) estimated, "
+            "COALESCE(SUM(CASE WHEN status IN ('reserved', 'prepared', 'inflight') "
+            "AND actual_cost_microusd IS NULL THEN estimated_cost_microusd ELSE 0 END), 0) reserved "
+            "FROM attempts"
+        ).fetchone()
+        actual = int(row["actual"] or 0)
+        estimated = int(row["estimated"] or 0)
+        reserved = int(row["reserved"] or 0)
+        accepted = int(
+            self.connection.execute("SELECT COUNT(*) FROM slots WHERE status = 'accepted'").fetchone()[0]
+        )
+        return {
+            "actual_cost_microusd": actual,
+            "estimated_cost_microusd": estimated,
+            "reserved_cost_microusd": reserved,
+            "projected_cost_microusd": actual + reserved,
+            "actual_cost_usd": round(actual / 1_000_000, 6),
+            "estimated_cost_usd": round(estimated / 1_000_000, 6),
+            "reserved_cost_usd": round(reserved / 1_000_000, 6),
+            "projected_cost_usd": round((actual + reserved) / 1_000_000, 6),
+            "cost_per_accepted_usd": (
+                round(actual / accepted / 1_000_000, 6) if accepted else 0.0
+            ),
+        }
+
+    def costs_by_task(self) -> dict[str, dict[str, int | float]]:
+        rows = self.connection.execute(
+            "SELECT s.task task, COUNT(*) calls, "
+            "COALESCE(SUM(a.actual_cost_microusd), 0) actual, "
+            "COALESCE(SUM(CASE WHEN a.status = 'accept' THEN 1 ELSE 0 END), 0) accepted "
+            "FROM attempts a JOIN slots s ON s.id = a.slot_id "
+            "GROUP BY s.task ORDER BY s.task"
+        ).fetchall()
+        return {
+            str(row["task"]): {
+                "calls": int(row["calls"]),
+                "actual_cost_microusd": int(row["actual"]),
+                "actual_cost_usd": round(int(row["actual"]) / 1_000_000, 6),
+                "cost_per_accepted_usd": (
+                    round(int(row["actual"]) / int(row["accepted"]) / 1_000_000, 6)
+                    if int(row["accepted"])
+                    else 0.0
+                ),
+            }
+            for row in rows
+        }
+
+    def api_operational_metrics(self) -> dict[str, int | float | dict[str, int]]:
+        rows = self.connection.execute(
+            "SELECT latency_seconds FROM attempts "
+            "WHERE backend = 'openai_api' AND backend_result_received = 1 "
+            "AND latency_seconds IS NOT NULL ORDER BY latency_seconds"
+        ).fetchall()
+        latencies = [float(row["latency_seconds"]) for row in rows]
+
+        def percentile(fraction: float) -> float:
+            if not latencies:
+                return 0.0
+            index = round((len(latencies) - 1) * fraction)
+            return round(latencies[index], 3)
+
+        counts = self.connection.execute(
+            "SELECT COUNT(*) calls, COUNT(DISTINCT slot_id) slots, "
+            "COALESCE(SUM(CASE WHEN LOWER(COALESCE(error, '')) LIKE '%429%' "
+            "OR LOWER(COALESCE(error, '')) LIKE '%rate_limit%' THEN 1 ELSE 0 END), 0) rate_limits, "
+            "COALESCE(SUM(CASE WHEN LOWER(COALESCE(error, '')) LIKE '%timeout%' "
+            "OR LOWER(COALESCE(error, '')) LIKE '%timed out%' THEN 1 ELSE 0 END), 0) timeouts, "
+            "COALESCE(SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END), 0) errors "
+            "FROM attempts WHERE backend = 'openai_api' AND backend_result_received = 1"
+        ).fetchone()
+        batch_rows = self.connection.execute(
+            "SELECT MAX(0, (JULIANDAY(updated_at) - JULIANDAY(created_at)) * 86400.0) duration "
+            "FROM remote_batches WHERE status = 'processed' ORDER BY duration"
+        ).fetchall()
+        batch_durations = [float(row["duration"]) for row in batch_rows]
+
+        def batch_percentile(fraction: float) -> float:
+            if not batch_durations:
+                return 0.0
+            index = round((len(batch_durations) - 1) * fraction)
+            return round(batch_durations[index], 3)
+
+        batches = {
+            str(row["status"]): int(row["count"])
+            for row in self.connection.execute(
+                "SELECT status, COUNT(*) count FROM remote_batches GROUP BY status"
+            )
+        }
+        calls = int(counts["calls"] or 0)
+        slots = int(counts["slots"] or 0)
+        return {
+            "calls": calls,
+            "retries": max(0, calls - slots),
+            "rate_limit_errors": int(counts["rate_limits"] or 0),
+            "timeout_errors": int(counts["timeouts"] or 0),
+            "failed_attempts": int(counts["errors"] or 0),
+            "latency_p50_seconds": percentile(0.50),
+            "latency_p95_seconds": percentile(0.95),
+            "batch_duration_p50_seconds": batch_percentile(0.50),
+            "batch_duration_p95_seconds": batch_percentile(0.95),
+            "remote_batches_by_status": batches,
         }
 
     def deficits(self) -> dict[str, int]:

@@ -85,6 +85,31 @@ class ProgressReporter:
         terminal = self.phase == "finished" or self.status in {"completed", "partial", "interrupted", "failed"}
         eta_seconds = None if terminal else remaining / finalized_rate if finalized_rate > 0 else None
         matrix = getattr(self.config, "planning_mode", None) == "document_task_matrix"
+        costs = self.state.cost_totals()
+        budget: dict[str, Any] = {}
+        if self.config.generation.plugin == "openai_api":
+            from sft_dataset_creator.openai_api import openai_params
+
+            api = openai_params(self.config.generation)
+            actual = int(costs["actual_cost_microusd"])
+            projected = int(costs["projected_cost_microusd"])
+            limit = int(round(api.budget_usd * 1_000_000))
+            stop = int(round(api.budget_stop_usd * 1_000_000))
+            budget = {
+                **costs,
+                "budget_usd": api.budget_usd,
+                "dispatch_stop_usd": api.budget_stop_usd,
+                "remaining_to_stop_usd": round(max(0, stop - projected) / 1_000_000, 6),
+                "remaining_nominal_usd": round(max(0, limit - actual) / 1_000_000, 6),
+                "spent_percent": round(actual * 100 / limit, 3) if limit else 0.0,
+                "projected_percent_of_stop": round(projected * 100 / stop, 3) if stop else 0.0,
+                "remote_batches": self.state.remote_batches(),
+            }
+        api_operations = (
+            self.state.api_operational_metrics()
+            if self.config.generation.plugin == "openai_api"
+            else {}
+        )
         maximum_requests = (
             target * self.config.target.max_attempts_per_slot
             if matrix
@@ -122,6 +147,9 @@ class ProgressReporter:
             "recent_errors": self.state.recent_errors(10),
             "recent_skips": self.state.recent_skips(10),
             "gpu": self.gpu,
+            "tokens": self.state.token_totals(),
+            "cost": budget,
+            "api_operations": api_operations,
             "updated_at": now,
         }
         _atomic_json(self.path, payload)
