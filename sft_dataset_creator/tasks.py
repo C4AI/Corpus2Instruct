@@ -13,6 +13,9 @@ from sft_dataset_creator.models import (
 )
 from sft_dataset_creator.prompts import (
     GENERATOR_SYSTEM_PROMPT,
+    LEGACY_GENERATOR_SYSTEM_PROMPT,
+    LEGACY_REASONING_GENERATOR_SYSTEM_PROMPT,
+    LEGACY_TASK_INSTRUCTIONS,
     REASONING_GENERATOR_SYSTEM_PROMPT,
     TASK_INSTRUCTIONS,
 )
@@ -27,7 +30,7 @@ from sft_dataset_creator.task_contracts import (
 
 # Backward-compatible import for integrations that inspected the former shared
 # schema. New requests use the task-specific schema returned below.
-CANDIDATE_SCHEMA = response_schema_for_task("closed_qa")
+CANDIDATE_SCHEMA = response_schema_for_task("closed_qa", require_evidence=True)
 
 CHAT_TEMPLATE_TOKEN_MARGIN = 128
 
@@ -112,17 +115,22 @@ def _context(document: Document, max_tokens: int, counter: Callable[[str], int])
 
 
 class GenericTaskRecipe:
-    def __init__(self, name: str, language: str = "pt-BR") -> None:
+    def __init__(self, name: str, language: str = "pt-BR", *, require_evidence: bool = False) -> None:
         if name not in TASK_INSTRUCTIONS:
             raise ValueError(f"unknown built-in task: {name}")
         self.name = name
         self.language = language
+        self.require_evidence = require_evidence
 
     @property
     def generator_system_prompt(self) -> str:
         if self.name == "reasoning":
-            return REASONING_GENERATOR_SYSTEM_PROMPT
-        return GENERATOR_SYSTEM_PROMPT
+            return (
+                LEGACY_REASONING_GENERATOR_SYSTEM_PROMPT
+                if self.require_evidence
+                else REASONING_GENERATOR_SYSTEM_PROMPT
+            )
+        return LEGACY_GENERATOR_SYSTEM_PROMPT if self.require_evidence else GENERATOR_SYSTEM_PROMPT
 
     def build_request(
         self,
@@ -174,6 +182,7 @@ class GenericTaskRecipe:
         context: str,
         truncated: bool,
     ) -> dict[str, object]:
+        task_instructions = LEGACY_TASK_INSTRUCTIONS if self.require_evidence else TASK_INSTRUCTIONS
         return {
             "source_excerpt": context,
             "document_id": document.id,
@@ -182,7 +191,7 @@ class GenericTaskRecipe:
             "task": self.name,
             "language": self.language,
             "difficulty": difficulty,
-            "task_guidance": TASK_INSTRUCTIONS[self.name],
+            "task_guidance": task_instructions[self.name],
         }
 
     def _prompt_without_context(self, document: Document, difficulty: str) -> str:
@@ -198,6 +207,9 @@ class GenericTaskRecipe:
         truncated: bool,
     ) -> GenerationRequest:
         user = self._user_payload(document, difficulty, context, truncated)
+        metadata = {"context_truncated": truncated}
+        if not self.require_evidence:
+            metadata["require_evidence"] = False
         return GenerationRequest(
             slot_id=slot_id,
             document_id=document.id,
@@ -207,9 +219,9 @@ class GenericTaskRecipe:
                 ChatMessage(role="system", content=self.generator_system_prompt),
                 ChatMessage(role="user", content=json.dumps(user, ensure_ascii=False)),
             ],
-            response_schema=response_schema_for_task(self.name),
+            response_schema=response_schema_for_task(self.name, require_evidence=self.require_evidence),
             max_output_tokens=4096,
-            metadata={"context_truncated": truncated},
+            metadata=metadata,
         )
 
     def candidate_from_response(
@@ -222,7 +234,9 @@ class GenericTaskRecipe:
         generator: str,
         model: str,
     ) -> SFTCandidate | InapplicableTaskResult:
-        parsed = validate_task_response(self.name, response.payload, document)
+        parsed = validate_task_response(
+            self.name, response.payload, document, require_evidence=self.require_evidence
+        )
         if isinstance(parsed, InapplicableTaskResult):
             return parsed
         evidence = [
@@ -275,5 +289,6 @@ for _task_name in CANONICAL_TASK_NAMES:
         lambda config, name=_task_name: GenericTaskRecipe(
             name,
             language=str(config.get("language", "pt-BR")) if isinstance(config, dict) else "pt-BR",
+            require_evidence=bool(config.get("require_evidence", False)) if isinstance(config, dict) else False,
         ),
     )

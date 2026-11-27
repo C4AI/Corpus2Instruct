@@ -176,7 +176,9 @@ def _prepare_request_chunk(
     for index, job in enumerate(jobs):
         groups[job.slot.task].append((index, job))
     for task_name, entries in groups.items():
-        recipe = create("tasks", task_name, {"name": task_name, "language": language})
+        recipe = create(
+            "tasks", task_name, {"name": task_name, "language": language, "require_evidence": True}
+        )
         generation_entries = [
             (
                 index,
@@ -242,6 +244,8 @@ def _prepare_matrix_request_chunk(
     language: str,
     plan_seed: int,
     counter: Any,
+    *,
+    require_evidence: bool,
 ) -> tuple[list[GenerationRequest], list[PreparationFailure]]:
     """Prepare matrix cells independently while retaining batched tokenization."""
 
@@ -253,7 +257,11 @@ def _prepare_matrix_request_chunk(
 
     for task_name, entries in groups.items():
         try:
-            recipe = create("tasks", task_name, {"name": task_name, "language": language})
+            recipe = create(
+                "tasks",
+                task_name,
+                {"name": task_name, "language": language, "require_evidence": require_evidence},
+            )
         except Exception as exc:
             failures.extend(
                 PreparationFailure(job=job, error=_preparation_error(exc))
@@ -358,6 +366,8 @@ def _request_stream(
     stop_requested: threading.Event,
     store_model_io: bool,
     matrix: bool = False,
+    *,
+    require_evidence: bool = True,
 ) -> Iterator[GenerationRequest]:
     size = config.batching.preparation_batch_size
     for start in range(0, len(jobs), size):
@@ -384,6 +394,7 @@ def _request_stream(
                 language,
                 plan_seed,
                 counter,
+                require_evidence=require_evidence,
             )
             for failure in failures:
                 state.record_attempt(
@@ -525,6 +536,7 @@ def _record_backend_result(
     config: AnyProjectConfig,
     store_model_io: bool,
     matrix: bool,
+    require_evidence: bool,
     progress: ProgressReporter | None,
 ) -> tuple[int, int, int, int]:
     """Persist one physical result and return generated, skipped, input, output."""
@@ -563,7 +575,9 @@ def _record_backend_result(
     }
     try:
         document = documents.get(job.document_id)
-        recipe = create("tasks", job.slot.task, {"name": job.slot.task})
+        recipe = create(
+            "tasks", job.slot.task, {"name": job.slot.task, "require_evidence": require_evidence}
+        )
         parsed = recipe.candidate_from_response(
             response,
             document=document,
@@ -721,6 +735,7 @@ def _generate(
                     stop_requested,
                     store_model_io,
                     matrix=matrix,
+                    require_evidence=plan.require_evidence,
                 )
             )
             if (
@@ -766,6 +781,7 @@ def _generate(
                     config=config,
                     store_model_io=store_model_io,
                     matrix=matrix,
+                    require_evidence=plan.require_evidence,
                     progress=progress,
                 )
                 generated += delta[0]
@@ -857,6 +873,7 @@ def _evaluate_generated(
                 [],
                 config.evaluation,
                 accepted_fingerprints={fingerprint} if duplicate else set(),
+                require_evidence=plan.require_evidence,
             )
             state.record_evaluation(candidate, evaluation)
             if evaluation.verdict == "accept":
@@ -994,6 +1011,7 @@ def _execute_locked(
                             config=config,
                             store_model_io=True,
                             matrix=True,
+                            require_evidence=plan.require_evidence,
                             progress=progress,
                         )
                     coordinator.mark_processed(remote_batch_id)

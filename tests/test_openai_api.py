@@ -122,7 +122,7 @@ def test_task_union_is_flattened_to_strict_root_object() -> None:
     assert schema["type"] == "object"
     assert "oneOf" not in schema
     assert set(schema["required"]) == set(schema["properties"])
-    assert {"applicable", "reason", "system", "risk", "instruction", "input", "output", "evidence"} == set(
+    assert {"applicable", "reason", "system", "risk", "instruction", "input", "output"} == set(
         schema["properties"]
     )
 

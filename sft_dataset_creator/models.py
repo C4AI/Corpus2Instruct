@@ -73,6 +73,8 @@ class PlannedSlot(StrictModel):
 class DatasetPlan(StrictModel):
     version: str = "2"
     planning_mode: str | None = None
+    # Preserve the response contract when loading plans saved before this field.
+    require_evidence: bool = True
     project_name: str
     run_id: str
     config_hash: str

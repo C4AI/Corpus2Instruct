@@ -64,6 +64,7 @@ planner v3.
 
 - `version=3`;
 - `planning_mode=document_task_matrix`;
+- `require_evidence=false` nos novos planos;
 - `task_names`;
 - `tasks_per_document`;
 - `planned_pairs`;
@@ -104,11 +105,8 @@ Os validadores cobrem:
 - enums com full match e sem coerção;
 - número, ordem e unicidade de alternativas;
 - resposta pertencente ao conjunto permitido;
-- evidências e quotes literais por alternativa;
-- passagens/contextos visíveis copiados da fonte;
-- resposta extrativa como span contíguo e não vazio;
-- causalidade explicitamente evidenciada;
-- âncora brasileira na task cultural;
+- passagens, premissas e contextos visíveis como texto simples;
+- resposta extrativa como trecho contíguo e não vazio da passagem exibida;
 - exatamente `system`, `user`, `assistant`;
 - ausência de `<think>` nas 24 tasks comuns;
 - bloco `<think>` e resposta final em `reasoning`;
@@ -117,21 +115,16 @@ Os validadores cobrem:
 As falsas hipóteses controladas de entailment/fact verification aparecem como
 estímulos do user, não como afirmações factuais do assistant.
 
-## Evidências
+## Suporte factual
 
-Uma evidência final contém:
+Os novos planos reservam a verificação de suporte factual para uma futura
+etapa de LLM-as-a-Judge. O documento continua disponível como contexto para
+a geração. O campo `evidence` da exportação fica vazio nessas execuções para
+preservar a estrutura dos arquivos exportados.
 
-- `document_id`;
-- `section_id`;
-- `start`;
-- `end`;
-- `quote`.
-
-O quote deve existir literalmente na seção. Quando o modelo fornece quote
-literal com offsets imprecisos, o parser pode localizar o quote na seção e
-materializar offsets corretos; quotes ausentes ou não literais são rejeitados.
-Alternativas preservam sua associação própria com evidências no payload de
-metadados, além dos spans usados pelo avaliador comum.
+Planos históricos usam `require_evidence=true` por padrão ao carregar. Esse
+contrato valida a ocorrência literal das citações, sua localização e as regras
+de evidência de cada tarefa, inclusive ao retomar batches em andamento.
 
 ## Estado e idempotência
 
@@ -218,9 +211,10 @@ continuam rejeitando qualquer tag `<think>`.
 
 ## Avaliação e exports
 
-Depois da validação específica da task, o avaliador aplica defesa em
-profundidade: roles, campos vazios, evidências, offsets, duplicatas, tags de
-reasoning e referências ocultas.
+Depois da validação específica da tarefa, o avaliador verifica a ordem e o
+conteúdo das mensagens, campos vazios, duplicatas, formato do raciocínio e
+referências à fonte oculta. Nos planos históricos, ele também valida as
+evidências e suas posições no documento.
 
 Somente `accepted_candidates()` alimenta:
 

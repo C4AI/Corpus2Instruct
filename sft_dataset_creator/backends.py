@@ -16,6 +16,7 @@ from typing import Any
 
 from sft_dataset_creator.config import GenerationConfig
 from sft_dataset_creator.models import BatchGenerationResult, BackendResponse, GenerationRequest
+from sft_dataset_creator.prompts import without_evidence_payload
 from sft_dataset_creator.registry import create, register
 
 
@@ -712,6 +713,8 @@ class FakeBackend:
                 }
             else:
                 payload = _fake_task_payload(request)
+                if request.metadata.get("require_evidence") is False:
+                    payload = without_evidence_payload(payload)
         return BackendResponse(payload=payload, backend="fake", model=self.model)
 
     def generate_json(self, request: GenerationRequest) -> BackendResponse:

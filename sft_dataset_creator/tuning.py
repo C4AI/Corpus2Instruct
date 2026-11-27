@@ -55,7 +55,11 @@ def _generation_requests(
     for index, (document, task_name, difficulty) in enumerate(
         zip(cycle(documents), cycle(task_names), cycle(difficulties), strict=False)
     ):
-        recipe = create("tasks", task_name, {"name": task_name, "language": project.language})
+        recipe = create(
+            "tasks",
+            task_name,
+            {"name": task_name, "language": project.language, "require_evidence": True},
+        )
         request = recipe.build_request(
             document,
             slot_id=f"tune-{index:05d}",

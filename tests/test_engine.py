@@ -27,7 +27,7 @@ from sft_dataset_creator.models import (
     RunManifest,
     SFTCandidate,
 )
-from sft_dataset_creator.planner import build_plan
+from sft_dataset_creator.planner import build_plan, load_plan
 from sft_dataset_creator.state import RunState
 from sft_dataset_creator.task_contracts import InapplicableTaskResult
 from sft_dataset_creator.tasks import GenericTaskRecipe
@@ -584,7 +584,7 @@ def test_legacy_v1_plan_still_executes(project_config, tmp_path) -> None:
         ],
     )
     plan_path = run_dir / "plan.json"
-    plan_path.write_text(plan.model_dump_json(indent=2), encoding="utf-8")
+    plan_path.write_text(plan.model_dump_json(exclude={"require_evidence"}, indent=2), encoding="utf-8")
     (run_dir / "manifest.json").write_text(
         RunManifest(
             run_id=plan.run_id,
@@ -597,10 +597,14 @@ def test_legacy_v1_plan_still_executes(project_config, tmp_path) -> None:
         encoding="utf-8",
     )
 
-    report = execute_plan(plan, config, run_dir=run_dir)
+    loaded_plan = load_plan(plan_path)
+    assert loaded_plan.require_evidence is True
+    report = execute_plan(loaded_plan, config, run_dir=run_dir)
 
     assert report.status == "completed"
     assert report.accepted_examples == 1
+    with RunState(run_dir / "run.db") as state:
+        assert next(state.accepted_candidates()).evidence
 
 
 def test_final_exports_do_not_leak_documents_between_splits(project_config, tmp_path) -> None:

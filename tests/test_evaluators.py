@@ -50,15 +50,42 @@ def _document() -> Document:
     return Document(id="doc", text=_DOCUMENT_TEXT, source="test")
 
 
-def test_invalid_evidence_is_rejected() -> None:
+def test_candidate_without_evidence_passes_quality_checks() -> None:
+    result = deterministic_evaluation(
+        _candidate(evidence=[]),
+        _document(),
+        [],
+        EvaluationConfig(),
+    )
+    assert result.verdict == "accept"
+    assert result.overall_score == 5.0
+    assert result.scores == {}
+    assert result.issues == []
+
+
+def test_invalid_evidence_quote_is_ignored_by_default() -> None:
+    result = deterministic_evaluation(
+        _candidate(),
+        Document(id="doc", text="x" * len(_DOCUMENT_TEXT), source="test"),
+        [],
+        EvaluationConfig(),
+    )
+    assert result.verdict == "accept"
+    assert result.issues == []
+    assert result.scores == {}
+
+
+def test_invalid_evidence_is_rejected_when_required() -> None:
     result = deterministic_evaluation(
         _candidate(),
         Document(id="doc", text="short", source="test"),
         [],
         EvaluationConfig(),
+        require_evidence=True,
     )
     assert result.verdict == "reject"
     assert "invalid_evidence_offsets" in result.issues
+    assert result.scores == {"grounding": 0.0}
 
 
 def test_llm_routing_is_disabled_even_when_legacy_llm_is_configured() -> None:
@@ -166,7 +193,7 @@ def test_subject_matter_use_of_context_is_not_rejected() -> None:
 
 def test_short_instruction_is_rejected() -> None:
     result = deterministic_evaluation(
-        _candidate(instruction="Explique."),
+        _candidate(instruction="Explique.", evidence=[]),
         _document(),
         [],
         EvaluationConfig(),
@@ -243,12 +270,14 @@ def test_evidence_quote_is_required_and_must_be_exact() -> None:
         _document(),
         [],
         EvaluationConfig(),
+        require_evidence=True,
     )
     mismatch_result = deterministic_evaluation(
         mismatch,
         _document(),
         [],
         EvaluationConfig(),
+        require_evidence=True,
     )
     assert "missing_evidence_quote" in missing_result.issues
     assert "evidence_quote_mismatch" in mismatch_result.issues

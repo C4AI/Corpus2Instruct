@@ -503,6 +503,7 @@ def _build_matrix_plan(
                 "config_hash": config.config_hash,
                 "seed": config.selection.seed,
                 "planning_mode": DOCUMENT_TASK_MATRIX,
+                "require_evidence": False,
                 "task_names": task_names,
                 "tasks_per_document": tasks_per_document,
                 "planned_pairs": planned_pairs,
@@ -514,6 +515,7 @@ def _build_matrix_plan(
     plan = DatasetPlan(
         version="3",
         planning_mode=DOCUMENT_TASK_MATRIX,
+        require_evidence=False,
         project_name=config.name,
         run_id=run_id,
         config_hash=config.config_hash,

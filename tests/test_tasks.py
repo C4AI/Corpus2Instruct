@@ -12,6 +12,7 @@ from sft_dataset_creator.models import BackendResponse, Document, Section
 from sft_dataset_creator.prompts import (
     TASK_INSTRUCTIONS,
     _DEMO_SECTION_ID,
+    _LEGACY_TASK_INSTRUCTION_SPECS,
     _TASK_INSTRUCTION_SPECS,
 )
 from sft_dataset_creator.registry import available_plugins
@@ -20,6 +21,7 @@ from sft_dataset_creator.task_contracts import (
     EXACT_TASK_NAMES,
     INTENT_LABELS,
     InapplicableTaskResult,
+    response_schema_for_task,
     validate_task_response,
 )
 from sft_dataset_creator.tasks import CHAT_TEMPLATE_TOKEN_MARGIN, GenericTaskRecipe
@@ -44,8 +46,8 @@ def brazil_document() -> Document:
     )
 
 
-def _request(task: str, document: Document):
-    return GenericTaskRecipe(task, language="pt-BR").build_request(
+def _request(task: str, document: Document, *, require_evidence: bool = True):
+    return GenericTaskRecipe(task, language="pt-BR", require_evidence=require_evidence).build_request(
         document,
         slot_id=f"slot-{task}",
         difficulty="medium",
@@ -54,15 +56,15 @@ def _request(task: str, document: Document):
     )
 
 
-def _valid_payload(task: str, document: Document) -> dict:
+def _valid_payload(task: str, document: Document, *, require_evidence: bool = True) -> dict:
     backend = FakeBackend(GenerationConfig(plugin="fake", model="fake"))
-    return backend.generate_json(_request(task, document)).payload
+    return backend.generate_json(_request(task, document, require_evidence=require_evidence)).payload
 
 
-def _candidate(task: str, document: Document):
-    recipe = GenericTaskRecipe(task, language="pt-BR")
+def _candidate(task: str, document: Document, *, require_evidence: bool = True):
+    recipe = GenericTaskRecipe(task, language="pt-BR", require_evidence=require_evidence)
     response = BackendResponse(
-        payload=_valid_payload(task, document),
+        payload=_valid_payload(task, document, require_evidence=require_evidence),
         backend="fake",
         model="fake",
     )
@@ -74,6 +76,10 @@ def _candidate(task: str, document: Document):
         generator="fake",
         model="fake",
     )
+
+
+def _validate_legacy_response(task: str, payload: dict, document: Document):
+    return validate_task_response(task, payload, document, require_evidence=True)
 
 
 def test_registry_contains_exactly_the_25_canonical_tasks() -> None:
@@ -117,7 +123,7 @@ def test_all_task_instructions_have_procedure_checks_and_complete_example() -> N
         "Objetivo\n",
         "Procedimento interno — não serialize estas etapas\n",
         "Autoverificação antes de responder\n",
-        "Exemplo demonstrativo — não copie conteúdo, respostas ou offsets\n",
+        "Exemplo demonstrativo — não copie conteúdo ou respostas\n",
         "Resposta JSON completa do exemplo:\n",
     )
     for task, guidance in TASK_INSTRUCTIONS.items():
@@ -126,8 +132,10 @@ def test_all_task_instructions_have_procedure_checks_and_complete_example() -> N
         assert f"[section_id={_DEMO_SECTION_ID}]" in guidance, task
 
 
-def test_all_25_demonstration_payloads_pass_the_real_contract() -> None:
-    for task, spec in _TASK_INSTRUCTION_SPECS.items():
+@pytest.mark.parametrize("require_evidence", (False, True))
+def test_all_25_demonstration_payloads_pass_the_real_contract(require_evidence: bool) -> None:
+    specs = _LEGACY_TASK_INSTRUCTION_SPECS if require_evidence else _TASK_INSTRUCTION_SPECS
+    for task, spec in specs.items():
         document = Document(
             id=f"demo-{task}",
             title=f"Demonstração de {task}",
@@ -142,9 +150,11 @@ def test_all_25_demonstration_payloads_pass_the_real_contract() -> None:
             source="demonstration",
         )
         payload = json.loads(spec.demonstration_payload_json)
-        parsed = validate_task_response(task, payload, document)
+        parsed = validate_task_response(task, payload, document, require_evidence=require_evidence)
         assert not isinstance(parsed, InapplicableTaskResult), task
-        assert parsed.evidence, task
+        assert bool(parsed.evidence) == require_evidence, task
+        schema = response_schema_for_task(task, require_evidence=require_evidence)
+        assert ("evidence" in json.dumps(schema).casefold()) == require_evidence, task
 
 
 def test_information_extraction_rejects_unstructured_topics(
@@ -155,7 +165,7 @@ def test_information_extraction_rejects_unstructured_topics(
     payload["output"] = "Capital: Brasília e biomas: Amazônia e Cerrado"
 
     with pytest.raises(ValueError, match="invalid_extraction_field_lines"):
-        validate_task_response("information_extraction", payload, brazil_document)
+        _validate_legacy_response("information_extraction", payload, brazil_document)
 
 
 def test_structured_extraction_rejects_multiple_fields_on_one_line(
@@ -166,7 +176,7 @@ def test_structured_extraction_rejects_multiple_fields_on_one_line(
     payload["output"] = "Capital: Brasília e biomas: Amazônia e Cerrado"
 
     with pytest.raises(ValueError, match="invalid_extraction_field_lines"):
-        validate_task_response("structured_extraction", payload, brazil_document)
+        _validate_legacy_response("structured_extraction", payload, brazil_document)
 
 
 def test_information_extraction_requires_semicolon_between_field_pairs(
@@ -177,7 +187,7 @@ def test_information_extraction_requires_semicolon_between_field_pairs(
     payload["output"] = "Capital = Brasília Biomas = Amazônia e Cerrado"
 
     with pytest.raises(ValueError, match="invalid_extraction_field_pairs"):
-        validate_task_response("information_extraction", payload, brazil_document)
+        _validate_legacy_response("information_extraction", payload, brazil_document)
 
 
 def test_structured_extraction_rejects_malformed_json_when_requested(
@@ -188,7 +198,7 @@ def test_structured_extraction_rejects_malformed_json_when_requested(
     payload["output"] = "// { capital: Brasília }"
 
     with pytest.raises(ValueError, match="invalid_structured_extraction_json"):
-        validate_task_response("structured_extraction", payload, brazil_document)
+        _validate_legacy_response("structured_extraction", payload, brazil_document)
 
 
 def test_only_reasoning_demonstration_contains_think_tags() -> None:
@@ -209,7 +219,7 @@ def test_request_contains_only_the_selected_task_demonstration(
     brazil_document: Document,
 ) -> None:
     selected = "extractive_qa"
-    request = _request(selected, brazil_document)
+    request = _request(selected, brazil_document, require_evidence=False)
     user_payload = json.loads(request.messages[1].content)
 
     assert user_payload["task_guidance"] == TASK_INSTRUCTIONS[selected]
@@ -259,11 +269,13 @@ def test_inapplicable_payload_rejects_missing_wrong_or_extra_fields(
         validate_task_response("timeline", payload, brazil_document)
 
 
+@pytest.mark.parametrize("require_evidence", (False, True))
 def test_all_25_fake_payloads_pass_strict_post_response_validation(
     brazil_document: Document,
+    require_evidence: bool,
 ) -> None:
     for task in CANONICAL_TASK_NAMES:
-        candidate = _candidate(task, brazil_document)
+        candidate = _candidate(task, brazil_document, require_evidence=require_evidence)
         assert not isinstance(candidate, InapplicableTaskResult), task
         assert [message.role for message in candidate.messages] == [
             "system",
@@ -271,7 +283,7 @@ def test_all_25_fake_payloads_pass_strict_post_response_validation(
             "assistant",
         ]
         assert candidate.messages[2].content == candidate.output
-        assert candidate.evidence
+        assert bool(candidate.evidence) == require_evidence, task
         for evidence in candidate.evidence:
             section = {item.id: item.text for item in brazil_document.evidence_sections()}[
                 evidence.section_id
@@ -279,6 +291,7 @@ def test_all_25_fake_payloads_pass_strict_post_response_validation(
             assert evidence.quote == section[evidence.start : evidence.end]
 
 
+@pytest.mark.parametrize("require_evidence", (False, True))
 @pytest.mark.parametrize(
     ("task", "invalid_answer"),
     [
@@ -298,11 +311,40 @@ def test_exact_contracts_reject_non_exact_answers(
     task: str,
     invalid_answer: object,
     brazil_document: Document,
+    require_evidence: bool,
 ) -> None:
-    payload = deepcopy(_valid_payload(task, brazil_document))
+    payload = deepcopy(_valid_payload(task, brazil_document, require_evidence=require_evidence))
     payload["answer"] = invalid_answer
     with pytest.raises((ValidationError, ValueError)):
-        validate_task_response(task, payload, brazil_document)
+        validate_task_response(task, payload, brazil_document, require_evidence=require_evidence)
+
+
+def test_extractive_contract_renders_the_visible_passage(brazil_document: Document) -> None:
+    task = "extractive_qa"
+    payload = _valid_payload(task, brazil_document, require_evidence=False)
+    parsed = validate_task_response(task, payload, brazil_document)
+
+    assert not isinstance(parsed, InapplicableTaskResult)
+    assert parsed.input == f"Passagem:\n{payload['passage']}\n\nPergunta:\n{payload['question']}"
+    assert parsed.output in payload["passage"]
+    assert parsed.evidence == []
+
+    with pytest.raises(ValidationError, match="extractive_answer_not_in_passage"):
+        validate_task_response(task, {**payload, "answer": "Um trecho inventado"}, brazil_document)
+
+
+def test_current_contract_uses_only_the_example_fields(brazil_document: Document) -> None:
+    task = "closed_qa"
+    payload = _valid_payload(task, brazil_document, require_evidence=False)
+    payload["output"] = "1960."
+    parsed = validate_task_response(task, payload, brazil_document)
+
+    assert not isinstance(parsed, InapplicableTaskResult)
+    assert parsed.output == "1960."
+    assert parsed.evidence == []
+
+    with pytest.raises(ValidationError, match="evidence"):
+        validate_task_response(task, {**payload, "evidence": []}, brazil_document)
 
 
 def _literal_evidence(document: Document, quote: str) -> dict:
@@ -334,7 +376,7 @@ def test_textual_entailment_accepts_semantically_compatible_labels(
     payload = _valid_payload("textual_entailment", brazil_document)
     payload["hypothesis"] = hypothesis
     payload["answer"] = answer
-    parsed = validate_task_response("textual_entailment", payload, brazil_document)
+    parsed = _validate_legacy_response("textual_entailment", payload, brazil_document)
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.output == answer
 
@@ -358,7 +400,7 @@ def test_fact_verification_accepts_semantically_compatible_labels(
     payload = _valid_payload("fact_verification_exact", brazil_document)
     payload["claim"] = claim
     payload["answer"] = answer
-    parsed = validate_task_response("fact_verification_exact", payload, brazil_document)
+    parsed = _validate_legacy_response("fact_verification_exact", payload, brazil_document)
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.output == answer
 
@@ -383,7 +425,7 @@ def test_sentiment_accepts_only_explicitly_compatible_polarity(
     payload["text"] = text
     payload["evidence"] = [_literal_evidence(brazil_document, text)]
     payload["answer"] = answer
-    parsed = validate_task_response("sentiment_exact", payload, brazil_document)
+    parsed = _validate_legacy_response("sentiment_exact", payload, brazil_document)
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.output == answer
 
@@ -419,7 +461,7 @@ def test_intent_accepts_each_label_with_matching_utterance(
     payload = _valid_payload("intent_classification", brazil_document)
     payload["utterance"] = utterance
     payload["answer"] = answer
-    parsed = validate_task_response("intent_classification", payload, brazil_document)
+    parsed = _validate_legacy_response("intent_classification", payload, brazil_document)
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.output == answer
 
@@ -441,7 +483,7 @@ def test_multiple_choice_schemas_expose_all_exact_labels_and_fake_is_coherent(
     for label in labels:
         assert label in repr(request.response_schema)
     payload = _valid_payload(task, brazil_document)
-    parsed = validate_task_response(task, payload, brazil_document)
+    parsed = _validate_legacy_response(task, payload, brazil_document)
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.output == next(
         choice["label"] for choice in payload["choices"] if choice["is_correct"]
@@ -470,7 +512,7 @@ def test_every_semantic_similarity_score_is_accepted(
             }
         ]
     payload["answer"] = score
-    parsed = validate_task_response(
+    parsed = _validate_legacy_response(
         "semantic_similarity",
         payload,
         brazil_document,
@@ -487,7 +529,7 @@ def test_exact_tasks_reject_think_tags(
     payload = deepcopy(_valid_payload(task, brazil_document))
     payload["system"] = "Você responde com precisão. <think>"
     with pytest.raises(ValueError, match="unexpected_reasoning_tags"):
-        validate_task_response(task, payload, brazil_document)
+        _validate_legacy_response(task, payload, brazil_document)
 
 
 def test_multiple_choice_requires_four_unique_labels_and_one_correct_answer(
@@ -498,17 +540,17 @@ def test_multiple_choice_requires_four_unique_labels_and_one_correct_answer(
     too_few = deepcopy(payload)
     too_few["choices"].pop()
     with pytest.raises(ValidationError):
-        validate_task_response("multiple_choice_exact", too_few, brazil_document)
+        _validate_legacy_response("multiple_choice_exact", too_few, brazil_document)
 
     duplicate = deepcopy(payload)
     duplicate["choices"][1]["text"] = duplicate["choices"][0]["text"]
     with pytest.raises(ValidationError, match="duplicate_choices"):
-        validate_task_response("multiple_choice_exact", duplicate, brazil_document)
+        _validate_legacy_response("multiple_choice_exact", duplicate, brazil_document)
 
     two_correct = deepcopy(payload)
     two_correct["choices"][1]["is_correct"] = True
     with pytest.raises(ValidationError, match="answer_does_not_match_unique_correct_choice"):
-        validate_task_response("multiple_choice_exact", two_correct, brazil_document)
+        _validate_legacy_response("multiple_choice_exact", two_correct, brazil_document)
 
 
 def test_choice_evidence_must_correspond_to_each_option(
@@ -522,7 +564,7 @@ def test_choice_evidence_must_correspond_to_each_option(
     )
     target["evidence"] = [_literal_evidence(brazil_document, unrelated)]
     with pytest.raises(ValueError, match="choice_evidence_mismatch:B"):
-        validate_task_response("multiple_choice_exact", payload, brazil_document)
+        _validate_legacy_response("multiple_choice_exact", payload, brazil_document)
 
 
 def test_literal_quote_repairs_unambiguous_model_offsets(
@@ -534,7 +576,7 @@ def test_literal_quote_repairs_unambiguous_model_offsets(
     payload["evidence"][0]["start"] = 3
     payload["evidence"][0]["end"] = 8
 
-    parsed = validate_task_response("closed_qa", payload, brazil_document)
+    parsed = _validate_legacy_response("closed_qa", payload, brazil_document)
 
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.evidence[0].start == expected_start
@@ -564,7 +606,7 @@ def test_literal_quote_repairs_unambiguous_section_id() -> None:
         ],
     }
 
-    parsed = validate_task_response("closed_qa", payload, document)
+    parsed = _validate_legacy_response("closed_qa", payload, document)
 
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.evidence[0].section_id == "7"
@@ -592,7 +634,7 @@ def test_literal_quote_repairs_unique_case_only_difference() -> None:
         ],
     }
 
-    parsed = validate_task_response("closed_qa", payload, document)
+    parsed = _validate_legacy_response("closed_qa", payload, document)
 
     assert not isinstance(parsed, InapplicableTaskResult)
     assert parsed.evidence[0].quote == quote
@@ -604,7 +646,7 @@ def test_multiple_choice_rejects_generic_correct_option_question(
     payload = _valid_payload("brazilian_cultural_choice", brazil_document)
     payload["question"] = "Qual das seguintes afirmações está correta?"
     with pytest.raises(ValueError, match="multiple_choice_requires_specific_relation"):
-        validate_task_response("brazilian_cultural_choice", payload, brazil_document)
+        _validate_legacy_response("brazilian_cultural_choice", payload, brazil_document)
 
 
 def test_ambiguous_quote_with_wrong_offsets_is_rejected() -> None:
@@ -621,7 +663,7 @@ def test_ambiguous_quote_with_wrong_offsets_is_rejected() -> None:
         ],
     }
     with pytest.raises(ValueError, match="ambiguous_evidence_quote"):
-        validate_task_response("closed_qa", payload, document)
+        _validate_legacy_response("closed_qa", payload, document)
 
 
 def test_visible_passage_is_literal_and_present_in_final_user_message(
@@ -640,7 +682,7 @@ def test_anchored_hidden_source_scaffold_is_removed_but_literal_stimulus_is_allo
 ) -> None:
     hidden = _valid_payload("closed_qa", brazil_document)
     hidden["instruction"] = "Segundo o texto fornecido, qual é a resposta?"
-    sanitized = validate_task_response("closed_qa", hidden, brazil_document)
+    sanitized = _validate_legacy_response("closed_qa", hidden, brazil_document)
     assert not isinstance(sanitized, InapplicableTaskResult)
     assert sanitized.instruction == "Qual é a resposta?"
 
@@ -650,7 +692,7 @@ def test_anchored_hidden_source_scaffold_is_removed_but_literal_stimulus_is_allo
     )
     visible_document = Document(id="visível", text=literal_text, source="test")
     visible = _valid_payload("binary_qa_exact", visible_document)
-    parsed = validate_task_response(
+    parsed = _validate_legacy_response(
         "binary_qa_exact",
         visible,
         visible_document,
@@ -665,7 +707,7 @@ def test_non_scaffolding_hidden_source_reference_remains_invalid(
     hidden = _valid_payload("closed_qa", brazil_document)
     hidden["instruction"] = "Resuma a literatura citada no texto."
     with pytest.raises(ValueError, match="source_reference_in_candidate"):
-        validate_task_response("closed_qa", hidden, brazil_document)
+        _validate_legacy_response("closed_qa", hidden, brazil_document)
 
 
 @pytest.mark.parametrize(
@@ -683,7 +725,7 @@ def test_generation_artifacts_are_rejected_from_final_candidate(
     payload = _valid_payload("closed_qa", brazil_document)
     payload[field] = value
     with pytest.raises(ValueError, match="generation_artifact_in_candidate"):
-        validate_task_response("closed_qa", payload, brazil_document)
+        _validate_legacy_response("closed_qa", payload, brazil_document)
 
 
 @pytest.mark.parametrize(
@@ -701,7 +743,7 @@ def test_generic_output_factual_anchors_require_corresponding_evidence(
     payload = _valid_payload("closed_qa", brazil_document)
     payload["output"] = output
     with pytest.raises(ValueError, match=issue):
-        validate_task_response("closed_qa", payload, brazil_document)
+        _validate_legacy_response("closed_qa", payload, brazil_document)
 
 
 def test_generic_grounding_accepts_equivalent_brazilian_number_formatting(
@@ -712,7 +754,7 @@ def test_generic_grounding_accepts_equivalent_brazilian_number_formatting(
     quote = "A atual Constituição foi promulgada em 1988."
     payload["evidence"] = [_literal_evidence(brazil_document, quote)]
 
-    parsed = validate_task_response("closed_qa", payload, brazil_document)
+    parsed = _validate_legacy_response("closed_qa", payload, brazil_document)
 
     assert not isinstance(parsed, InapplicableTaskResult)
 
@@ -726,7 +768,7 @@ def test_generic_grounding_ignores_ordered_list_markers(
         "2. A atual Constituição foi promulgada em 1988."
     )
 
-    parsed = validate_task_response("timeline", payload, brazil_document)
+    parsed = _validate_legacy_response("timeline", payload, brazil_document)
 
     assert not isinstance(parsed, InapplicableTaskResult)
 
@@ -739,7 +781,7 @@ def test_generic_output_rejects_foreign_exact_labels(
     payload = _valid_payload("fact_checking", brazil_document)
     payload["output"] = output
     with pytest.raises(ValueError, match="non_brazilian_portuguese_output"):
-        validate_task_response("fact_checking", payload, brazil_document)
+        _validate_legacy_response("fact_checking", payload, brazil_document)
 
 
 @pytest.mark.parametrize(
@@ -762,12 +804,12 @@ def test_exact_task_text_fields_reject_blank_or_outer_whitespace(
     payload = _valid_payload(task, brazil_document)
     payload[field] = "   "
     with pytest.raises(ValueError):
-        validate_task_response(task, payload, brazil_document)
+        _validate_legacy_response(task, payload, brazil_document)
 
     payload = _valid_payload(task, brazil_document)
     payload[field] = f" {payload[field]}"
     with pytest.raises(ValueError):
-        validate_task_response(task, payload, brazil_document)
+        _validate_legacy_response(task, payload, brazil_document)
 
 
 def test_extractive_answer_is_nonempty_contiguous_span(
@@ -780,7 +822,7 @@ def test_extractive_answer_is_nonempty_contiguous_span(
     payload = _valid_payload("extractive_qa", brazil_document)
     payload["answer"] = "expressão ausente"
     with pytest.raises(ValidationError, match="extractive_answer_not_in_passage"):
-        validate_task_response("extractive_qa", payload, brazil_document)
+        _validate_legacy_response("extractive_qa", payload, brazil_document)
 
 
 def test_causal_task_requires_explicit_causal_evidence(
@@ -798,7 +840,7 @@ def test_causal_task_requires_explicit_causal_evidence(
         }
     ]
     with pytest.raises(ValueError, match="missing_explicit_causal_support"):
-        validate_task_response("causal_multiple_choice", payload, brazil_document)
+        _validate_legacy_response("causal_multiple_choice", payload, brazil_document)
 
 
 def test_cultural_task_requires_brazilian_evidence(
@@ -819,7 +861,7 @@ def test_cultural_task_requires_brazilian_evidence(
         }
     ]
     with pytest.raises(ValueError, match="missing_explicit_brazilian_content"):
-        validate_task_response("brazilian_cultural_choice", payload, brazil_document)
+        _validate_legacy_response("brazilian_cultural_choice", payload, brazil_document)
 
 
 def test_cultural_evidence_can_expand_to_adjacent_brazilian_relation(
@@ -851,7 +893,7 @@ def test_cultural_evidence_can_expand_to_adjacent_brazilian_relation(
             "quote": quote,
         }
     ]
-    parsed = validate_task_response(
+    parsed = _validate_legacy_response(
         "brazilian_cultural_choice",
         payload,
         document,
@@ -866,7 +908,7 @@ def test_semantic_similarity_requires_evidence_for_each_sentence(
     payload = _valid_payload("semantic_similarity", brazil_document)
     payload["sentence_2"] = "Uma sentença sem suporte."
     with pytest.raises(ValueError, match="sentence_2_evidence_mismatch"):
-        validate_task_response("semantic_similarity", payload, brazil_document)
+        _validate_legacy_response("semantic_similarity", payload, brazil_document)
 
 
 def test_reasoning_uses_task_specific_prompt_and_exact_block(
@@ -891,7 +933,7 @@ def test_reasoning_uses_task_specific_prompt_and_exact_block(
     invalid = _valid_payload("reasoning", brazil_document)
     invalid["output"] = "<think>sem quebras</think>resposta"
     with pytest.raises(ValidationError):
-        validate_task_response("reasoning", invalid, brazil_document)
+        _validate_legacy_response("reasoning", invalid, brazil_document)
 
 
 def test_generation_context_reserves_full_prompt_overhead() -> None:

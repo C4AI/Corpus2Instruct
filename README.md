@@ -1,7 +1,7 @@
 # sft-dataset-creator
 
 `sft-dataset-creator` planeja, gera, valida e exporta datasets sintéticos de
-SFT com rastreabilidade por documento, task e evidência. Novas execuções usam o
+SFT com rastreabilidade por documento e tarefa. Novas execuções usam o
 plano matricial v3:
 
 ```text
@@ -21,9 +21,14 @@ O fluxo atual inclui:
 - documento completo no prompt, limitado apenas pelo orçamento real de tokens;
 - Gemma 4 31B QAT local em quatro GPUs, com janela de 262.144 tokens;
 - OpenAI Responses API oficial, online ou Batch, com orçamento e retomada;
-- avaliação determinística, checkpoints e retomada idempotente;
+- aprovação automática por regras de formato e qualidade, com checkpoints e
+  retomada idempotente;
 - exports `messages`, `prompt_completion` e `alpaca` somente de candidatos
   aceitos.
+
+Nas novas execuções, a verificação de suporte factual fica reservada para uma
+futura etapa de LLM-as-a-Judge. Tarefas que usam passagem, premissa ou contexto
+continuam incluindo esse texto na mensagem do usuário.
 
 ## Instalação
 
@@ -256,8 +261,8 @@ Uma run termina `completed` quando todos os pares estão `accepted` ou
 .venv/bin/sft-dataset run --plan runs/minha-run/plan.json
 ```
 
-O plano v3 registra `planning_mode=document_task_matrix`, tasks habilitadas,
-pares planejados, chamadas iniciais e máximo físico de chamadas.
+O plano v3 registra `planning_mode=document_task_matrix`, `require_evidence`,
+tasks habilitadas, pares planejados, chamadas iniciais e máximo físico de chamadas.
 
 ## Artefatos
 
@@ -290,7 +295,9 @@ e pulado, snapshot de preços e custo reconciliado.
 Planos/configs v1 e v2 continuam carregando com sua semântica e hashes
 históricos. Retomadas antigas preservam distribuição ponderada, chunks,
 reservas e limites legados; esses mecanismos não são usados por novas
-execuções v3. Os números em `formalizacao-pipeline.md` e no artigo LaTeX são
+execuções v3. Planos salvos antes da introdução de `require_evidence` preservam
+o contrato de evidências para retomar requisições e respostas compatíveis. Os
+números em `formalizacao-pipeline.md` e no artigo LaTeX são
 resultados históricos do fluxo legado.
 
 ## Desenvolvimento

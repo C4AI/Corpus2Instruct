@@ -31,8 +31,14 @@ def supported_document() -> Document:
     )
 
 
-def _request(task: str, document: Document, *, slot: str | None = None):
-    return GenericTaskRecipe(task, "pt-BR").build_request(
+def _request(
+    task: str,
+    document: Document,
+    *,
+    slot: str | None = None,
+    require_evidence: bool = False,
+):
+    return GenericTaskRecipe(task, "pt-BR", require_evidence=require_evidence).build_request(
         document,
         slot_id=slot or f"slot-{task}",
         difficulty="medium",
@@ -41,9 +47,18 @@ def _request(task: str, document: Document, *, slot: str | None = None):
     )
 
 
-def _parse(backend: FakeBackend, task: str, document: Document, *, slot: str | None = None):
-    recipe = GenericTaskRecipe(task, "pt-BR")
-    response = backend.generate_json(_request(task, document, slot=slot))
+def _parse(
+    backend: FakeBackend,
+    task: str,
+    document: Document,
+    *,
+    slot: str | None = None,
+    require_evidence: bool = False,
+):
+    recipe = GenericTaskRecipe(task, "pt-BR", require_evidence=require_evidence)
+    response = backend.generate_json(
+        _request(task, document, slot=slot, require_evidence=require_evidence)
+    )
     return recipe.candidate_from_response(
         response,
         document=document,
@@ -60,8 +75,11 @@ def _payload(
     document: Document,
     *,
     slot: str | None = None,
+    require_evidence: bool = False,
 ) -> dict:
-    return backend.generate_json(_request(task, document, slot=slot)).payload
+    return backend.generate_json(
+        _request(task, document, slot=slot, require_evidence=require_evidence)
+    ).payload
 
 
 def _assert_literal_evidence(payload: dict, document: Document) -> None:
@@ -78,14 +96,17 @@ def _assert_literal_evidence(payload: dict, document: Document) -> None:
         assert document.text[evidence["start"] : evidence["end"]] == evidence["quote"]
 
 
+@pytest.mark.parametrize("require_evidence", [False, True])
 def test_fake_backend_produces_valid_results_for_all_25_tasks(
     supported_document: Document,
+    require_evidence: bool,
 ) -> None:
     backend = FakeBackend(GenerationConfig(plugin="fake", model="fake"))
     for task in CANONICAL_TASK_NAMES:
-        result = _parse(backend, task, supported_document)
+        result = _parse(backend, task, supported_document, require_evidence=require_evidence)
         assert not isinstance(result, InapplicableTaskResult), task
         assert result.generator == "fake"
+        assert bool(result.evidence) is require_evidence, task
         assert [message.role for message in result.messages] == [
             "system",
             "user",
@@ -111,7 +132,7 @@ def test_fake_backend_legacy_tasks_are_specific_grounded_and_in_portuguese(
     instructions: set[str] = set()
 
     for task in LEGACY_TASK_NAMES:
-        payload = _payload(backend, task, supported_document)
+        payload = _payload(backend, task, supported_document, require_evidence=True)
         assert payload["applicable"] is True, task
         assert "Complete this" not in payload["instruction"]
         assert payload["system"].startswith("Você"), task
@@ -119,7 +140,9 @@ def test_fake_backend_legacy_tasks_are_specific_grounded_and_in_portuguese(
         instructions.add(payload["instruction"])
         _assert_literal_evidence(payload, supported_document)
 
-        candidate = _parse(backend, task, supported_document, slot=f"parse-{task}")
+        candidate = _parse(
+            backend, task, supported_document, slot=f"parse-{task}", require_evidence=True
+        )
         assert not isinstance(candidate, InapplicableTaskResult), task
         if task == "reasoning":
             assert candidate.output.startswith("<think>\n")
@@ -165,7 +188,7 @@ def test_fake_choice_tasks_are_semantically_coherent_and_grounded(
     expected_correct: str,
 ) -> None:
     backend = FakeBackend(GenerationConfig(plugin="fake", model="fake"))
-    payload = _payload(backend, task, supported_document)
+    payload = _payload(backend, task, supported_document, require_evidence=True)
 
     assert payload["applicable"] is True
     assert expected_question_fragment in payload["question"]
@@ -231,10 +254,27 @@ def test_fake_backend_extractive_answer_is_literal(
     supported_document: Document,
 ) -> None:
     backend = FakeBackend(GenerationConfig(plugin="fake", model="fake"))
+    payload = _payload(backend, "extractive_qa", supported_document)
+    passage = payload["passage"]
+    assert isinstance(passage, str)
+    assert passage in supported_document.text
     candidate = _parse(backend, "extractive_qa", supported_document)
     assert not isinstance(candidate, InapplicableTaskResult)
-    assert candidate.output in candidate.input
-    assert candidate.evidence[0].quote in candidate.input
+    assert candidate.output in passage
+    assert passage in candidate.input
+
+
+def test_fake_backend_retains_old_payload_when_request_has_no_evidence_flag(
+    supported_document: Document,
+) -> None:
+    backend = FakeBackend(GenerationConfig(plugin="fake", model="fake"))
+    request = _request("binary_qa_exact", supported_document, require_evidence=True)
+    legacy_request = request.model_copy(update={"metadata": {}})
+
+    payload = backend.generate_json(legacy_request).payload
+
+    assert isinstance(payload["passage"], dict)
+    _assert_literal_evidence(payload, supported_document)
 
 
 def test_fake_backend_can_force_inapplicable_by_task(

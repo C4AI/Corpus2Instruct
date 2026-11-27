@@ -1,17 +1,40 @@
 """Prompts sent to generation and model smoke-test requests.
 
-Edit this file to change model behavior. Keep instructions about the response
-schema and evidence offsets unless the corresponding parsers are changed too.
+Keep generation guidance aligned with the corresponding response schemas.
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sft_dataset_creator.task_contracts import CANONICAL_TASK_NAMES
 
 
 DEFAULT_SFT_SYSTEM_PROMPT = "Você é um assistente prestativo, preciso e objetivo."
+
+
+def without_evidence_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Convert a legacy generation example to the format without source evidence."""
+    result = payload.copy()
+    for field in (
+        "evidence",
+        "sentence_1_evidence",
+        "sentence_2_evidence",
+        "causal_evidence",
+        "brazilian_evidence",
+    ):
+        result.pop(field, None)
+    if "choices" in result:
+        result["choices"] = [
+            {key: value for key, value in choice.items() if key != "evidence"}
+            for choice in result["choices"]
+        ]
+    for field in ("passage", "premise", "context"):
+        value = result.get(field)
+        if isinstance(value, dict):
+            result[field] = value["quote"]
+    return result
+
 
 _GENERATOR_SYSTEM_PROMPT_BASE = """
 Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a
@@ -30,6 +53,23 @@ Requisitos:
   substantiva. Não use preâmbulos como "com base no texto". No campo system,
   descreva somente o comportamento permanente do assistente; não mencione
   texto, documento, contexto, trecho, passagem, artigo, material ou fonte.
+{source_guidance}
+- Execute internamente o procedimento de task_guidance antes de montar a
+  resposta. Não serialize as etapas internas e não crie campos analysis,
+  reasoning, checklist, rationale, scratchpad ou equivalentes.
+- Se a fonte não sustentar integralmente a task, retorne somente a variante
+  applicable=false com reason="insufficient_source_support".
+- Se a task for aplicável, retorne a variante applicable=true completa.
+""".strip()
+
+_SOURCE_GUIDANCE = """
+- Quando o schema pedir passage, context ou premise, copie um trecho da fonte
+  como texto simples para esse campo. Esse trecho será exibido ao usuário.
+- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha
+  fora do exemplo os cabeçalhos e metadados técnicos da geração.
+""".strip()
+
+_LEGACY_SOURCE_GUIDANCE = """
 - Quando o schema pedir passage, context ou premise, copie literalmente um
   trecho da fonte para esse campo. Esse trecho será um estímulo visível ao
   usuário e não deve ser confundido com a fonte oculta completa.
@@ -42,28 +82,20 @@ Requisitos:
 - Antes de responder, confira que todo número, data, sigla e nome com numeral
   romano usado em output aparece literalmente em pelo menos um evidence.quote;
   inclua os spans necessários ou remova o detalhe não evidenciado.
-- Execute internamente o procedimento de task_guidance antes de montar a
-  resposta. Não serialize as etapas internas e não crie campos analysis,
-  reasoning, checklist, rationale, scratchpad ou equivalentes.
-- Se a fonte não sustentar integralmente a task, retorne somente a variante
-  applicable=false com reason="insufficient_source_support".
-- Se a task for aplicável, retorne a variante applicable=true completa.
 """.strip()
 
-GENERATOR_SYSTEM_PROMPT = f"""
-{_GENERATOR_SYSTEM_PROMPT_BASE}
+_GENERATOR_FORMAT = """
 - Não use <think> nem </think> em nenhum campo.
 - Respostas exatas não podem conter espaços externos, pontuação, prefixos,
   explicações ou texto adicional.
 """.strip()
 
-REASONING_GENERATOR_SYSTEM_PROMPT = f"""
-{_GENERATOR_SYSTEM_PROMPT_BASE}
+_REASONING_FORMAT = """
 - Esta é a única task que permite tags de raciocínio.
 - output deve conter exatamente um bloco <think> com raciocínio conciso e
   verificável, seguido de uma resposta final autossuficiente.
 - O conteúdo de <think> é uma justificativa didática pública de uma a três
-  frases, baseada nas evidências, e não uma transcrição de raciocínio privado.
+  frases, baseada {reasoning_source}, e não uma transcrição de raciocínio privado.
   Escreva essa justificativa explicitamente; não a omita nem deixe a tag vazia.
 - Use tags somente em output, nunca em system, instruction ou input.
 - Use exatamente esta estrutura:
@@ -78,13 +110,34 @@ REASONING_GENERATOR_SYSTEM_PROMPT = f"""
 """.strip()
 
 
+def _generator_prompt(*, reasoning: bool, require_evidence: bool) -> str:
+    source_guidance = _LEGACY_SOURCE_GUIDANCE if require_evidence else _SOURCE_GUIDANCE
+    common = _GENERATOR_SYSTEM_PROMPT_BASE.format(source_guidance=source_guidance)
+    if not reasoning:
+        return f"{common}\n{_GENERATOR_FORMAT}"
+    reasoning_source = "nas evidências" if require_evidence else "no conteúdo da fonte"
+    return f"{common}\n{_REASONING_FORMAT.format(reasoning_source=reasoning_source)}"
+
+
+GENERATOR_SYSTEM_PROMPT = _generator_prompt(reasoning=False, require_evidence=False)
+REASONING_GENERATOR_SYSTEM_PROMPT = _generator_prompt(reasoning=True, require_evidence=False)
+LEGACY_GENERATOR_SYSTEM_PROMPT = _generator_prompt(reasoning=False, require_evidence=True)
+LEGACY_REASONING_GENERATOR_SYSTEM_PROMPT = _generator_prompt(reasoning=True, require_evidence=True)
+
+
+@dataclass(frozen=True)
+class _EvidenceInstruction:
+    legacy: str
+    current: str = ""
+
+
 @dataclass(frozen=True)
 class _TaskInstructionSpec:
     """Immutable source used to render one task's generation guidance."""
 
-    objective: str
-    procedure: tuple[str, ...]
-    checks: tuple[str, ...]
+    objective: str | _EvidenceInstruction
+    procedure: tuple[str | _EvidenceInstruction, ...]
+    checks: tuple[str | _EvidenceInstruction, ...]
     demonstration_source: str
     demonstration_payload_json: str
 
@@ -143,9 +196,9 @@ def _demo_choice(
 
 
 def _instruction_spec(
-    objective: str,
-    procedure: tuple[str, ...],
-    checks: tuple[str, ...],
+    objective: str | _EvidenceInstruction,
+    procedure: tuple[str | _EvidenceInstruction, ...],
+    checks: tuple[str | _EvidenceInstruction, ...],
     source: str,
     payload: dict[str, Any],
 ) -> _TaskInstructionSpec:
@@ -162,18 +215,55 @@ def _instruction_spec(
     )
 
 
-def _render_task_instruction(spec: _TaskInstructionSpec) -> str:
-    procedure = "\n".join(
-        f"{index}. {step}" for index, step in enumerate(spec.procedure, start=1)
+def _instruction_text(line: str | _EvidenceInstruction, *, require_evidence: bool) -> str:
+    if isinstance(line, _EvidenceInstruction):
+        return line.legacy if require_evidence else line.current
+    return line
+
+
+def _instruction_lines(
+    lines: tuple[str | _EvidenceInstruction, ...], *, require_evidence: bool
+) -> tuple[str, ...]:
+    result: list[str] = []
+    for line in lines:
+        text = _instruction_text(line, require_evidence=require_evidence)
+        if text:
+            result.append(text)
+    return tuple(result)
+
+
+def _current_instruction_spec(spec: _TaskInstructionSpec) -> _TaskInstructionSpec:
+    payload = without_evidence_payload(json.loads(spec.demonstration_payload_json))
+    return replace(
+        spec,
+        objective=_instruction_text(spec.objective, require_evidence=False),
+        procedure=_instruction_lines(spec.procedure, require_evidence=False),
+        checks=_instruction_lines(spec.checks, require_evidence=False),
+        demonstration_payload_json=json.dumps(payload, ensure_ascii=False, indent=2),
     )
-    checks = "\n".join(f"- {check}" for check in spec.checks)
+
+
+def _render_task_instruction(spec: _TaskInstructionSpec, *, require_evidence: bool = False) -> str:
+    objective = _instruction_text(spec.objective, require_evidence=require_evidence)
+    procedure = "\n".join(
+        f"{index}. {step}" for index, step in enumerate(
+            _instruction_lines(spec.procedure, require_evidence=require_evidence), start=1
+        )
+    )
+    checks = "\n".join(
+        f"- {check}" for check in _instruction_lines(spec.checks, require_evidence=require_evidence)
+    )
+    demo_heading = (
+        "Exemplo demonstrativo — não copie conteúdo, respostas ou offsets"
+        if require_evidence else "Exemplo demonstrativo — não copie conteúdo ou respostas"
+    )
     return (
-        f"Objetivo\n{spec.objective}\n\n"
+        f"Objetivo\n{objective}\n\n"
         "Procedimento interno — não serialize estas etapas\n"
         f"{procedure}\n\n"
         "Autoverificação antes de responder\n"
         f"{checks}\n\n"
-        "Exemplo demonstrativo — não copie conteúdo, respostas ou offsets\n"
+        f"{demo_heading}\n"
         "Fonte demonstrativa isolada:\n"
         f"[section_id={_DEMO_SECTION_ID}]\n{spec.demonstration_source}\n\n"
         "Resposta JSON completa do exemplo:\n"
@@ -231,18 +321,23 @@ _FEDERATION_QUOTE = (
     "A federação brasileira reúne a União, os estados, o Distrito Federal e os municípios."
 )
 
-_TASK_INSTRUCTION_SPECS = {
+_LEGACY_TASK_INSTRUCTION_SPECS = {
     "definition": _instruction_spec(
         "Criar uma definição precisa de um termo ou entidade central, sem adicionar propriedades não sustentadas.",
         (
             "Escolha um termo que possua definição explícita ou função inequívoca na fonte.",
             "Separe a propriedade essencial de detalhes apenas relacionados.",
             "Formule uma instrução autossuficiente e redija uma definição curta.",
-            "Associe evidência literal a cada propriedade afirmada na resposta.",
+            _EvidenceInstruction(
+                "Associe evidência literal a cada propriedade afirmada na resposta.",
+            ),
         ),
         (
             "A resposta define exatamente o termo solicitado e não apenas o descreve lateralmente.",
-            "Todos os nomes, números e atributos da definição aparecem nas evidências.",
+            _EvidenceInstruction(
+                "Todos os nomes, números e atributos da definição aparecem nas evidências.",
+                "A definição usa atributos precisos e suficientes para distinguir o conceito.",
+            ),
         ),
         _CAPITAL_SOURCE,
         _generic_demo(
@@ -259,11 +354,17 @@ _TASK_INSTRUCTION_SPECS = {
             "Localize primeiro uma resposta explícita e inequívoca.",
             "Verifique se nenhuma outra entidade da fonte também responderia à mesma pergunta.",
             "Redija a pergunta sem mencionar a fonte oculta.",
-            "Responda diretamente e anexe o span que sustenta a resposta.",
+            _EvidenceInstruction(
+                "Responda diretamente e anexe o span que sustenta a resposta.",
+                "Responda diretamente à pergunta.",
+            ),
         ),
         (
             "A pergunta admite uma única resposta sustentada.",
-            "A saída não contém justificativa desnecessária nem fatos sem evidência.",
+            _EvidenceInstruction(
+                "A saída não contém justificativa desnecessária nem fatos sem evidência.",
+                "A saída contém apenas os detalhes necessários para responder à pergunta.",
+            ),
         ),
         _CAPITAL_SOURCE,
         _generic_demo(
@@ -280,11 +381,16 @@ _TASK_INSTRUCTION_SPECS = {
             "Defina um escopo específico antes de resumir.",
             "Liste internamente os fatos indispensáveis e descarte detalhes periféricos.",
             "Redija uma síntese coesa sem introduzir relações novas.",
-            "Confira separadamente cada nome, data e evento contra as evidências.",
+            _EvidenceInstruction(
+                "Confira separadamente cada nome, data e evento contra as evidências.",
+                "Confira a precisão de cada nome, data e evento.",
+            ),
         ),
         (
             "O resumo cobre o escopo pedido sem virar uma enumeração desconexa.",
-            "Toda data ou relação temporal da saída possui evidência literal.",
+            _EvidenceInstruction(
+                "Toda data ou relação temporal da saída possui evidência literal.",
+            ),
         ),
         _HISTORY_SOURCE,
         _generic_demo(
@@ -325,12 +431,21 @@ _TASK_INSTRUCTION_SPECS = {
         "Comparar dois elementos somente em dimensões sustentadas para ambos.",
         (
             "Escolha os dois elementos e uma dimensão comum de comparação.",
-            "Reúna evidência independente para cada lado.",
+            _EvidenceInstruction(
+                "Reúna evidência independente para cada lado.",
+                "Busque informações sobre os dois lados nos mesmos eixos de comparação.",
+            ),
             "Diferencie semelhanças de diferenças e não converta cronologia em causalidade.",
-            "Redija uma comparação equilibrada e rastreie cada afirmação ao span correspondente.",
+            _EvidenceInstruction(
+                "Redija uma comparação equilibrada e rastreie cada afirmação ao span correspondente.",
+                "Redija uma comparação equilibrada.",
+            ),
         ),
         (
-            "Os dois lados aparecem na resposta e possuem evidência.",
+            _EvidenceInstruction(
+                "Os dois lados aparecem na resposta e possuem evidência.",
+                "A resposta compara os dois lados.",
+            ),
             "Datas, números e relações comparativas não extrapolam a fonte.",
         ),
         _CAPITAL_SOURCE,
@@ -351,7 +466,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Defina uma categoria que possa ser reconhecida por uma propriedade explícita.",
             "Selecione o item a classificar e identifique o sinal textual decisivo.",
             "Formule a tarefa com o conjunto de rótulos ou critério necessário.",
-            "Retorne somente o rótulo ou classificação solicitada e sua evidência.",
+            _EvidenceInstruction(
+                "Retorne somente o rótulo ou classificação solicitada e sua evidência.",
+                "Retorne somente o rótulo ou a classificação solicitada.",
+            ),
         ),
         (
             "O rótulo decorre de uma propriedade expressa, não de conhecimento externo.",
@@ -370,13 +488,18 @@ _TASK_INSTRUCTION_SPECS = {
         "Criar uma cronologia com exatamente quatro eventos datados em ordem temporal.",
         (
             "Confirme que há pelo menos quatro eventos com datas explícitas.",
-            "Selecione exatamente quatro e copie uma frase completa para cada evidência.",
+            _EvidenceInstruction(
+                "Selecione exatamente quatro e copie uma frase completa para cada evidência.",
+                "Selecione exatamente quatro eventos.",
+            ),
             "Ordene os eventos pela data, sem criar relações causais.",
             "Produza quatro itens e não acrescente introdução, conclusão ou quinto evento.",
         ),
         (
             "Há exatamente quatro eventos e cada um contém sua data sustentada.",
-            "Cada evidence.quote é uma frase literal completa, com offsets exatos.",
+            _EvidenceInstruction(
+                "Cada evidence.quote é uma frase literal completa, com offsets exatos.",
+            ),
         ),
         _HISTORY_SOURCE,
         _generic_demo(
@@ -407,7 +530,10 @@ _TASK_INSTRUCTION_SPECS = {
         ),
         (
             "A resposta atende à restrição de estilo indicada.",
-            "Nenhum fato da reescrita deixa de ser sustentado pela evidência original.",
+            _EvidenceInstruction(
+                "Nenhum fato da reescrita deixa de ser sustentado pela evidência original.",
+                "A reescrita preserva as informações do texto apresentado para reescrever.",
+            ),
         ),
         _CAPITAL_SOURCE,
         _generic_demo(
@@ -424,7 +550,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Escolha um conceito cujos componentes estejam explícitos.",
             "Identifique definição, partes e relação sem recorrer a conhecimento externo.",
             "Organize a explicação do geral para o específico.",
-            "Revise cada componente e termo técnico contra as evidências.",
+            _EvidenceInstruction(
+                "Revise cada componente e termo técnico contra as evidências.",
+                "Revise a precisão dos componentes e dos termos técnicos.",
+            ),
         ),
         (
             "A explicação é autossuficiente e didática.",
@@ -453,7 +582,10 @@ _TASK_INSTRUCTION_SPECS = {
         ),
         (
             "A saída contém somente a estrutura pedida.",
-            "Cada valor possui evidência e não há campos adicionais.",
+            _EvidenceInstruction(
+                "Cada valor possui evidência e não há campos adicionais.",
+                "O JSON contém exatamente os campos solicitados.",
+            ),
             "Cada par contém exatamente um sinal de igual e pares consecutivos são separados por ;.",
         ),
         _CAPITAL_SOURCE,
@@ -466,7 +598,10 @@ _TASK_INSTRUCTION_SPECS = {
         ),
     ),
     "fact_checking": _instruction_spec(
-        "Verificar uma afirmação factual usando evidência direta e apresentar uma conclusão clara.",
+        _EvidenceInstruction(
+            "Verificar uma afirmação factual usando evidência direta e apresentar uma conclusão clara.",
+            "Verificar uma afirmação factual e apresentar uma conclusão clara.",
+        ),
         (
             "Selecione uma afirmação que possa ser confirmada ou refutada diretamente.",
             "Localize o trecho decisivo antes de formular a tarefa.",
@@ -474,7 +609,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Dê o veredito e uma justificativa curta sem mencionar a fonte oculta.",
         ),
         (
-            "O veredito corresponde ao conteúdo da evidência.",
+            _EvidenceInstruction(
+                "O veredito corresponde ao conteúdo da evidência.",
+                "O veredito responde diretamente à afirmação apresentada.",
+            ),
             "A justificativa não acrescenta fatos nem usa rótulos em outro idioma.",
         ),
         _CAPITAL_SOURCE,
@@ -492,7 +630,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Escolha entidades que compartilhem uma dimensão classificatória.",
             "Defina categorias mutuamente compreensíveis e no mesmo nível de abstração.",
             "Associe cada entidade a uma categoria usando apenas propriedades explícitas.",
-            "Apresente a taxonomia em português e evidencie todas as associações.",
+            _EvidenceInstruction(
+                "Apresente a taxonomia em português e evidencie todas as associações.",
+                "Apresente a taxonomia em português, com categorias e itens claramente associados.",
+            ),
         ),
         (
             "Nenhuma entidade aparece em categoria sem suporte.",
@@ -519,13 +660,21 @@ _TASK_INSTRUCTION_SPECS = {
         "Criar uma pergunta factual cuja resposta correta seja curta e inequívoca.",
         (
             "Escolha primeiro um nome, número ou expressão curta presente na fonte.",
-            "Formule uma pergunta que aponte unicamente para esse span.",
+            _EvidenceInstruction(
+                "Formule uma pergunta que aponte unicamente para esse span.",
+                "Formule uma pergunta que tenha uma única resposta curta.",
+            ),
             "Remova pistas desnecessárias e ambiguidades.",
-            "Responda sem explicação adicional e forneça a evidência correspondente.",
+            _EvidenceInstruction(
+                "Responda sem explicação adicional e forneça a evidência correspondente.",
+                "Responda sem explicação adicional.",
+            ),
         ),
         (
             "A resposta é curta, direta e suficiente.",
-            "O span de evidência contém literalmente a resposta.",
+            _EvidenceInstruction(
+                "O span de evidência contém literalmente a resposta.",
+            ),
         ),
         _CAPITAL_SOURCE,
         _generic_demo(
@@ -546,7 +695,9 @@ _TASK_INSTRUCTION_SPECS = {
         ),
         (
             "A resposta está completa e não termina em introdução ou dois-pontos.",
-            "Todos os componentes técnicos possuem evidência.",
+            _EvidenceInstruction(
+                "Todos os componentes técnicos possuem evidência.",
+            ),
         ),
         _FEDERATION_SOURCE,
         _generic_demo(
@@ -566,13 +717,20 @@ _TASK_INSTRUCTION_SPECS = {
             "Escolha uma conclusão que exija combinar ou ordenar pelo menos dois fatos.",
             "Prefira uma conclusão qualitativa, como ordem, compatibilidade ou relação; não peça intervalos, somas ou outros resultados numéricos derivados.",
             "Resolva a tarefa internamente e elimine qualquer passo dependente de conhecimento externo.",
-            "Registre evidence com section_id, start, end e quote para todos os fatos usados.",
+            _EvidenceInstruction(
+                "Registre evidence com section_id, start, end e quote para todos os fatos usados.",
+            ),
             "No output, escreva um único bloco <think> com os passos necessários e depois a resposta final autossuficiente.",
         ),
         (
             "O bloco usa exatamente <think>, linha própria de fechamento e uma linha em branco.",
-            "Todo número da saída aparece literalmente em evidence.quote; não serialize resultados de cálculos.",
-            "As evidências estão completas e sustentam tanto os passos quanto a resposta final.",
+            _EvidenceInstruction(
+                "Todo número da saída aparece literalmente em evidence.quote; não serialize resultados de cálculos.",
+            ),
+            _EvidenceInstruction(
+                "As evidências estão completas e sustentam tanto os passos quanto a resposta final.",
+                "Os passos da justificativa conduzem à resposta final.",
+            ),
         ),
         _HISTORY_SOURCE,
         _generic_demo(
@@ -593,12 +751,18 @@ _TASK_INSTRUCTION_SPECS = {
         "Criar quatro alternativas factuais A–D, com uma única opção que satisfaça uma relação concreta.",
         (
             "Defina primeiro a relação perguntada e identifique a resposta correta.",
-            "Selecione quatro entidades reais, cada uma como span literal de sua própria evidência.",
+            _EvidenceInstruction(
+                "Selecione quatro entidades reais, cada uma como span literal de sua própria evidência.",
+                "Selecione quatro entidades reais da mesma categoria.",
+            ),
             "Confirme que somente uma entidade satisfaz a relação e marque apenas ela com is_correct=true.",
             "Monte labels A–D em ordem e use somente a letra correta em answer.",
         ),
         (
-            "As quatro alternativas são únicas, verdadeiras isoladamente e possuem evidência.",
+            _EvidenceInstruction(
+                "As quatro alternativas são únicas, verdadeiras isoladamente e possuem evidência.",
+                "As quatro alternativas são únicas e verdadeiras isoladamente.",
+            ),
             "answer é exatamente A, B, C ou D, sem pontuação ou explicação.",
         ),
         _CAPITAL_SOURCE,
@@ -630,7 +794,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Selecione uma passagem literal que contenha o fato decisivo.",
             "Formule uma pergunta verificável apenas com essa passagem.",
             "Determine se a relação perguntada está afirmada ou negada.",
-            "Copie a passagem com offsets exatos e serialize somente Sim ou Não em answer.",
+            _EvidenceInstruction(
+                "Copie a passagem com offsets exatos e serialize somente Sim ou Não em answer.",
+                "Inclua a passagem como texto simples e serialize somente Sim ou Não em answer.",
+            ),
         ),
         (
             "A passagem ficará visível ao usuário e contém suporte suficiente.",
@@ -652,7 +819,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Copie uma premissa literal e identifique exatamente o que ela implica.",
             "Construa uma hipótese implicada, contradita ou não decidida pela premissa.",
             "Teste as três classes antes de selecionar uma.",
-            "Forneça evidência completa e use somente Implicação, Contradição ou Nenhuma.",
+            _EvidenceInstruction(
+                "Forneça evidência completa e use somente Implicação, Contradição ou Nenhuma.",
+                "Use somente Implicação, Contradição ou Nenhuma em answer.",
+            ),
         ),
         (
             "Uma hipótese falsa permanece apenas como estímulo do usuário.",
@@ -672,13 +842,18 @@ _TASK_INSTRUCTION_SPECS = {
     "semantic_similarity": _instruction_spec(
         "Avaliar duas sentenças pela rubrica semântica de 1 a 5.",
         (
-            "Selecione duas sentenças literais com evidências separadas.",
+            _EvidenceInstruction(
+                "Selecione duas sentenças literais com evidências separadas.",
+                "Selecione duas sentenças para comparar.",
+            ),
             "Compare tema, fatos compartilhados e diferenças relevantes.",
             "Aplique a rubrica inteira, sem usar apenas sobreposição lexical.",
             "Copie as sentenças exatamente e serialize somente o número escolhido.",
         ),
         (
-            "Cada sentença aparece literalmente em sua evidência.",
+            _EvidenceInstruction(
+                "Cada sentença aparece literalmente em sua evidência.",
+            ),
             "Sentenças idênticas recebem 5; answer é somente 1, 2, 3, 4 ou 5.",
         ),
         _CAPITAL_SOURCE,
@@ -718,17 +893,33 @@ _TASK_INSTRUCTION_SPECS = {
     "causal_multiple_choice": _instruction_spec(
         "Criar quatro alternativas A–D para uma relação causal explicitamente afirmada.",
         (
-            "Antes de criar a pergunta, procure literalmente em source_excerpt uma frase com porque, devido, em razão, em consequência, por isso, causou, provocou, resultou, levou, permitiu, contribuiu ou decorreu.",
+            _EvidenceInstruction(
+                "Antes de criar a pergunta, procure literalmente em source_excerpt uma frase com porque, devido, em razão, em consequência, por isso, causou, provocou, resultou, levou, permitiu, contribuiu ou decorreu.",
+                "Localize na fonte uma relação explícita de causa e efeito.",
+            ),
             "Se nenhuma frase contiver um desses marcadores, retorne applicable=false; depois de, após, quando e em seguida nunca bastam.",
-            "Copie essa frase inteira em causal_evidence e identifique nela a causa e o efeito exatos.",
-            "Copie choice.text diretamente como substring contígua de choice.evidence.quote, sem trocar voz verbal, artigos ou preposições.",
+            _EvidenceInstruction(
+                "Copie essa frase inteira em causal_evidence e identifique nela a causa e o efeito exatos.",
+                "Identifique a causa e o efeito exatos.",
+            ),
+            _EvidenceInstruction(
+                "Copie choice.text diretamente como substring contígua de choice.evidence.quote, sem trocar voz verbal, artigos ou preposições.",
+            ),
             "Escolha a alternativa correta e três fatos reais sem a relação causal perguntada.",
-            "Evidencie cada opção, inclua causal_evidence e serialize somente a letra.",
+            _EvidenceInstruction(
+                "Evidencie cada opção, inclua causal_evidence e serialize somente a letra.",
+                "Serialize somente a letra correta em answer.",
+            ),
         ),
         (
-            "causal_evidence contém literalmente um marcador causal permitido e o texto da alternativa correta.",
+            _EvidenceInstruction(
+                "causal_evidence contém literalmente um marcador causal permitido e o texto da alternativa correta.",
+                "A alternativa correta identifica a causa ou o efeito pedido.",
+            ),
             "A pergunta não transforma depois de, após, quando ou em seguida em causalidade.",
-            "Para cada opção, o teste literal choice.text in choice.evidence[0].quote resulta verdadeiro.",
+            _EvidenceInstruction(
+                "Para cada opção, o teste literal choice.text in choice.evidence[0].quote resulta verdadeiro.",
+            ),
             "Há exatamente uma opção correta e answer é somente A, B, C ou D.",
         ),
         _CAUSAL_SOURCE,
@@ -781,13 +972,21 @@ _TASK_INSTRUCTION_SPECS = {
         (
             "Confirme que a fonte trata do Brasil, não apenas que está escrita em português.",
             "Defina uma relação cultural, histórica, geográfica ou cívica com resposta única.",
-            "Selecione cinco opções reais como spans literais e evidencie cada uma.",
-            "Inclua brazilian_evidence cujo quote contenha literalmente Brasil, brasileiro ou outro marcador brasileiro inequívoco; amplie o span se necessário.",
+            _EvidenceInstruction(
+                "Selecione cinco opções reais como spans literais e evidencie cada uma.",
+                "Selecione cinco opções reais da mesma categoria.",
+            ),
+            _EvidenceInstruction(
+                "Inclua brazilian_evidence cujo quote contenha literalmente Brasil, brasileiro ou outro marcador brasileiro inequívoco; amplie o span se necessário.",
+            ),
             "Marque uma única correta e serialize somente a letra.",
         ),
         (
             "Todas as opções são fatos sustentados e apenas uma responde ao alvo nomeado.",
-            "brazilian_evidence contém no próprio quote um marcador explícito de brasilidade.",
+            _EvidenceInstruction(
+                "brazilian_evidence contém no próprio quote um marcador explícito de brasilidade.",
+                "A pergunta trata de um aspecto identificável da cultura brasileira.",
+            ),
             "Há labels A–E e answer contém somente uma dessas letras.",
         ),
         _BRAZILIAN_CULTURE_SOURCE,
@@ -870,7 +1069,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Selecione um texto literal e procure linguagem avaliativa explícita.",
             "Diferencie polaridade expressa de emoção inferida apenas pelo assunto.",
             "Determine se sinais positivos e negativos coexistem ou estão ausentes.",
-            "Evidencie o texto e serialize somente o rótulo em minúsculas.",
+            _EvidenceInstruction(
+                "Evidencie o texto e serialize somente o rótulo em minúsculas.",
+                "Serialize somente o rótulo em minúsculas.",
+            ),
         ),
         (
             "positiva ou negativa possui marcador avaliativo correspondente.",
@@ -897,7 +1099,10 @@ _TASK_INSTRUCTION_SPECS = {
             "Escolha primeiro a classe mais específica compatível com o tema sustentado.",
             "Redija uma solicitação original que contenha um sinal inequívoco dessa intenção.",
             "Compare com as outras 17 classes e use geral somente se nenhuma específica couber.",
-            "Associe evidência temática e serialize somente o rótulo exato.",
+            _EvidenceInstruction(
+                "Associe evidência temática e serialize somente o rótulo exato.",
+                "Serialize somente o rótulo exato em answer.",
+            ),
         ),
         (
             "A solicitação expressa a ação correspondente à classe escolhida.",
@@ -920,11 +1125,19 @@ _TASK_INSTRUCTION_SPECS = {
     ),
 }
 
-assert tuple(_TASK_INSTRUCTION_SPECS) == CANONICAL_TASK_NAMES
+assert tuple(_LEGACY_TASK_INSTRUCTION_SPECS) == CANONICAL_TASK_NAMES
 
+_TASK_INSTRUCTION_SPECS = {
+    name: _current_instruction_spec(spec)
+    for name, spec in _LEGACY_TASK_INSTRUCTION_SPECS.items()
+}
 TASK_INSTRUCTIONS = {
     name: _render_task_instruction(spec)
     for name, spec in _TASK_INSTRUCTION_SPECS.items()
+}
+LEGACY_TASK_INSTRUCTIONS = {
+    name: _render_task_instruction(spec, require_evidence=True)
+    for name, spec in _LEGACY_TASK_INSTRUCTION_SPECS.items()
 }
 
 assert tuple(TASK_INSTRUCTIONS) == CANONICAL_TASK_NAMES

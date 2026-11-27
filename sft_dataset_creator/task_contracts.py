@@ -3,10 +3,11 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from sft_dataset_creator.models import Document, SFTCandidate
 from sft_dataset_creator.quality import candidate_source_reference
@@ -128,14 +129,13 @@ class ApplicableBase(ContractModel):
         return self
 
 
-class GenericApplicableResponse(ApplicableBase):
+class GenericResponse(ApplicableBase):
     instruction: str = Field(min_length=1)
     input: str
     output: str = Field(min_length=1)
-    evidence: list[EvidencePayload] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def nonblank_user_facing_fields(self) -> "GenericApplicableResponse":
+    def nonblank_user_facing_fields(self) -> "GenericResponse":
         if not self.instruction.strip() or not self.output.strip():
             raise ValueError("empty_instruction_or_output")
         if self.instruction != self.instruction.strip():
@@ -147,24 +147,33 @@ class GenericApplicableResponse(ApplicableBase):
         return self
 
 
+class GenericApplicableResponse(GenericResponse):
+    evidence: list[EvidencePayload] = Field(min_length=1)
+
+
+ReasoningOutput = Annotated[
+    str, Field(min_length=1, pattern=r"^<think>\n[\s\S]+\n</think>\n\n[\s\S]+$")
+]
+
+
+class ReasoningResponse(GenericResponse):
+    output: ReasoningOutput
+
+
 class ReasoningApplicableResponse(GenericApplicableResponse):
-    output: str = Field(
-        min_length=1,
-        pattern=r"^<think>\n[\s\S]+\n</think>\n\n[\s\S]+$",
-    )
+    output: ReasoningOutput
 
 
 ChoiceLabel = Literal["A", "B", "C", "D", "E"]
 
 
-class ChoicePayload(ContractModel):
+class Choice(ContractModel):
     label: ChoiceLabel
     text: str = Field(min_length=1)
     is_correct: bool
-    evidence: list[EvidencePayload] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def nonblank_text(self) -> "ChoicePayload":
+    def nonblank_text(self) -> "Choice":
         if not self.text.strip():
             raise ValueError("empty_choice")
         if self.text != self.text.strip():
@@ -172,11 +181,15 @@ class ChoicePayload(ContractModel):
         return self
 
 
+class ChoicePayload(Choice):
+    evidence: list[EvidencePayload] = Field(min_length=1)
+
+
 def _validate_choices(
-    choices: list[ChoicePayload],
+    choices: Sequence[Choice],
     labels: tuple[str, ...],
     answer: str,
-) -> list[ChoicePayload]:
+) -> None:
     if tuple(choice.label for choice in choices) != labels:
         raise ValueError("invalid_choice_labels")
     normalized = [_normalize(choice.text) for choice in choices]
@@ -185,7 +198,6 @@ def _validate_choices(
     correct = [choice.label for choice in choices if choice.is_correct]
     if correct != [answer]:
         raise ValueError("answer_does_not_match_unique_correct_choice")
-    return choices
 
 
 def _require_clean_text(field_name: str, value: str) -> None:
@@ -195,119 +207,164 @@ def _require_clean_text(field_name: str, value: str) -> None:
         raise ValueError(f"{field_name}_has_outer_whitespace")
 
 
-class MultipleChoiceApplicableResponse(ApplicableBase):
+def _validate_stimulus(value: str) -> str:
+    _require_clean_text("stimulus", value)
+    return value
+
+
+VisibleText = Annotated[str, Field(min_length=1), AfterValidator(_validate_stimulus)]
+Stimulus = TypeVar("Stimulus", str, EvidencePayload)
+Option = TypeVar("Option", bound=Choice)
+
+
+class MultipleChoiceResponse(ApplicableBase, Generic[Option]):
     question: str = Field(min_length=1)
-    choices: list[ChoicePayload] = Field(min_length=4, max_length=4)
+    choices: list[Option] = Field(min_length=4, max_length=4)
     answer: Literal["A", "B", "C", "D"]
 
     @model_validator(mode="after")
-    def valid_choices(self) -> "MultipleChoiceApplicableResponse":
+    def valid_choices(self) -> "MultipleChoiceResponse[Option]":
         _require_clean_text("question", self.question)
         _validate_choices(self.choices, ("A", "B", "C", "D"), self.answer)
         return self
 
 
-class BinaryQAApplicableResponse(ApplicableBase):
-    passage: EvidencePayload
+class MultipleChoiceApplicableResponse(MultipleChoiceResponse[ChoicePayload]):
+    pass
+
+
+class BinaryQAResponse(ApplicableBase, Generic[Stimulus]):
+    passage: Stimulus
     question: str = Field(min_length=1)
     answer: Literal["Sim", "Não"]
 
     @model_validator(mode="after")
-    def valid_question(self) -> "BinaryQAApplicableResponse":
+    def valid_question(self) -> "BinaryQAResponse[Stimulus]":
         _require_clean_text("question", self.question)
         return self
 
 
-class TextualEntailmentApplicableResponse(ApplicableBase):
-    premise: EvidencePayload
+class BinaryQAApplicableResponse(BinaryQAResponse[EvidencePayload]):
+    pass
+
+
+class VisibleBinaryQAResponse(BinaryQAResponse[str]):
+    passage: VisibleText
+
+
+class TextualEntailmentResponse(ApplicableBase, Generic[Stimulus]):
+    premise: Stimulus
     hypothesis: str = Field(min_length=1)
     answer: Literal["Implicação", "Contradição", "Nenhuma"]
-    evidence: list[EvidencePayload] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def valid_hypothesis(self) -> "TextualEntailmentApplicableResponse":
+    def valid_hypothesis(self) -> "TextualEntailmentResponse[Stimulus]":
         _require_clean_text("hypothesis", self.hypothesis)
         return self
 
 
-class SemanticSimilarityApplicableResponse(ApplicableBase):
+class TextualEntailmentApplicableResponse(TextualEntailmentResponse[EvidencePayload]):
+    evidence: list[EvidencePayload] = Field(min_length=1)
+
+
+class VisibleTextualEntailmentResponse(TextualEntailmentResponse[str]):
+    premise: VisibleText
+
+
+class SemanticSimilarityResponse(ApplicableBase):
     sentence_1: str = Field(min_length=1)
     sentence_2: str = Field(min_length=1)
     answer: Literal["1", "2", "3", "4", "5"]
-    sentence_1_evidence: list[EvidencePayload] = Field(min_length=1)
-    sentence_2_evidence: list[EvidencePayload] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def valid_sentences(self) -> "SemanticSimilarityApplicableResponse":
+    def valid_sentences(self) -> "SemanticSimilarityResponse":
         _require_clean_text("sentence_1", self.sentence_1)
         _require_clean_text("sentence_2", self.sentence_2)
         return self
 
 
-class ExtractiveQAApplicableResponse(ApplicableBase):
-    passage: EvidencePayload
+class SemanticSimilarityApplicableResponse(SemanticSimilarityResponse):
+    sentence_1_evidence: list[EvidencePayload] = Field(min_length=1)
+    sentence_2_evidence: list[EvidencePayload] = Field(min_length=1)
+
+
+class ExtractiveQAResponse(ApplicableBase, Generic[Stimulus]):
+    passage: Stimulus
     question: str = Field(min_length=1)
     answer: str = Field(min_length=1)
 
     @model_validator(mode="after")
-    def literal_nonblank_answer(self) -> "ExtractiveQAApplicableResponse":
+    def literal_nonblank_answer(self) -> "ExtractiveQAResponse[Stimulus]":
         _require_clean_text("question", self.question)
         if self.answer != self.answer.strip():
             raise ValueError("extractive_answer_has_outer_whitespace")
-        if self.answer not in self.passage.quote:
+        passage = self.passage.quote if isinstance(self.passage, EvidencePayload) else self.passage
+        if self.answer not in passage:
             raise ValueError("extractive_answer_not_in_passage")
         return self
 
 
-class CausalMultipleChoiceApplicableResponse(ApplicableBase):
-    question: str = Field(min_length=1)
-    choices: list[ChoicePayload] = Field(min_length=4, max_length=4)
-    answer: Literal["A", "B", "C", "D"]
+class ExtractiveQAApplicableResponse(ExtractiveQAResponse[EvidencePayload]):
+    pass
+
+
+class VisibleExtractiveQAResponse(ExtractiveQAResponse[str]):
+    passage: VisibleText
+
+
+class CausalMultipleChoiceApplicableResponse(MultipleChoiceApplicableResponse):
     causal_evidence: list[EvidencePayload] = Field(min_length=1)
 
-    @model_validator(mode="after")
-    def valid_choices(self) -> "CausalMultipleChoiceApplicableResponse":
-        _require_clean_text("question", self.question)
-        _validate_choices(self.choices, ("A", "B", "C", "D"), self.answer)
-        return self
-
-
-class BrazilianCulturalChoiceApplicableResponse(ApplicableBase):
+class BrazilianCulturalChoiceResponse(ApplicableBase, Generic[Option]):
     question: str = Field(min_length=1)
-    choices: list[ChoicePayload] = Field(min_length=5, max_length=5)
+    choices: list[Option] = Field(min_length=5, max_length=5)
     answer: Literal["A", "B", "C", "D", "E"]
-    brazilian_evidence: list[EvidencePayload] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def valid_choices(self) -> "BrazilianCulturalChoiceApplicableResponse":
+    def valid_choices(self) -> "BrazilianCulturalChoiceResponse[Option]":
         _require_clean_text("question", self.question)
         _validate_choices(self.choices, ("A", "B", "C", "D", "E"), self.answer)
         return self
 
 
-class FactVerificationApplicableResponse(ApplicableBase):
-    context: EvidencePayload
+class BrazilianCulturalChoiceApplicableResponse(BrazilianCulturalChoiceResponse[ChoicePayload]):
+    brazilian_evidence: list[EvidencePayload] = Field(min_length=1)
+
+
+class FactVerificationResponse(ApplicableBase, Generic[Stimulus]):
+    context: Stimulus
     claim: str = Field(min_length=1)
     answer: Literal["Verdadeiro", "Falso", "Nenhum"]
 
     @model_validator(mode="after")
-    def valid_claim(self) -> "FactVerificationApplicableResponse":
+    def valid_claim(self) -> "FactVerificationResponse[Stimulus]":
         _require_clean_text("claim", self.claim)
         return self
 
 
-class SentimentApplicableResponse(ApplicableBase):
+class FactVerificationApplicableResponse(FactVerificationResponse[EvidencePayload]):
+    pass
+
+
+class VisibleFactVerificationResponse(FactVerificationResponse[str]):
+    context: VisibleText
+
+
+class SentimentResponse(ApplicableBase):
     text: str = Field(min_length=1)
     answer: Literal["positiva", "neutra", "negativa"]
-    evidence: list[EvidencePayload] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def valid_text(self) -> "SentimentApplicableResponse":
+    def valid_text(self) -> "SentimentResponse":
         _require_clean_text("text", self.text)
         return self
 
 
-class IntentClassificationApplicableResponse(ApplicableBase):
+class SentimentApplicableResponse(SentimentResponse):
+    evidence: list[EvidencePayload] = Field(min_length=1)
+
+
+class IntentClassificationResponse(ApplicableBase):
     utterance: str = Field(min_length=1)
     answer: Literal[
         "geral",
@@ -329,30 +386,17 @@ class IntentClassificationApplicableResponse(ApplicableBase):
         "notícias",
         "música",
     ]
-    evidence: list[EvidencePayload] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def valid_utterance(self) -> "IntentClassificationApplicableResponse":
+    def valid_utterance(self) -> "IntentClassificationResponse":
         _require_clean_text("utterance", self.utterance)
         return self
 
 
-ApplicableResponse = (
-    ReasoningApplicableResponse
-    | GenericApplicableResponse
-    | MultipleChoiceApplicableResponse
-    | BinaryQAApplicableResponse
-    | TextualEntailmentApplicableResponse
-    | SemanticSimilarityApplicableResponse
-    | ExtractiveQAApplicableResponse
-    | CausalMultipleChoiceApplicableResponse
-    | BrazilianCulturalChoiceApplicableResponse
-    | FactVerificationApplicableResponse
-    | SentimentApplicableResponse
-    | IntentClassificationApplicableResponse
-)
+class IntentClassificationApplicableResponse(IntentClassificationResponse):
+    evidence: list[EvidencePayload] = Field(min_length=1)
 
-_TASK_MODELS: dict[str, type[ApplicableBase]] = {
+_LEGACY_TASK_MODELS: dict[str, type[ApplicableBase]] = {
     **{
         name: GenericApplicableResponse
         for name in LEGACY_TASK_NAMES
@@ -371,6 +415,21 @@ _TASK_MODELS: dict[str, type[ApplicableBase]] = {
     "intent_classification": IntentClassificationApplicableResponse,
 }
 
+_TASK_MODELS: dict[str, type[ApplicableBase]] = {
+    **{name: GenericResponse for name in LEGACY_TASK_NAMES},
+    "reasoning": ReasoningResponse,
+    "multiple_choice_exact": MultipleChoiceResponse[Choice],
+    "binary_qa_exact": VisibleBinaryQAResponse,
+    "textual_entailment": VisibleTextualEntailmentResponse,
+    "semantic_similarity": SemanticSimilarityResponse,
+    "extractive_qa": VisibleExtractiveQAResponse,
+    "causal_multiple_choice": MultipleChoiceResponse[Choice],
+    "brazilian_cultural_choice": BrazilianCulturalChoiceResponse[Choice],
+    "fact_verification_exact": VisibleFactVerificationResponse,
+    "sentiment_exact": SentimentResponse,
+    "intent_classification": IntentClassificationResponse,
+}
+
 
 def _response_adapter(model: type[ApplicableBase]) -> TypeAdapter[Any]:
     union = InapplicableResponse | model
@@ -381,14 +440,22 @@ _TASK_ADAPTERS = {
     name: _response_adapter(model)
     for name, model in _TASK_MODELS.items()
 }
+_LEGACY_TASK_ADAPTERS = {
+    name: _response_adapter(model)
+    for name, model in _LEGACY_TASK_MODELS.items()
+}
 
 
-def response_schema_for_task(task: str) -> dict[str, Any]:
+def _task_adapter(task: str, require_evidence: bool) -> TypeAdapter[Any]:
+    adapters = _LEGACY_TASK_ADAPTERS if require_evidence else _TASK_ADAPTERS
     try:
-        adapter = _TASK_ADAPTERS[task]
+        return adapters[task]
     except KeyError as exc:
         raise ValueError(f"unknown built-in task: {task}") from exc
-    return adapter.json_schema()
+
+
+def response_schema_for_task(task: str, *, require_evidence: bool = False) -> dict[str, Any]:
+    return _task_adapter(task, require_evidence).json_schema()
 
 
 def _normalize(value: str) -> str:
@@ -575,6 +642,11 @@ _NEGATIVE_SENTIMENT = re.compile(
 _GENERIC_CORRECT_CHOICE_QUESTION = re.compile(
     r"\bqual\b.*\b(?:afirmac\w*|alternativa\w*)\b.*\b(?:corret\w*|verdadeir\w*)\b"
 )
+_MULTIPLE_CHOICE_INSTRUCTIONS = {
+    "multiple_choice_exact": "Escolha a única alternativa correta. Responda somente com A, B, C ou D.",
+    "causal_multiple_choice": "Escolha a causa ou o efeito explicitamente sustentado. Responda somente com A, B, C ou D.",
+    "brazilian_cultural_choice": "Escolha a alternativa correta sobre o Brasil. Responda somente com A, B, C, D ou E.",
+}
 _INTENT_CUES: dict[str, re.Pattern[str]] = {
     "data/hora": re.compile(r"\b(?:data|dia|horas?|horario|quando)\b"),
     "recomendação": re.compile(r"\b(?:recomend\w*|sugir\w*|indiqu\w*)\b"),
@@ -671,8 +743,8 @@ def _sanitize_command_scaffolding(value: str) -> str:
 
 def _sanitize_hidden_source_scaffolding(
     task: str,
-    value: ApplicableResponse,
-) -> ApplicableResponse:
+    value: ApplicableBase,
+) -> ApplicableBase:
     # Generated system prompts are not task content. Canonicalizing them avoids
     # leaking novel deictic variants that a finite phrase detector cannot
     # enumerate, while the raw response remains available in attempt storage.
@@ -680,24 +752,32 @@ def _sanitize_hidden_source_scaffolding(
         issue = "misplaced_reasoning_tags" if task == "reasoning" else "unexpected_reasoning_tags"
         raise ValueError(issue)
     updates: dict[str, str] = {"system": _SAFE_SYSTEM}
-    if isinstance(value, GenericApplicableResponse):
+    if isinstance(value, GenericResponse):
         updates["instruction"] = _sanitize_command_scaffolding(value.instruction)
     elif isinstance(
         value,
         (
-            MultipleChoiceApplicableResponse,
-            BinaryQAApplicableResponse,
-            ExtractiveQAApplicableResponse,
-            CausalMultipleChoiceApplicableResponse,
-            BrazilianCulturalChoiceApplicableResponse,
+            MultipleChoiceResponse,
+            BinaryQAResponse,
+            ExtractiveQAResponse,
+            BrazilianCulturalChoiceResponse,
         ),
     ):
         updates["question"] = _sanitize_command_scaffolding(value.question)
     return value.model_copy(update=updates) if updates else value
 
 
-def _format_choices(choices: list[ChoicePayload]) -> str:
+def _format_choices(choices: Sequence[Choice]) -> str:
     return "\n".join(f"{choice.label}) {choice.text}" for choice in choices)
+
+
+def _render_stimulus(
+    document: Document, value: str | EvidencePayload
+) -> tuple[str, list[EvidencePayload]]:
+    if isinstance(value, str):
+        return value, []
+    evidence = validate_evidence(document, [value])
+    return evidence[0].quote, evidence
 
 
 def _validate_generic_output_grounding(
@@ -763,10 +843,10 @@ def _metadata(
 
 def _render_applicable(
     task: str,
-    value: ApplicableResponse,
+    value: ApplicableBase,
     document: Document,
 ) -> ParsedTaskPayload:
-    if isinstance(value, GenericApplicableResponse):
+    if isinstance(value, GenericResponse):
         if any(
             _GENERATION_ARTIFACT.search(item)
             for item in (value.instruction, value.input, value.output)
@@ -821,8 +901,10 @@ def _render_applicable(
                 raise ValueError("invalid_structured_extraction_json")
         if _FOREIGN_ONLY_OUTPUT.fullmatch(value.output):
             raise ValueError("non_brazilian_portuguese_output")
-        evidence = validate_evidence(document, value.evidence)
-        _validate_generic_output_grounding(document, value.output, evidence)
+        evidence = []
+        if isinstance(value, GenericApplicableResponse):
+            evidence = validate_evidence(document, value.evidence)
+            _validate_generic_output_grounding(document, value.output, evidence)
         return ParsedTaskPayload(
             system=value.system,
             instruction=value.instruction,
@@ -837,13 +919,42 @@ def _render_applicable(
             ),
         )
 
-    if isinstance(value, MultipleChoiceApplicableResponse):
+    if isinstance(value, (MultipleChoiceResponse, BrazilianCulturalChoiceResponse)):
         if _GENERIC_CORRECT_CHOICE_QUESTION.search(_normalize(value.question)):
             raise ValueError("multiple_choice_requires_specific_relation")
-        evidence = _validate_choice_evidence(document, value.choices)
+        evidence = []
+        task_metadata: dict[str, Any] = {}
+        if isinstance(
+            value, (MultipleChoiceApplicableResponse, BrazilianCulturalChoiceApplicableResponse)
+        ):
+            evidence = _validate_choice_evidence(document, value.choices)
+        if isinstance(value, CausalMultipleChoiceApplicableResponse):
+            causal_evidence = validate_evidence(document, value.causal_evidence)
+            causal_text = _normalize(" ".join(item.quote for item in causal_evidence))
+            if _CAUSAL_SUPPORT.search(causal_text) is None:
+                raise ValueError("missing_explicit_causal_support")
+            correct_choice = next(choice for choice in value.choices if choice.label == value.answer)
+            if _normalize(correct_choice.text) not in causal_text:
+                raise ValueError("causal_evidence_does_not_support_correct_choice")
+            evidence.extend(causal_evidence)
+            task_metadata["causal_supported"] = True
+        if isinstance(value, BrazilianCulturalChoiceApplicableResponse):
+            brazilian_evidence = validate_evidence(document, value.brazilian_evidence)
+            brazilian_text = _normalize(" ".join(item.quote for item in brazilian_evidence))
+            if _BRAZILIAN_SUPPORT.search(brazilian_text) is None:
+                expanded = _expand_brazilian_evidence(document, brazilian_evidence)
+                expanded_text = _normalize(" ".join(item.quote for item in expanded))
+                if (
+                    _BRAZILIAN_SUPPORT.search(expanded_text) is None
+                    or _BRAZILIAN_RELATION.search(expanded_text) is None
+                ):
+                    raise ValueError("missing_explicit_brazilian_content")
+                brazilian_evidence = expanded
+            evidence.extend(brazilian_evidence)
+            task_metadata["brazilian_supported"] = True
         return ParsedTaskPayload(
             system=value.system,
-            instruction="Escolha a única alternativa correta. Responda somente com A, B, C ou D.",
+            instruction=_MULTIPLE_CHOICE_INSTRUCTIONS[task],
             input=f"Pergunta:\n{value.question}\n\nAlternativas:\n{_format_choices(value.choices)}",
             output=value.answer,
             risk=value.risk,
@@ -853,30 +964,32 @@ def _render_applicable(
                 reference_values=[value.system, value.question, *(choice.text for choice in value.choices)],
                 visible_source_quotes=[item.quote for item in evidence],
                 choice_labels=[choice.label for choice in value.choices],
+                **task_metadata,
             ),
         )
 
-    if isinstance(value, BinaryQAApplicableResponse):
-        passage = validate_evidence(document, [value.passage])[0]
+    if isinstance(value, BinaryQAResponse):
+        passage, evidence = _render_stimulus(document, value.passage)
         return ParsedTaskPayload(
             system=value.system,
             instruction="Responda à pergunta usando exatamente Sim ou Não.",
-            input=f"Passagem:\n{passage.quote}\n\nPergunta:\n{value.question}",
+            input=f"Passagem:\n{passage}\n\nPergunta:\n{value.question}",
             output=value.answer,
             risk=value.risk,
-            evidence=[passage],
+            evidence=evidence,
             metadata=_metadata(
                 task,
                 reference_values=[value.system, value.question],
-                visible_source_quotes=[passage.quote],
+                visible_source_quotes=[passage],
             ),
         )
 
-    if isinstance(value, TextualEntailmentApplicableResponse):
-        evidence = validate_evidence(document, [value.premise, *value.evidence])
-        premise = evidence[0]
+    if isinstance(value, TextualEntailmentResponse):
+        premise, evidence = _render_stimulus(document, value.premise)
+        if isinstance(value, TextualEntailmentApplicableResponse):
+            evidence.extend(validate_evidence(document, value.evidence))
         if (
-            _normalize(value.hypothesis) == _normalize(premise.quote)
+            _normalize(value.hypothesis) == _normalize(premise)
             and value.answer != "Implicação"
         ):
             raise ValueError("identical_premise_requires_entailment")
@@ -885,33 +998,35 @@ def _render_applicable(
             instruction=(
                 "Classifique a relação usando exatamente Implicação, Contradição ou Nenhuma."
             ),
-            input=f"Premissa:\n{premise.quote}\n\nHipótese:\n{value.hypothesis}",
+            input=f"Premissa:\n{premise}\n\nHipótese:\n{value.hypothesis}",
             output=value.answer,
             risk=value.risk,
             evidence=_deduplicate_evidence(evidence),
             metadata=_metadata(
                 task,
                 reference_values=[value.system, value.hypothesis],
-                visible_source_quotes=[premise.quote],
+                visible_source_quotes=[premise],
             ),
         )
 
-    if isinstance(value, SemanticSimilarityApplicableResponse):
-        sentence_1_evidence = validate_evidence(document, value.sentence_1_evidence)
-        sentence_2_evidence = validate_evidence(document, value.sentence_2_evidence)
-        if not any(
-            _normalize(value.sentence_1) in _normalize(item.quote)
-            for item in sentence_1_evidence
-        ):
-            raise ValueError("sentence_1_evidence_mismatch")
-        if not any(
-            _normalize(value.sentence_2) in _normalize(item.quote)
-            for item in sentence_2_evidence
-        ):
-            raise ValueError("sentence_2_evidence_mismatch")
+    if isinstance(value, SemanticSimilarityResponse):
+        evidence = []
+        if isinstance(value, SemanticSimilarityApplicableResponse):
+            sentence_1_evidence = validate_evidence(document, value.sentence_1_evidence)
+            sentence_2_evidence = validate_evidence(document, value.sentence_2_evidence)
+            if not any(
+                _normalize(value.sentence_1) in _normalize(item.quote)
+                for item in sentence_1_evidence
+            ):
+                raise ValueError("sentence_1_evidence_mismatch")
+            if not any(
+                _normalize(value.sentence_2) in _normalize(item.quote)
+                for item in sentence_2_evidence
+            ):
+                raise ValueError("sentence_2_evidence_mismatch")
+            evidence = _deduplicate_evidence([*sentence_1_evidence, *sentence_2_evidence])
         if _normalize(value.sentence_1) == _normalize(value.sentence_2) and value.answer != "5":
             raise ValueError("identical_sentences_require_score_five")
-        evidence = _deduplicate_evidence([*sentence_1_evidence, *sentence_2_evidence])
         return ParsedTaskPayload(
             system=value.system,
             instruction=(
@@ -928,111 +1043,51 @@ def _render_applicable(
             ),
         )
 
-    if isinstance(value, ExtractiveQAApplicableResponse):
-        passage = validate_evidence(document, [value.passage])[0]
+    if isinstance(value, ExtractiveQAResponse):
+        passage, evidence = _render_stimulus(document, value.passage)
         return ParsedTaskPayload(
             system=value.system,
             instruction="Extraia da passagem somente o trecho literal que responde à pergunta.",
-            input=f"Passagem:\n{passage.quote}\n\nPergunta:\n{value.question}",
+            input=f"Passagem:\n{passage}\n\nPergunta:\n{value.question}",
             output=value.answer,
             risk=value.risk,
-            evidence=[passage],
+            evidence=evidence,
             metadata=_metadata(
                 task,
                 reference_values=[value.system, value.question],
-                visible_source_quotes=[passage.quote],
+                visible_source_quotes=[passage],
             ),
         )
 
-    if isinstance(value, CausalMultipleChoiceApplicableResponse):
-        if _GENERIC_CORRECT_CHOICE_QUESTION.search(_normalize(value.question)):
-            raise ValueError("multiple_choice_requires_specific_relation")
-        evidence = _validate_choice_evidence(document, value.choices)
-        causal_evidence = validate_evidence(document, value.causal_evidence)
-        causal_text = _normalize(" ".join(item.quote for item in causal_evidence))
-        if _CAUSAL_SUPPORT.search(causal_text) is None:
-            raise ValueError("missing_explicit_causal_support")
-        correct_choice = next(choice for choice in value.choices if choice.label == value.answer)
-        if _normalize(correct_choice.text) not in causal_text:
-            raise ValueError("causal_evidence_does_not_support_correct_choice")
-        evidence.extend(causal_evidence)
-        return ParsedTaskPayload(
-            system=value.system,
-            instruction="Escolha a causa ou o efeito explicitamente sustentado. Responda somente com A, B, C ou D.",
-            input=f"Pergunta:\n{value.question}\n\nAlternativas:\n{_format_choices(value.choices)}",
-            output=value.answer,
-            risk=value.risk,
-            evidence=_deduplicate_evidence(evidence),
-            metadata=_metadata(
-                task,
-                reference_values=[value.system, value.question, *(choice.text for choice in value.choices)],
-                visible_source_quotes=[item.quote for item in evidence],
-                choice_labels=[choice.label for choice in value.choices],
-                causal_supported=True,
-            ),
-        )
-
-    if isinstance(value, BrazilianCulturalChoiceApplicableResponse):
-        if _GENERIC_CORRECT_CHOICE_QUESTION.search(_normalize(value.question)):
-            raise ValueError("multiple_choice_requires_specific_relation")
-        evidence = _validate_choice_evidence(document, value.choices)
-        brazilian_evidence = validate_evidence(document, value.brazilian_evidence)
-        brazilian_text = _normalize(
-            " ".join(item.quote for item in brazilian_evidence)
-        )
-        if _BRAZILIAN_SUPPORT.search(brazilian_text) is None:
-            expanded = _expand_brazilian_evidence(document, brazilian_evidence)
-            expanded_text = _normalize(" ".join(item.quote for item in expanded))
-            if (
-                _BRAZILIAN_SUPPORT.search(expanded_text) is None
-                or _BRAZILIAN_RELATION.search(expanded_text) is None
-            ):
-                raise ValueError("missing_explicit_brazilian_content")
-            brazilian_evidence = expanded
-        evidence.extend(brazilian_evidence)
-        return ParsedTaskPayload(
-            system=value.system,
-            instruction="Escolha a alternativa correta sobre o Brasil. Responda somente com A, B, C, D ou E.",
-            input=f"Pergunta:\n{value.question}\n\nAlternativas:\n{_format_choices(value.choices)}",
-            output=value.answer,
-            risk=value.risk,
-            evidence=_deduplicate_evidence(evidence),
-            metadata=_metadata(
-                task,
-                reference_values=[value.system, value.question, *(choice.text for choice in value.choices)],
-                visible_source_quotes=[item.quote for item in evidence],
-                choice_labels=[choice.label for choice in value.choices],
-                brazilian_supported=True,
-            ),
-        )
-
-    if isinstance(value, FactVerificationApplicableResponse):
-        context = validate_evidence(document, [value.context])[0]
+    if isinstance(value, FactVerificationResponse):
+        context, evidence = _render_stimulus(document, value.context)
         if (
-            _normalize(value.claim) == _normalize(context.quote)
+            _normalize(value.claim) == _normalize(context)
             and value.answer != "Verdadeiro"
         ):
             raise ValueError("identical_context_requires_true")
         return ParsedTaskPayload(
             system=value.system,
             instruction="Classifique a afirmação usando exatamente Verdadeiro, Falso ou Nenhum.",
-            input=f"Contexto:\n{context.quote}\n\nAfirmação:\n{value.claim}",
+            input=f"Contexto:\n{context}\n\nAfirmação:\n{value.claim}",
             output=value.answer,
             risk=value.risk,
-            evidence=[context],
+            evidence=evidence,
             metadata=_metadata(
                 task,
                 reference_values=[value.system, value.claim],
-                visible_source_quotes=[context.quote],
+                visible_source_quotes=[context],
             ),
         )
 
-    if isinstance(value, SentimentApplicableResponse):
-        evidence = validate_evidence(document, value.evidence)
-        supported = _normalize(" ".join(item.quote for item in evidence))
-        if _normalize(value.text) not in supported:
-            raise ValueError("sentiment_text_not_supported")
+    if isinstance(value, SentimentResponse):
         normalized_text = _normalize(value.text)
+        evidence = []
+        if isinstance(value, SentimentApplicableResponse):
+            evidence = validate_evidence(document, value.evidence)
+            supported = _normalize(" ".join(item.quote for item in evidence))
+            if normalized_text not in supported:
+                raise ValueError("sentiment_text_not_supported")
         has_positive = _POSITIVE_SENTIMENT.search(normalized_text) is not None
         has_negative = _NEGATIVE_SENTIMENT.search(normalized_text) is not None
         if value.answer == "positiva" and not (has_positive and not has_negative):
@@ -1055,8 +1110,12 @@ def _render_applicable(
             ),
         )
 
-    if isinstance(value, IntentClassificationApplicableResponse):
-        evidence = validate_evidence(document, value.evidence)
+    if isinstance(value, IntentClassificationResponse):
+        evidence = (
+            validate_evidence(document, value.evidence)
+            if isinstance(value, IntentClassificationApplicableResponse)
+            else []
+        )
         cue = _INTENT_CUES.get(value.answer)
         if cue is not None and cue.search(_normalize(value.utterance)) is None:
             raise ValueError("intent_label_not_expressed")
@@ -1099,11 +1158,10 @@ def validate_task_response(
     task: str,
     payload: dict[str, Any],
     document: Document,
+    *,
+    require_evidence: bool = False,
 ) -> ParsedTaskPayload | InapplicableTaskResult:
-    try:
-        adapter = _TASK_ADAPTERS[task]
-    except KeyError as exc:
-        raise ValueError(f"unknown built-in task: {task}") from exc
+    adapter = _task_adapter(task, require_evidence)
     value = adapter.validate_python(payload, strict=True)
     if isinstance(value, InapplicableResponse):
         return InapplicableTaskResult(reason=value.reason)

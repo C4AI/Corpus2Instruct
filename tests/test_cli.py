@@ -168,6 +168,7 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
     assert resolved["evaluation"]["llm"] is None
     plan = json.loads((run_dir / "plan.json").read_text(encoding="utf-8"))
     assert plan["version"] == "3"
+    assert plan["require_evidence"] is False
     assert plan["planned_pairs"] == 1
     alpaca_row = json.loads(
         (run_dir / "exports" / "alpaca" / "train.jsonl")
@@ -176,6 +177,7 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
     )
     assert alpaca_row["output"].startswith("<think>")
     assert "</think>\n\n" in alpaca_row["output"]
+    assert alpaca_row["evidence"] == []
     resumed = runner.invoke(app, ["run", "--resume", str(run_dir)])
     assert resumed.exit_code == 0, resumed.output
     status = runner.invoke(app, ["status", str(run_dir)])

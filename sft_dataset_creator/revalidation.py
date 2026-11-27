@@ -45,7 +45,7 @@ def revalidate_stored_responses(
                 continue
             response = BackendResponse.model_validate_json(row["response_json"])
             document = documents.get(str(row["document_id"]))
-            recipe = create("tasks", task, {"name": task})
+            recipe = create("tasks", task, {"name": task, "require_evidence": plan.require_evidence})
             try:
                 parsed = recipe.candidate_from_response(
                     response,

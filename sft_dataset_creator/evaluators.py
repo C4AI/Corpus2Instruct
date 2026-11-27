@@ -140,6 +140,8 @@ def deterministic_evaluation(
     accepted: Iterable[SFTCandidate],
     config: EvaluationConfig,
     accepted_fingerprints: set[str] | None = None,
+    *,
+    require_evidence: bool = False,
 ) -> EvaluationResult:
     issues: list[str] = []
     if not candidate.instruction.strip() or not candidate.output.strip():
@@ -165,12 +167,15 @@ def deterministic_evaluation(
         }
     if fingerprint in accepted_fingerprints:
         issues.append("duplicate_candidate")
-    snippets, evidence_issues = _evidence_text(document, candidate)
-    issues.extend(evidence_issues)
-    if candidate.task in LEGACY_TASK_NAMES and sum(
-        len(snippet.strip()) for snippet in snippets
-    ) < 20:
-        issues.append("insufficient_generic_grounding")
+    scores: dict[str, float] = {}
+    if require_evidence:
+        snippets, evidence_issues = _evidence_text(document, candidate)
+        issues.extend(evidence_issues)
+        if candidate.task in LEGACY_TASK_NAMES and sum(
+            len(snippet.strip()) for snippet in snippets
+        ) < 20:
+            issues.append("insufficient_generic_grounding")
+        scores["grounding"] = 5.0 if snippets else 0.0
     critical = {
         "empty_instruction_or_output",
         "invalid_section",
@@ -201,7 +206,7 @@ def deterministic_evaluation(
         verdict=verdict,
         evaluator="deterministic",
         overall_score=5.0 if verdict == "accept" else 0.0,
-        scores={"grounding": 5.0 if snippets else 0.0},
+        scores=scores,
         issues=list(dict.fromkeys(issues)),
     )
 
