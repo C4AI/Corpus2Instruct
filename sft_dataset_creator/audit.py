@@ -51,20 +51,24 @@ def create_audit_sample(run_dir: str | Path, *, size: int = 300, seed: int = 42)
     key_rows = []
     for index, (candidate, evaluation) in enumerate(selected, start=1):
         audit_id = f"audit-{index:04d}"
-        review_rows.append(
-            {
-                "audit_id": audit_id,
-                "task": candidate.task,
-                "difficulty": candidate.difficulty,
-                "instruction": candidate.instruction,
-                "input": candidate.input,
-                "output": candidate.output,
-                "evidence": [item.model_dump() for item in candidate.evidence],
-                "source_title": candidate.source_title,
-                "human_verdict": None,
-                "human_issues": [],
-            }
-        )
+        review_row = {
+            "audit_id": audit_id,
+            "task": candidate.task,
+            "difficulty": candidate.difficulty,
+            "instruction": candidate.instruction,
+            "input": candidate.input,
+            "output": candidate.output,
+            "evidence": [item.model_dump() for item in candidate.evidence],
+            "source_title": candidate.source_title,
+            "human_verdict": None,
+            "human_issues": [],
+        }
+        if candidate.recipe == "assigned-v1":
+            # The assigned recipe has no evidence; review the conversation itself.
+            review_row.pop("evidence")
+            review_row["variant"] = candidate.metadata.get("variant")
+            review_row["messages"] = [message.model_dump() for message in candidate.messages]
+        review_rows.append(review_row)
         key_rows.append(
             {
                 "audit_id": audit_id,

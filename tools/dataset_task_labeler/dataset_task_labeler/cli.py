@@ -15,6 +15,7 @@ from rich.table import Table
 
 from dataset_task_labeler.config import CONFIG_FILE, LabelerConfig, compare_identity, load_config, save_config
 from dataset_task_labeler.profiles import PROFILES, resolve_profile
+from dataset_task_labeler.taxonomy import TASK_NAMES, TAXONOMY_VERSION
 
 
 app = typer.Typer(
@@ -191,7 +192,7 @@ def adjudicate(
     console.print(f"Arquivo: {result.get('gold') or result.get('adjudication')}")
 
 
-SELECT_PHASES = ("catalog", "upstream", "families", "embed", "topics", "pool")
+SELECT_PHASES = ("catalog", "upstream", "families", "embed", "topics", "pool", "dataset")
 
 
 @app.command()
@@ -212,6 +213,9 @@ def select(
     alpha: Annotated[float, typer.Option(min=0.0, max=1.0, help="Expoente das cotas por tema (1 = proporcional, 0 = igual).")] = 0.5,
     min_chars: Annotated[int, typer.Option("--min-chars", min=0, help="Tamanho mínimo do documento.")] = 400,
     max_chars: Annotated[int, typer.Option("--max-chars", min=1, help="Tamanho máximo do documento.")] = 40_000,
+    train_size: Annotated[int, typer.Option("--train-size", min=1, help="Documentos do split train do dataset do pool (os que serão rotulados).")] = 300_000,
+    reserve_size: Annotated[int, typer.Option("--reserve-size", min=0, help="Documentos do split reserve, logo depois do train na ordem do pool.")] = 300_000,
+    title: Annotated[str, typer.Option("--title", help="Título do card do dataset do pool.")] = "CutIA — pool de documentos base para SFT (v1)",
 ) -> None:
     """Seleciona o pool de documentos base: catálogo, origem das reescritas, famílias, embeddings, temas e pool."""
 
@@ -220,6 +224,7 @@ def select(
     from dataset_task_labeler.selection.catalog import build_catalog, catalog_path
     from dataset_task_labeler.selection.embed import EMBED_SUMMARY, EmbedSettings, embed_dir, embed_representatives
     from dataset_task_labeler.selection.grouping import build_families, families_path
+    from dataset_task_labeler.selection.materialize import MANIFEST_FILE, build_pool_dataset, dataset_dir, render_pool_card
     from dataset_task_labeler.selection.pool import PoolSettings, build_pool, pool_path
     from dataset_task_labeler.selection.topics import TopicSettings, topics_path
     from dataset_task_labeler.selection.upstream import UPSTREAM_REPO, UpstreamSource, link_upstream, links_path
@@ -232,6 +237,7 @@ def select(
     outputs = {
         "catalog": catalog_path(work_dir), "upstream": links_path(work_dir), "families": families_path(work_dir),
         "embed": embed_dir(work_dir) / EMBED_SUMMARY, "topics": topics_path(work_dir), "pool": pool_path(work_dir),
+        "dataset": dataset_dir(work_dir) / MANIFEST_FILE,
     }
     with _ui(work_dir) as ui:
         for name in SELECT_PHASES:
@@ -279,6 +285,15 @@ def select(
                     f"(e {used.get('known_duplicates_merged', 0):.1%} das reescritas do mesmo artigo, já ligadas pela origem)"
                 )
                 ui.log(f"  {summary['units']:,} unidades de {summary['representatives']:,} famílias".replace(",", "."))
+            elif name == "dataset":
+                splits = [("train", 0, train_size)] + ([("reserve", train_size, train_size + reserve_size)] if reserve_size else [])
+                manifest = build_pool_dataset(work_dir, config, splits=splits, log=ui.log)
+                upcoming = (
+                    f"A split `train` será rotulada com `{config.primary.model}` nas {len(TASK_NAMES)} tarefas da taxonomia "
+                    f"`{TAXONOMY_VERSION}`; a coluna `{config.output_column}` entra numa revisão deste repositório marcada com tag."
+                )
+                (dataset_dir(work_dir) / "README.md").write_text(render_pool_card(work_dir, manifest, title=title, upcoming=upcoming), encoding="utf-8")
+                ui.log(f"  dataset do pool em {dataset_dir(work_dir)}")
             else:
                 settings = PoolSettings(size=pool_size, alpha=alpha, min_chars=min_chars, max_chars=max_chars)
                 summary = build_pool(work_dir, settings=settings, log=ui.log)
@@ -292,6 +307,46 @@ def select(
                     f"(entropia {baseline['topic_entropy_bits']:.2f} bits)".replace(",", ".")
                 )
     console.print(f"Artefatos: {work_dir / SELECTION_DIR}")
+
+
+@app.command("publish-pool")
+def publish_pool(
+    work_dir: WorkDir,
+    repo_id: Annotated[str, typer.Option("--repo-id", help="Repositório de dataset de destino, por exemplo br-llm-data/cutia-sft-base-pool-v1.")],
+    gated: Annotated[str, typer.Option("--gated", help="Modo de acesso: manual ou auto.")] = "manual",
+    token_env: Annotated[str, typer.Option("--token-env", help="Variável com o token de escrita da organização.")] = "HF_ORG_TOKEN",
+    yes: Annotated[bool, typer.Option("--yes", help="Publica sem pedir confirmação.")] = False,
+) -> None:
+    """Publica o dataset do pool (selection/dataset) no Hub: privado, conferido, gated e só então visível."""
+
+    from dataset_task_labeler.publish import read_token
+    from dataset_task_labeler.selection.materialize import MANIFEST_FILE, dataset_dir
+    from dataset_task_labeler.selection.publish_pool import PoolPublishError, publish_pool_dataset, stream_splits
+
+    if gated not in {"manual", "auto"}:
+        raise typer.BadParameter("--gated deve ser manual ou auto")
+    folder = dataset_dir(work_dir)
+    if not (folder / MANIFEST_FILE).exists():
+        raise typer.BadParameter(f"{folder} não tem {MANIFEST_FILE}; rode `select --phase dataset` antes")
+    manifest = json.loads((folder / MANIFEST_FILE).read_text(encoding="utf-8"))
+    token = read_token(token_env)
+    if not token:
+        raise typer.BadParameter(f"{token_env} não está no ambiente nem no .env")
+    summary = ", ".join(f"{name} {split['rows']:,}".replace(",", ".") for name, split in manifest["splits"].items())
+    console.print(f"Publicar {len(manifest['files'])} arquivos ({summary}) em [bold]{repo_id}[/], gated={gated}.")
+    if not yes and not typer.confirm("Confirmar a publicação?"):
+        raise typer.Exit(1)
+    from huggingface_hub import HfApi
+
+    try:
+        result = publish_pool_dataset(
+            folder, repo_id, api=HfApi(token=token), gated=gated,
+            stream_check=lambda repo: stream_splits(repo, list(manifest["splits"]), token), log=console.print,
+        )
+    except PoolPublishError as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(3) from None
+    console.print(f"[green]Publicado:[/] https://huggingface.co/datasets/{repo_id} (commit {result['sha']}, gated={result['gated']}, linhas lidas {result['streamed']})")
 
 
 @app.command()

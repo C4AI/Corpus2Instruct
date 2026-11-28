@@ -33,7 +33,13 @@ O perfil `carolina-wikipedia26tf-high` fixa o dataset
 
 A taxonomia (critérios de aplicabilidade das 25 tarefas) está em
 [`dataset_task_labeler/taxonomy.py`](dataset_task_labeler/taxonomy.py) e o prompt
-em [`dataset_task_labeler/prompts.py`](dataset_task_labeler/prompts.py).
+em [`dataset_task_labeler/prompts.py`](dataset_task_labeler/prompts.py). A versão
+atual, `task-labels-v2`, segue o catálogo ativo do gerador
+(`sft_dataset_creator.assigned.catalog.ACTIVE_TASKS`): `short_answer` passou a ser
+variante de `closed_qa`, `structured_extraction` de `information_extraction`, e
+entraram `numerical_reasoning` e `procedural_qa`. Os outros 21 critérios são os
+da `task-labels-v1`. A aprovação do Muse foi medida na `task-labels-v1`; a v2 não
+foi reavaliada, por decisão do responsável, e roda com `--skip-quality-gate`.
 
 ## Instalação
 
@@ -222,6 +228,18 @@ formatos e temas:
 | `embed` | `Qwen3-Embedding-0.6B` nos 512 tokens iniciais de um representante por família, uma réplica por GPU | `embeddings/` |
 | `topics` | k-means esférico (4.096 temas) e união de quase duplicatas dentro de cada tema, com similaridade de cosseno ≥ 0,92 (`--threshold`). Nesse limiar, 70% das páginas da pt.wikipedia.org dentro da Carolina se unem à sua cópia na parte Wikipedia (mediana 0,973), contra 0,35% dos pares de artigos distintos. Reescritas do mesmo artigo não servem de calibração: uma versão em tabela ou em matemática fica tão longe quanto um artigo diferente do mesmo assunto, e elas já estão ligadas de forma exata pela origem | `topics.parquet` |
 | `pool` | uma versão por unidade, cotas por tema proporcionais à raiz do tamanho, formatos equilibrados, ordem intercalada (todo prefixo é balanceado) | `pool.parquet` |
+
+A fase `dataset` materializa o pool como dataset: as linhas de origem inteiras,
+na ordem do pool, com `pool_rank`, `topic_id`, `format`, `article_id`,
+`source_file` e `source_row`, em `selection/dataset/` (splits `train`, os que
+serão rotulados, e `reserve`, a continuação), com card e manifesto. Para
+publicar (cria privado, envia, confere tamanho e sha256, liga o gated e só então
+torna visível):
+
+```bash
+.venv/bin/dataset-task-labeler publish-pool --work-dir runs/carolina-task-labels-v1 \
+  --repo-id br-llm-data/cutia-sft-base-pool-v1 --gated manual
+```
 
 Depois, rotule só o pool (ou um prefixo dele):
 

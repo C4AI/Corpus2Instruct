@@ -84,7 +84,7 @@ class ProgressReporter:
         remaining = max(0, target - finalized)
         terminal = self.phase == "finished" or self.status in {"completed", "partial", "interrupted", "failed"}
         eta_seconds = None if terminal else remaining / finalized_rate if finalized_rate > 0 else None
-        matrix = getattr(self.config, "planning_mode", None) == "document_task_matrix"
+        matrix = getattr(self.config, "planning_mode", None) in {"document_task_matrix", "assigned_pairs"}
         costs = self.state.cost_totals()
         budget: dict[str, Any] = {}
         if self.config.generation.plugin == "openai_api":

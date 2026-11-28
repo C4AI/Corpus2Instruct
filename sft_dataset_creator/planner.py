@@ -13,6 +13,7 @@ from sft_dataset_creator.chunking import chunk_document
 from sft_dataset_creator.config import (
     DOCUMENT_TASK_MATRIX,
     AnyProjectConfig,
+    AssignedProjectConfig,
     DistributionConfig,
     MatrixProjectConfig,
     ProjectConfig,
@@ -568,6 +569,10 @@ def build_plan(
     config: AnyProjectConfig,
     run_dir: str | Path | None = None,
 ) -> DatasetPlan:
+    if isinstance(config, AssignedProjectConfig):
+        from sft_dataset_creator.assigned.planner import build_assigned_plan
+
+        return build_assigned_plan(config, run_dir)
     if isinstance(config, MatrixProjectConfig):
         return _build_matrix_plan(config, run_dir)
     return _build_legacy_plan(config, run_dir)

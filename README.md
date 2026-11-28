@@ -54,6 +54,27 @@ python -m pip install -e '.[dev,hf,openai]'
 O extra `openai` instala o SDK oficial e `tiktoken`. A credencial é lida
 somente de `OPENAI_API_KEY`; ela não entra na configuração, banco ou logs.
 
+## Pares atribuídos (receita `assigned-v1`)
+
+Para uma base já selecionada, rotulada e materializada por um processo externo,
+cuja linha traz `id`, `text` e a lista de tarefas atribuídas
+(`sft_applicable_tasks`), use `planning_mode=assigned_pairs`. A run gera um
+candidato por par recebido, sem seleção nem expansão para todas as tarefas.
+Ela usa o catálogo revisado de 25 tarefas, sem `evidence` no schema e na
+saída, com revisão apenas de formato:
+
+```bash
+.venv/bin/sft-dataset check-input -c smoke/cutia-assigned-v1.example.json
+.venv/bin/sft-dataset plan -c smoke/cutia-assigned-v1.example.json --run-dir runs/cutia-assigned-v1
+.venv/bin/sft-dataset run --plan runs/cutia-assigned-v1/plan.json
+.venv/bin/sft-dataset export-prompts --recipe assigned-v1 --output docs/prompts-assigned-v1.json
+```
+
+Contrato de entrada, catálogo, variantes, formatos, retentativas e contadores
+estão em [docs/assigned-pairs.md](docs/assigned-pairs.md). O restante deste
+README descreve o modo matricial (`document_task_matrix`), mantido como
+baseline.
+
 ## As 25 tasks
 
 Na ordem canônica:
@@ -299,6 +320,13 @@ execuções v3. Planos salvos antes da introdução de `require_evidence` preser
 o contrato de evidências para retomar requisições e respostas compatíveis. Os
 números em `formalizacao-pipeline.md` e no artigo LaTeX são
 resultados históricos do fluxo legado.
+
+O modo `assigned_pairs` usa o plano v4 e a receita `assigned-v1`. Planos v3 e
+anteriores continuam com a receita legada e o avaliador determinístico. Os IDs
+históricos `short_answer` e `structured_extraction` são lidos como variantes de
+`closed_qa` e `information_extraction` na receita nova.
+`sft-dataset export-prompts --recipe legacy-v3` reproduz
+`docs/prompts-25-tarefas.json`.
 
 ## Desenvolvimento
 

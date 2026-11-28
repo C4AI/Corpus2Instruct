@@ -890,7 +890,9 @@ def revalidate_command(
     ] = [],
 ) -> None:
     """Explicitly reparse stored responses after validator improvements."""
-    unknown = sorted(set(tasks) - set(CANONICAL_TASKS))
+    from sft_dataset_creator.assigned.catalog import ACTIVE_TASKS
+
+    unknown = sorted(set(tasks) - set(CANONICAL_TASKS) - set(ACTIVE_TASKS))
     if unknown:
         raise typer.BadParameter(f"unknown task(s): {', '.join(unknown)}")
     from sft_dataset_creator.revalidation import revalidate_stored_responses
@@ -900,6 +902,47 @@ def revalidate_command(
         f"[green]Stored responses revalidated:[/green] {converted}. "
         "Resume the run to evaluate converted candidates."
     )
+
+
+@app.command("check-input")
+def check_input_command(
+    config: Annotated[Path, typer.Option("--config", "-c", help="assigned_pairs configuration")],
+    max_issues: Annotated[int, typer.Option("--max-issues", min=1)] = 20,
+) -> None:
+    """Validate a prepared base against its input contract without creating a run."""
+    from sft_dataset_creator.assigned.planner import check_assigned_input
+    from sft_dataset_creator.config import AssignedProjectConfig
+
+    value = load_config(config)
+    if not isinstance(value, AssignedProjectConfig):
+        raise typer.BadParameter("check-input requires planning_mode=assigned_pairs")
+    _configure_cache_environment(value.runtime.cache_dir)
+    summary, issues, total = check_assigned_input(value, max_issues=max_issues)
+    console.print_json(json.dumps(summary.as_dict(), ensure_ascii=False))
+    if total:
+        for issue in issues:
+            console.print(f"[red]{issue.describe()}[/red]")
+        if total > len(issues):
+            console.print(f"[red]... and {total - len(issues)} more[/red]")
+        raise typer.Exit(2)
+    console.print(f"[green]Input contract satisfied:[/green] {summary.planned_pairs} pairs")
+
+
+@app.command("export-prompts")
+def export_prompts_command(
+    output: Annotated[Path, typer.Option("--output", "-o")],
+    recipe: Annotated[str, typer.Option("--recipe", help="assigned-v1 or legacy-v3")] = "assigned-v1",
+    seed: Annotated[int, typer.Option("--seed")] = 42,
+) -> None:
+    """Render one request per task (prompt, schema, demonstration) without calling a model."""
+    from sft_dataset_creator.prompt_export import write_export
+
+    try:
+        written = write_export(recipe, output, seed=seed)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    for path in written:
+        console.print(f"[green]Prompt export written:[/green] {path}")
 
 
 @app.command("dashboard")

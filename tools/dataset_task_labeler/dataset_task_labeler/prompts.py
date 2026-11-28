@@ -18,7 +18,7 @@ from typing import Any
 from dataset_task_labeler.taxonomy import RUBRICS, TASK_COUNT, taxonomy_fingerprint
 
 
-PROMPT_VERSION = "task-labels-prompt-v1"
+PROMPT_VERSION = "task-labels-prompt-v2"
 
 _SYSTEM_HEADER = """\
 Você é um anotador especialista de dados para fine-tuning supervisionado (SFT) em português do Brasil.

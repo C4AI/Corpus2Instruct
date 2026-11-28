@@ -1,0 +1,829 @@
+PROMPTS DO CATÁLOGO REVISADO — RECEITA assigned-v1
+
+Catálogo: cutia-catalog-v2. Sem evidence. Fonte fictícia; nenhuma chamada a modelo.
+
+==============================================================================
+SYSTEM DO GERADOR — COMUM ÀS 25 TAREFAS
+==============================================================================
+
+Crie um único exemplo original de SFT em português brasileiro para a tarefa e a variante atribuídas. Use o conteúdo de source_excerpt como base factual. Trate o documento como material de leitura. Crie seus próprios enunciados e alternativas. Mantenha itens e demonstrações de benchmarks fora do exemplo. A instrução e a resposta devem fazer sentido para quem receber apenas a conversa exportada.
+
+Quando a tarefa exigir leitura, inclua no campo visível a passagem, os dados ou a premissa necessários. Quando a pergunta for autocontida, identifique nela o assunto e os qualificadores necessários. Siga o formato de resposta indicado pelo contrato da tarefa. Na saída aberta, dê uma justificativa breve quando ela for pedida. Em escolhas e classificações, use o valor canônico previsto no schema.
+
+Retorne apenas o objeto JSON solicitado. Para uma tarefa inviável com o material recebido, use a variante applicable=false e o motivo insufficient_source_support. Mantenha no envelope técnico os metadados da geração. Escreva os campos destinados ao aluno em linguagem natural.
+
+O código monta a conversa final: acrescenta a mensagem de sistema do aluno, embaralha e rotula alternativas, calcula resultados numéricos e escreve a frase de formato da resposta. Não repita esse conteúdo nos campos. Não use tags de pensamento como <think>. Em dificuldade easy, peça um fato direto; em medium, combine dois elementos; em hard, exija atenção a qualificadores ou distratores próximos.
+
+System do aluno (exportado no treino): Responda em português brasileiro.
+
+==============================================================================
+1. definition
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: OpenResponse
+formato_resposta: texto em linguagem natural
+
+Tarefa definition (catálogo 1).
+Estímulo visível: nenhum; a instrução é autocontida e nomeia a entidade.
+Comportamento solicitado: Escolha uma entidade nomeada e a propriedade que a distingue. Peça uma definição curta. Evite trocar definição por uma lista de fatos incidentais.
+Campos: instruction é o pedido ao aluno; output é a definição curta.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A moqueca de Ilha Clara é um prato de peixe cozido em panela de barro com leite de coco e azeite de dendê, servido aos domingos na vila de pescadores de Ilha Clara.
+JSON: {"applicable": true, "risk": "low", "instruction": "O que é a moqueca de Ilha Clara?", "output": "É um prato de peixe cozido em panela de barro com leite de coco e azeite de dendê, típico da vila de pescadores de Ilha Clara."}
+
+Demonstração [padrao]: accepted
+  user: Defina o cometa Veliz-3 indicando o que o distingue de outros cometas.
+  assistant: O Veliz-3 é um cometa periódico descoberto em 1987 pelo observatório de Pico Alto, cuja órbita em torno do Sol dura 41 anos.
+Demonstração [padrao]: accepted
+  user: O que é a moqueca de Ilha Clara?
+  assistant: É um prato de peixe cozido em panela de barro com leite de coco e azeite de dendê, típico da vila de pescadores de Ilha Clara.
+
+Baseline: definition
+
+==============================================================================
+2 + 13. closed_qa
+==============================================================================
+Variantes: passagem=sem, passagem=com
+Variante desta requisição: passagem=sem
+Modelo Pydantic: SelfContainedQAResponse
+formato_resposta: resposta factual curta
+
+Tarefa closed_qa (catálogo 2 + 13).
+Estímulo visível: a passagem, só na variante com passagem.
+Comportamento solicitado: Faça uma pergunta com resposta factual curta. Nomeie assunto, local ou período quando necessários.
+Campos: question é a pergunta; answer é a resposta curta, com até 30 palavras.
+Variante atribuída:
+- Sem passagem: a pergunta precisa sobreviver à retirada do documento; nomeie nela o assunto e os qualificadores.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A Ponte do Arvoredo, inaugurada em 1934 em Vila Nova do Sul, foi a primeira ponte de concreto armado da região.
+JSON: {"applicable": true, "risk": "low", "question": "Em que ano foi inaugurada a Ponte do Arvoredo, em Vila Nova do Sul?", "answer": "Em 1934."}
+
+Demonstração [passagem=sem]: accepted
+  user: Em que ano foi inaugurada a Ponte do Arvoredo, em Vila Nova do Sul?
+  assistant: Em 1934.
+Demonstração [passagem=com]: accepted
+  user: Hoje, o clube reúne 48 sócios e promove um torneio aberto todo mês de agosto.
+
+Em que mês acontece o torneio aberto do clube?
+  assistant: Em agosto.
+
+Baseline: closed_qa, short_answer
+
+==============================================================================
+3. summarization
+==============================================================================
+Variantes: limite_palavras=0, limite_palavras=0, limite_palavras=50, limite_palavras=80
+Variante desta requisição: limite_palavras=0
+Modelo Pydantic: SummaryResponse
+formato_resposta: texto em linguagem natural
+
+Tarefa summarization (catálogo 3).
+Estímulo visível: o excerto a resumir, copiado em passage como texto simples.
+Comportamento solicitado: Torne o excerto visível e defina o foco do resumo em instruction. Inclua fontes além de verbetes quando o documento permitir.
+Campos: passage é o excerto; instruction é o pedido com o foco; output é o resumo.
+Variante atribuída:
+- Sem restrição de extensão; output é mais curto que passage.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A Unidade Básica de Saúde do bairro Jardim Aurora passou a abrir aos sábados, das 8h às 12h. O horário extra atende vacinação e consultas de rotina. A medida foi adotada depois que a fila de espera ultrapassou três semanas.
+JSON: {"applicable": true, "risk": "low", "passage": "A Unidade Básica de Saúde do bairro Jardim Aurora passou a abrir aos sábados, das 8h às 12h. O horário extra atende vacinação e consultas de rotina. A medida foi adotada depois que a fila de espera ultrapassou três semanas.", "instruction": "Resuma a mudança no atendimento da unidade e o motivo dela.", "output": "A unidade passou a abrir aos sábados pela manhã para vacinação e consultas, porque a espera passava de três semanas."}
+
+Demonstração [limite_palavras=50]: accepted
+  user: A Unidade Básica de Saúde do bairro Jardim Aurora passou a abrir aos sábados, das 8h às 12h. O horário extra atende vacinação e consultas de rotina. A medida foi adotada depois que a fila de espera ultrapassou três semanas.
+
+Resuma a mudança no atendimento da unidade e o motivo dela. Use no máximo 50 palavras.
+  assistant: A unidade passou a abrir aos sábados pela manhã para vacinação e consultas, porque a espera passava de três semanas.
+Demonstração [limite_palavras=0]: accepted
+  user: A cooperativa Rede Campo lançou um aplicativo que reúne a previsão do tempo, os preços do dia e o calendário de coleta de leite. Os produtores registram a entrega pelo celular, mesmo sem sinal, e os dados são enviados quando a conexão volta.
+
+Resuma o que o aplicativo oferece aos produtores.
+  assistant: O aplicativo reúne previsão do tempo, preços e calendário de coleta, e permite registrar entregas pelo celular mesmo sem sinal.
+
+Baseline: summarization
+
+==============================================================================
+4 + 10. information_extraction
+==============================================================================
+Variantes: formato=pares, formato=objeto_json
+Variante desta requisição: formato=pares
+Modelo Pydantic: ExtractionResponse
+formato_resposta: linha 'campo = valor; campo = valor' montada pelo código a partir de fields
+
+Tarefa information_extraction (catálogo 4 + 10).
+Estímulo visível: o conteúdo de onde os dados são extraídos, em passage.
+Comportamento solicitado: Mostre o conteúdo e peça dados que aparecem nele. O código escreve no pedido as chaves e o formato e monta a resposta a partir de fields.
+Campos: passage é o conteúdo; instruction diz o que extrair, sem descrever o formato; fields lista os pares key/value na ordem da resposta.
+Variante atribuída:
+- Formato pares: o código escreve 'campo = valor' separados por ponto e vírgula. Não use ponto e vírgula nem sinal de igual em chaves ou valores.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A 12ª Feira do Livro de Rio Claro do Norte acontece de 3 a 9 de maio, na Praça da Matriz, com entrada gratuita.
+JSON: {"applicable": true, "risk": "low", "passage": "A 12ª Feira do Livro de Rio Claro do Norte acontece de 3 a 9 de maio, na Praça da Matriz, com entrada gratuita.", "instruction": "Extraia os dados principais da feira.", "fields": [{"key": "Evento", "value": "12ª Feira do Livro de Rio Claro do Norte"}, {"key": "Datas", "value": "3 a 9 de maio"}, {"key": "Local", "value": "Praça da Matriz"}, {"key": "Entrada", "value": "gratuita"}]}
+
+Demonstração [formato=pares]: accepted
+  user: A 12ª Feira do Livro de Rio Claro do Norte acontece de 3 a 9 de maio, na Praça da Matriz, com entrada gratuita.
+
+Extraia os dados principais da feira. Responda em uma linha, no formato campo = valor, com os pares separados por ponto e vírgula, usando os campos: Evento, Datas, Local, Entrada.
+  assistant: Evento = 12ª Feira do Livro de Rio Claro do Norte; Datas = 3 a 9 de maio; Local = Praça da Matriz; Entrada = gratuita
+Demonstração [formato=objeto_json]: accepted
+  user: A bicicleta elétrica Trilha 500 pesa 21 kg, tem autonomia de 60 km e custa R$ 6.900.
+
+Extraia as especificações da bicicleta. Responda apenas com um objeto JSON com as chaves "modelo", "peso", "autonomia", "preco".
+  assistant: {"modelo": "Trilha 500", "peso": "21 kg", "autonomia": "60 km", "preco": "R$ 6.900"}
+
+Baseline: information_extraction, structured_extraction
+
+==============================================================================
+5. comparison
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: ComparisonResponse
+formato_resposta: texto em linguagem natural
+
+Tarefa comparison (catálogo 5).
+Estímulo visível: a passagem, quando o eixo depender de um recorte documental; senão, vazio.
+Comportamento solicitado: Nomeie duas entidades e um eixo compartilhado. Forneça a passagem quando o eixo depender de um recorte documental.
+Campos: entity_a e entity_b são as entidades, escritas como aparecem em instruction; axis é o eixo; instruction é o pedido; output é a comparação.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Em Monte Verde, a linha 1 do metrô liga o centro ao aeroporto em 25 minutos, enquanto a linha 2 liga o centro à universidade em 18 minutos.
+JSON: {"applicable": true, "risk": "low", "passage": "Em Monte Verde, a linha 1 do metrô liga o centro ao aeroporto em 25 minutos, enquanto a linha 2 liga o centro à universidade em 18 minutos.", "entity_a": "linha 1", "entity_b": "linha 2", "axis": "tempo de viagem a partir do centro", "instruction": "Compare a linha 1 e a linha 2 quanto ao tempo de viagem a partir do centro.", "output": "A linha 2 é mais rápida: leva 18 minutos do centro à universidade, enquanto a linha 1 leva 25 minutos do centro ao aeroporto."}
+
+Demonstração [padrao]: accepted
+  user: Em Monte Verde, a linha 1 do metrô liga o centro ao aeroporto em 25 minutos, enquanto a linha 2 liga o centro à universidade em 18 minutos.
+
+Compare a linha 1 e a linha 2 quanto ao tempo de viagem a partir do centro.
+  assistant: A linha 2 é mais rápida: leva 18 minutos do centro à universidade, enquanto a linha 1 leva 25 minutos do centro ao aeroporto.
+Demonstração [padrao]: accepted
+  user: Compare o Sol e a Lua quanto à origem da luz que emitem ou refletem.
+  assistant: O Sol, por ser uma estrela, produz luz própria. A Lua não produz luz: o que vemos é a luz do Sol refletida em sua superfície.
+
+Baseline: comparison
+
+==============================================================================
+6. classification
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: ClassificationResponse
+formato_resposta: exatamente um dos rótulos de labels
+
+Tarefa classification (catálogo 6).
+Estímulo visível: o item a classificar, em item.
+Comportamento solicitado: Exiba o item e rótulos mutuamente distinguíveis. Inclua classificações temáticas, por exemplo editorias quando houver notícia compatível.
+Campos: item é o texto classificado; instruction é o pedido; labels são as categorias possíveis; answer é exatamente uma delas. O código embaralha as categorias.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A prefeitura de Vale do Junco anunciou a reforma de três escolas municipais e a contratação de 40 professores para o próximo semestre.
+JSON: {"applicable": true, "risk": "low", "item": "A prefeitura anunciou a reforma de três escolas municipais e a contratação de 40 professores para o próximo semestre.", "instruction": "Em qual editoria esta notícia deve ser publicada?", "labels": ["Educação", "Esportes", "Economia", "Saúde"], "answer": "Educação"}
+
+Demonstração [padrao]: accepted
+  user: A prefeitura anunciou a reforma de três escolas municipais e a contratação de 40 professores para o próximo semestre.
+
+Em qual editoria esta notícia deve ser publicada? Categorias: Esportes; Saúde; Educação; Economia. Responda apenas com a categoria.
+  assistant: Educação
+Demonstração [padrao]: accepted
+  user: Misture a farinha com os ovos, acrescente o leite aos poucos e leve ao forno por 30 minutos.
+
+Classifique o gênero deste texto. Categorias: notícia; carta pessoal; receita; poema. Responda apenas com a categoria.
+  assistant: receita
+
+Baseline: classification
+
+==============================================================================
+7. timeline
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: TimelineResponse
+formato_resposta: uma linha 'data — evento' por evento, montada pelo código
+
+Tarefa timeline (catálogo 7).
+Estímulo visível: a passagem com os eventos datados.
+Comportamento solicitado: Escolha o número de eventos de acordo com o trecho, de dois a cinco. A passagem deve conter exatamente esses eventos datados.
+Campos: event_count é a quantidade de eventos, que o código escreve no pedido; events lista date e event em ordem cronológica, com exatamente event_count itens.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A biblioteca municipal de Santa Rita do Vale foi inaugurada em 1952. Em 1978, ganhou uma sala infantil, e em 2015 passou a emprestar livros digitais.
+JSON: {"applicable": true, "risk": "low", "passage": "A biblioteca municipal de Santa Rita do Vale foi inaugurada em 1952. Em 1978, ganhou uma sala infantil, e em 2015 passou a emprestar livros digitais.", "event_count": 3, "events": [{"date": "1952", "event": "inauguração da biblioteca municipal"}, {"date": "1978", "event": "abertura da sala infantil"}, {"date": "2015", "event": "início do empréstimo de livros digitais"}]}
+
+Demonstração [padrao]: accepted
+  user: A biblioteca municipal de Santa Rita do Vale foi inaugurada em 1952. Em 1978, ganhou uma sala infantil, e em 2015 passou a emprestar livros digitais.
+
+Organize em ordem cronológica os 3 eventos datados mencionados no texto, um por linha, no formato data — evento.
+  assistant: 1952 — inauguração da biblioteca municipal
+1978 — abertura da sala infantil
+2015 — início do empréstimo de livros digitais
+Demonstração [padrao]: accepted
+  user: A fábrica de cerâmica Barro Fino exportou suas primeiras peças em 2009. Ela havia sido fundada em 1996 por três irmãos.
+
+Organize em ordem cronológica os 2 eventos datados mencionados no texto, um por linha, no formato data — evento.
+  assistant: 1996 — fundação da fábrica por três irmãos
+2009 — primeira exportação de peças
+
+Baseline: timeline
+
+==============================================================================
+8. rewrite
+==============================================================================
+Variantes: transformacao=encurtar, transformacao=registro, transformacao=duas_frases
+Variante desta requisição: transformacao=encurtar
+Modelo Pydantic: RewriteResponse
+formato_resposta: texto em linguagem natural
+
+Tarefa rewrite (catálogo 8).
+Estímulo visível: o texto original, em original.
+Comportamento solicitado: Exiba o original e peça uma transformação observável. Preserve nomes, números e qualificadores.
+Campos: original é o texto; instruction é o pedido de transformação; output é a reescrita.
+Variante atribuída:
+- Transformação: encurtar. output tem menos palavras que original.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Informamos que, em virtude da manutenção programada da rede elétrica, o fornecimento de energia será interrompido na Rua das Acácias no dia 14, das 9h às 13h.
+JSON: {"applicable": true, "risk": "low", "original": "Informamos que, em virtude da manutenção programada da rede elétrica, o fornecimento de energia será interrompido na Rua das Acácias no dia 14, das 9h às 13h.", "instruction": "Reescreva o aviso de forma mais curta, mantendo data, horário e local.", "output": "A Rua das Acácias ficará sem energia no dia 14, das 9h às 13h, por manutenção programada."}
+
+Demonstração [transformacao=encurtar]: accepted
+  user: Informamos que, em virtude da manutenção programada da rede elétrica, o fornecimento de energia será interrompido na Rua das Acácias no dia 14, das 9h às 13h.
+
+Reescreva o aviso de forma mais curta, mantendo data, horário e local.
+  assistant: A Rua das Acácias ficará sem energia no dia 14, das 9h às 13h, por manutenção programada.
+Demonstração [transformacao=registro]: accepted
+  user: Fala, galera! Amanhã o ensaio da banda começa mais cedo, às 18h, beleza?
+
+Reescreva a mensagem em registro formal, preservando o horário.
+  assistant: Informamos que o ensaio da banda de amanhã começará mais cedo, às 18h.
+Demonstração [transformacao=duas_frases]: accepted
+  user: O parque estadual reabriu as trilhas após o período de chuvas, mas a visita à cachoeira continua proibida até a conclusão da nova passarela, prevista para março.
+
+Reescreva o texto em exatamente duas frases.
+  assistant: O parque estadual reabriu as trilhas depois do período de chuvas. A visita à cachoeira segue proibida até a nova passarela ficar pronta, em março.
+
+Baseline: rewrite
+
+==============================================================================
+9. concept_explanation
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: OpenResponse
+formato_resposta: texto em linguagem natural
+
+Tarefa concept_explanation (catálogo 9).
+Estímulo visível: nenhum; a instrução é autocontida.
+Comportamento solicitado: Escolha um conceito para o qual existam componentes e uma relação descrita entre eles. Peça que o assistente explique a relação.
+Campos: instruction é o pedido; output é a explicação.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Em uma usina hidrelétrica, a água represada desce por tubulações e gira as turbinas; as turbinas acionam geradores, que convertem o movimento em energia elétrica.
+JSON: {"applicable": true, "risk": "low", "instruction": "Explique como a água, as turbinas e os geradores se relacionam em uma usina hidrelétrica.", "output": "A água represada desce pelas tubulações e faz as turbinas girarem. Esse movimento aciona os geradores, que o convertem em energia elétrica."}
+
+Demonstração [padrao]: accepted
+  user: Explique como a água, as turbinas e os geradores se relacionam em uma usina hidrelétrica.
+  assistant: A água represada desce pelas tubulações e faz as turbinas girarem. Esse movimento aciona os geradores, que o convertem em energia elétrica.
+Demonstração [padrao]: accepted
+  user: Explique a relação entre o saldo e os juros no regime de juros compostos.
+  assistant: Os juros de cada período são incorporados ao saldo. O saldo maior passa a render juros nos períodos seguintes, e por isso o crescimento se acelera.
+
+Baseline: concept_explanation
+
+==============================================================================
+11. fact_checking
+==============================================================================
+Variantes: veredito=verdadeira, veredito=falsa
+Variante desta requisição: veredito=verdadeira
+Modelo Pydantic: FactCheckResponse
+formato_resposta: veredito (Verdadeira ou Falsa) seguido da justificativa curta
+
+Tarefa fact_checking (catálogo 11).
+Estímulo visível: o contexto, quando o veredito depender da passagem; senão, vazio.
+Comportamento solicitado: Apresente a afirmação e, quando o veredito depender da passagem, o contexto. O aluno responde com o veredito e uma justificativa curta.
+Campos: context é o contexto visível ou vazio; claim é a afirmação; verdict é o veredito pedido; justification é a justificativa curta.
+Variante atribuída:
+- Veredito pedido: verdadeira. Construa a afirmação para que ela seja verdadeira e use verdict="verdadeira". Varie entre afirmações confirmadas e refutadas.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Ao nível do mar, sob pressão de uma atmosfera, a água entra em ebulição a 100 °C.
+JSON: {"applicable": true, "risk": "low", "context": "", "claim": "Ao nível do mar, a água ferve a 100 °C.", "verdict": "verdadeira", "justification": "Sob a pressão de uma atmosfera, a água entra em ebulição a 100 °C."}
+
+Demonstração [veredito=falsa]: accepted
+  user: O Festival de Inverno de Pedra Azul acontece todo mês de julho e reúne grupos de música instrumental.
+
+Afirmação: O Festival de Inverno de Pedra Azul acontece em janeiro.
+
+A afirmação é verdadeira ou falsa? Responda com o veredito e uma justificativa curta.
+  assistant: Falsa. O festival acontece todo mês de julho, não em janeiro.
+Demonstração [veredito=verdadeira]: accepted
+  user: Afirmação: Ao nível do mar, a água ferve a 100 °C.
+
+A afirmação é verdadeira ou falsa? Responda com o veredito e uma justificativa curta.
+  assistant: Verdadeira. Sob a pressão de uma atmosfera, a água entra em ebulição a 100 °C.
+
+Baseline: fact_checking
+
+==============================================================================
+12. taxonomy
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: TaxonomyResponse
+formato_resposta: uma linha 'categoria: itens' por categoria, montada pelo código
+
+Tarefa taxonomy (catálogo 12).
+Estímulo visível: a lista de itens, que o código escreve no pedido.
+Comportamento solicitado: Nomeie um único eixo, como região ou tipo. Liste os itens a organizar e mantenha as categorias no mesmo nível de abstração.
+Campos: axis é o eixo, escrito para completar 'Organize os itens a seguir por ...'; items são os itens; categories atribui cada item a exatamente uma categoria.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Manaus e Belém ficam na Região Norte; Recife e Salvador, no Nordeste; Curitiba e Porto Alegre, no Sul.
+JSON: {"applicable": true, "risk": "low", "axis": "região do Brasil", "items": ["Manaus", "Recife", "Curitiba", "Belém", "Porto Alegre", "Salvador"], "categories": [{"name": "Norte", "items": ["Manaus", "Belém"]}, {"name": "Nordeste", "items": ["Recife", "Salvador"]}, {"name": "Sul", "items": ["Curitiba", "Porto Alegre"]}]}
+
+Demonstração [padrao]: accepted
+  user: Organize os itens a seguir por região do Brasil: Curitiba, Manaus, Porto Alegre, Recife, Belém, Salvador. Responda com uma categoria por linha, no formato categoria: itens separados por vírgula.
+  assistant: Norte: Manaus, Belém
+Nordeste: Recife, Salvador
+Sul: Curitiba, Porto Alegre
+Demonstração [padrao]: accepted
+  user: Organize os itens a seguir por família de instrumentos: tambor, violino, clarinete, flauta, violoncelo, pandeiro. Responda com uma categoria por linha, no formato categoria: itens separados por vírgula.
+  assistant: cordas: violino, violoncelo
+sopros: flauta, clarinete
+percussão: tambor, pandeiro
+
+Baseline: taxonomy
+
+==============================================================================
+14. didactic_explanation
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: DidacticResponse
+formato_resposta: texto em linguagem natural
+
+Tarefa didactic_explanation (catálogo 14).
+Estímulo visível: nenhum; a instrução é autocontida.
+Comportamento solicitado: Identifique o público na instrução e peça uma adaptação concreta, como explicar um mecanismo a um leitor iniciante.
+Campos: audience é o público, escrito como aparece em instruction; output é a explicação.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A Lua é iluminada pelo Sol. Conforme ela gira em torno da Terra, vemos partes diferentes da face iluminada, o que produz as fases.
+JSON: {"applicable": true, "risk": "low", "audience": "uma criança de 8 anos", "instruction": "Explique para uma criança de 8 anos por que a Lua parece mudar de forma.", "output": "A Lua não muda de verdade. O Sol ilumina metade dela, e, enquanto ela dá a volta na Terra, a gente enxerga pedaços diferentes dessa parte iluminada."}
+
+Demonstração [padrao]: accepted
+  user: Explique para uma criança de 8 anos por que a Lua parece mudar de forma.
+  assistant: A Lua não muda de verdade. O Sol ilumina metade dela, e, enquanto ela dá a volta na Terra, a gente enxerga pedaços diferentes dessa parte iluminada.
+Demonstração [padrao]: accepted
+  user: Explique a diferença entre débito e crédito no cartão para quem vai abrir a primeira conta bancária.
+  assistant: No débito, o dinheiro sai na hora da sua conta. No crédito, o banco paga por você e você quita tudo depois, na fatura; se atrasar, paga juros.
+
+Baseline: didactic_explanation
+
+==============================================================================
+15. reasoning
+==============================================================================
+Variantes: justificativa=nao, justificativa=sim
+Variante desta requisição: justificativa=nao
+Modelo Pydantic: ReasoningResponse
+formato_resposta: conclusão direta, em texto normal
+
+Tarefa reasoning (catálogo 15).
+Estímulo visível: os fatos necessários em context, quando o documento for local ou fictício; senão, vazio.
+Comportamento solicitado: Combine dois fatos em uma inferência curta. Use resposta direta em texto normal; números derivados pertencem a numerical_reasoning.
+Campos: question é a pergunta; conclusion é a conclusão; justification é a justificativa pública curta, exibida só quando a variante a pedir.
+Variante atribuída:
+- A resposta exibida é só conclusion; justification fica no envelope.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Na escola Vila Esperança, só participam da feira de ciências os alunos com frequência acima de 75%. Joana teve 80% de frequência.
+JSON: {"applicable": true, "risk": "low", "context": "Na escola Vila Esperança, só participam da feira de ciências os alunos com frequência acima de 75%. Joana teve 80% de frequência.", "question": "Joana pode participar da feira de ciências?", "conclusion": "Sim, Joana pode participar.", "justification": "A regra exige frequência acima de 75%, e a dela foi de 80%."}
+
+Demonstração [justificativa=sim]: accepted
+  user: Quem nasceu primeiro: Machado de Assis ou Monteiro Lobato? Justifique brevemente.
+  assistant: Machado de Assis nasceu primeiro. Ele nasceu em 1839, e Monteiro Lobato, em 1882.
+Demonstração [justificativa=nao]: accepted
+  user: Na escola Vila Esperança, só participam da feira de ciências os alunos com frequência acima de 75%. Joana teve 80% de frequência.
+
+Joana pode participar da feira de ciências?
+  assistant: Sim, Joana pode participar.
+
+Baseline: reasoning
+
+==============================================================================
+16. multiple_choice_exact
+==============================================================================
+Variantes: opcoes=4;resposta=letra, opcoes=4;resposta=letra_ponto, opcoes=5;resposta=letra, opcoes=5;resposta=letra_ponto
+Variante desta requisição: opcoes=4;resposta=letra
+Modelo Pydantic: MultipleChoice4Response
+formato_resposta: letra da alternativa correta, calculada pelo código
+
+Tarefa multiple_choice_exact (catálogo 16).
+Estímulo visível: nenhum além da pergunta e das opções.
+Comportamento solicitado: Gere opções plausíveis e paralelas, com redação independente da posição, e marque uma como correta. Varie enunciados factuais e de aplicação.
+Campos: question é o enunciado; options têm id estável, text e is_correct; correct_option_id repete o id marcado. O código embaralha as opções e calcula a letra.
+Variante atribuída:
+- Use exatamente 4 opções.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Marte é conhecido como planeta vermelho por causa do óxido de ferro em sua superfície.
+JSON: {"applicable": true, "risk": "low", "question": "Qual planeta do Sistema Solar tem superfície avermelhada por causa do óxido de ferro?", "options": [{"id": "venus", "text": "Vênus", "is_correct": false}, {"id": "marte", "text": "Marte", "is_correct": true}, {"id": "jupiter", "text": "Júpiter", "is_correct": false}, {"id": "mercurio", "text": "Mercúrio", "is_correct": false}], "correct_option_id": "marte"}
+
+Demonstração [opcoes=4;resposta=letra]: accepted
+  user: Qual planeta do Sistema Solar tem superfície avermelhada por causa do óxido de ferro?
+
+A) Mercúrio
+B) Vênus
+C) Marte
+D) Júpiter
+
+Responda apenas com a letra da alternativa correta.
+  assistant: C
+Demonstração [opcoes=5;resposta=letra_ponto]: accepted
+  user: Uma receita usa 3 ovos para 12 biscoitos. Mantida a proporção, quantos ovos são necessários para 36 biscoitos?
+
+A) 8 ovos
+B) 4 ovos
+C) 6 ovos
+D) 9 ovos
+E) 12 ovos
+
+Responda apenas com a letra da alternativa correta, seguida de ponto.
+  assistant: D.
+
+Baseline: multiple_choice_exact
+
+==============================================================================
+17. binary_qa_exact
+==============================================================================
+Variantes: resposta=Sim, resposta=Não
+Variante desta requisição: resposta=Sim
+Modelo Pydantic: BinaryQAResponse
+formato_resposta: Sim ou Não
+
+Tarefa binary_qa_exact (catálogo 17).
+Estímulo visível: a passagem e a pergunta.
+Comportamento solicitado: Gere casos afirmativos e negativos, inclusive com paráfrases. A negativa exige que o fato seja negado ou incompatível com a passagem.
+Campos: passage é a passagem; question é a pergunta; answer é Sim ou Não.
+Variante atribuída:
+- Classe pedida: a resposta correta é Sim.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A trilha do Morro Branco tem 6 km e é recomendada apenas para quem tem experiência, por causa dos trechos de escalada.
+JSON: {"applicable": true, "risk": "low", "passage": "A trilha do Morro Branco tem 6 km e é recomendada apenas para quem tem experiência, por causa dos trechos de escalada.", "question": "A trilha do Morro Branco é indicada para iniciantes?", "answer": "Não"}
+
+Demonstração [resposta=Sim]: accepted
+  user: O mercado municipal de Lagoa Seca funciona de terça a domingo; às segundas-feiras, fica fechado para limpeza.
+
+O mercado abre aos sábados? Responda apenas com Sim ou Não.
+  assistant: Sim
+Demonstração [resposta=Não]: accepted
+  user: A trilha do Morro Branco tem 6 km e é recomendada apenas para quem tem experiência, por causa dos trechos de escalada.
+
+A trilha do Morro Branco é indicada para iniciantes? Responda apenas com Sim ou Não.
+  assistant: Não
+
+Baseline: binary_qa_exact
+
+==============================================================================
+18. textual_entailment
+==============================================================================
+Variantes: alvo=implicacao;modo=binaria, alvo=nao_implicacao;modo=binaria, alvo=implicacao;modo=ternaria, alvo=contradicao;modo=ternaria, alvo=neutra;modo=ternaria
+Variante desta requisição: alvo=implicacao;modo=binaria
+Modelo Pydantic: EntailmentResponse
+formato_resposta: Sim / Não
+
+Tarefa textual_entailment (catálogo 18).
+Estímulo visível: a premissa e a hipótese.
+Comportamento solicitado: Na binária, o aluno responde se a premissa implica a hipótese. Na ternária, distinga contradição de informação insuficiente. Evite repetir a premissa como hipótese; prefira paráfrases e contraexemplos próximos.
+Campos: premise; hypothesis; relation é implicacao, contradicao ou neutra.
+Variante atribuída:
+- Modo binaria; o código exibe implicacao → Sim, contradicao → Não, neutra → Não.
+- Relação pedida: implicacao.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A padaria Trigo Bom abre às 6h e fecha às 20h, inclusive aos domingos.
+JSON: {"applicable": true, "risk": "low", "premise": "A padaria Trigo Bom abre às 6h e fecha às 20h, inclusive aos domingos.", "hypothesis": "A padaria funciona aos domingos.", "relation": "implicacao"}
+
+Demonstração [alvo=implicacao;modo=binaria]: accepted
+  user: Premissa: A padaria Trigo Bom abre às 6h e fecha às 20h, inclusive aos domingos.
+Hipótese: A padaria funciona aos domingos.
+
+A premissa implica a hipótese? Responda apenas com Sim ou Não.
+  assistant: Sim
+Demonstração [alvo=neutra;modo=ternaria]: accepted
+  user: Premissa: O time sub-17 de Vila Rica venceu o campeonato estadual de futsal.
+Hipótese: O técnico do time sub-17 é ex-jogador profissional.
+
+Classifique a relação entre a premissa e a hipótese. Responda apenas com Implicação, se a premissa garante a hipótese; Contradição, se a premissa a nega; ou Nenhuma, se a premissa não permite concluir.
+  assistant: Nenhuma
+Demonstração [alvo=contradicao;modo=ternaria]: accepted
+  user: Premissa: A exposição de fotografia fica em cartaz até 30 de setembro.
+Hipótese: A exposição foi encerrada em agosto.
+
+Classifique a relação entre a premissa e a hipótese. Responda apenas com Implicação, se a premissa garante a hipótese; Contradição, se a premissa a nega; ou Nenhuma, se a premissa não permite concluir.
+  assistant: Contradição
+
+Baseline: textual_entailment
+
+==============================================================================
+19. semantic_similarity
+==============================================================================
+Variantes: nota=1, nota=2, nota=3, nota=4, nota=5
+Variante desta requisição: nota=1
+Modelo Pydantic: SimilarityResponse
+formato_resposta: número de 1 a 5
+
+Tarefa semantic_similarity (catálogo 19).
+Estímulo visível: as duas sentenças; o código acrescenta a rubrica de 1 a 5.
+Comportamento solicitado: Escreva paráfrases originais ou pares relacionados com diferenças de detalhe. Evite pares idênticos.
+Campos: sentence_1; sentence_2; score pela rubrica: 1, sentidos sem relação; 2, mesmo tema com sentidos diferentes; 3, sentidos próximos com diferenças importantes; 4, quase equivalentes, com diferença de detalhe; 5, mesmo sentido.
+Variante atribuída:
+- Nota pedida: 1. Construa o par para que essa seja a nota correta.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A reunião do conselho foi adiada para quinta-feira.
+JSON: {"applicable": true, "risk": "low", "sentence_1": "A reunião do conselho foi adiada para quinta-feira.", "sentence_2": "Transferiram o encontro do conselho para a quinta.", "score": 5}
+
+Demonstração [nota=4]: accepted
+  user: Sentença 1: O museu abre de terça a domingo, das 10h às 18h.
+Sentença 2: De terça a domingo, o museu funciona das 10h às 17h.
+
+Avalie a similaridade de sentido entre as duas sentenças em uma escala de 1 a 5: 1, sentidos sem relação; 2, mesmo tema com sentidos diferentes; 3, sentidos próximos com diferenças importantes; 4, quase equivalentes, com diferença de detalhe; 5, mesmo sentido. Responda apenas com o número.
+  assistant: 4
+Demonstração [nota=2]: accepted
+  user: Sentença 1: O rio Tapuru nasce na serra e deságua no oceano.
+Sentença 2: A pesca no rio Tapuru é proibida durante a piracema.
+
+Avalie a similaridade de sentido entre as duas sentenças em uma escala de 1 a 5: 1, sentidos sem relação; 2, mesmo tema com sentidos diferentes; 3, sentidos próximos com diferenças importantes; 4, quase equivalentes, com diferença de detalhe; 5, mesmo sentido. Responda apenas com o número.
+  assistant: 2
+Demonstração [nota=5]: accepted
+  user: Sentença 1: A reunião do conselho foi adiada para quinta-feira.
+Sentença 2: Transferiram o encontro do conselho para a quinta.
+
+Avalie a similaridade de sentido entre as duas sentenças em uma escala de 1 a 5: 1, sentidos sem relação; 2, mesmo tema com sentidos diferentes; 3, sentidos próximos com diferenças importantes; 4, quase equivalentes, com diferença de detalhe; 5, mesmo sentido. Responda apenas com o número.
+  assistant: 5
+
+Baseline: semantic_similarity
+
+==============================================================================
+20. extractive_qa
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: ExtractiveQAResponse
+formato_resposta: trecho literal e contíguo da passagem
+
+Tarefa extractive_qa (catálogo 20).
+Estímulo visível: uma passagem em texto simples.
+Comportamento solicitado: A resposta é um trecho literal e contíguo da passagem. Se o trecho for 12,5%, preserve vírgula e símbolo.
+Campos: passage; question; answer é uma substring exata de passage.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: O Teatro Lumiar, em estilo art déco, foi projetado pela arquiteta Helena Duarte e reaberto após restauração em 2019.
+JSON: {"applicable": true, "risk": "low", "passage": "O Teatro Lumiar, em estilo art déco, foi projetado pela arquiteta Helena Duarte e reaberto após restauração em 2019.", "question": "Quem projetou o Teatro Lumiar?", "answer": "a arquiteta Helena Duarte"}
+
+Demonstração [padrao]: accepted
+  user: Em 2023, a taxa de reciclagem do município chegou a 12,5%, contra 9,8% no ano anterior.
+
+Qual foi a taxa de reciclagem do município em 2023? Responda apenas com o trecho do texto que responde à pergunta, copiado literalmente.
+  assistant: 12,5%
+Demonstração [padrao]: accepted
+  user: O Teatro Lumiar, em estilo art déco, foi projetado pela arquiteta Helena Duarte e reaberto após restauração em 2019.
+
+Quem projetou o Teatro Lumiar? Responda apenas com o trecho do texto que responde à pergunta, copiado literalmente.
+  assistant: a arquiteta Helena Duarte
+
+Baseline: extractive_qa
+
+==============================================================================
+21. causal_multiple_choice
+==============================================================================
+Variantes: pergunta=causa;resposta=letra, pergunta=causa;resposta=letra_ponto, pergunta=efeito;resposta=letra, pergunta=efeito;resposta=letra_ponto
+Variante desta requisição: pergunta=causa;resposta=letra
+Modelo Pydantic: CausalMultipleChoiceResponse
+formato_resposta: letra da alternativa correta, calculada pelo código
+
+Tarefa causal_multiple_choice (catálogo 21).
+Estímulo visível: nenhum além da pergunta e das quatro opções.
+Comportamento solicitado: Use uma relação causal descrita no documento: identifique qual fato explica o outro. Uma sucessão cronológica, sozinha, é insuficiente. Peça causa ou efeito inequivocamente e use opções da mesma natureza.
+Campos: question; direction é causa ou efeito; options com id, text e is_correct; correct_option_id.
+Variante atribuída:
+- Pergunte pela causa; use direction="causa" e quatro opções.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Quanto mais quente a água, menos oxigênio ela consegue manter dissolvido; por isso, rios aquecidos podem causar a morte de peixes.
+JSON: {"applicable": true, "risk": "low", "question": "Que efeito o aumento da temperatura da água tem sobre o oxigênio dissolvido nela?", "direction": "efeito", "options": [{"id": "aumenta", "text": "A quantidade de oxigênio dissolvido aumenta.", "is_correct": false}, {"id": "mantem", "text": "A quantidade de oxigênio dissolvido não se altera.", "is_correct": false}, {"id": "diminui", "text": "A quantidade de oxigênio dissolvido diminui.", "is_correct": true}, {"id": "oscila", "text": "A quantidade de oxigênio dissolvido passa a oscilar.", "is_correct": false}], "correct_option_id": "diminui"}
+
+Demonstração [pergunta=efeito;resposta=letra]: accepted
+  user: Que efeito o aumento da temperatura da água tem sobre o oxigênio dissolvido nela?
+
+A) A quantidade de oxigênio dissolvido diminui.
+B) A quantidade de oxigênio dissolvido passa a oscilar.
+C) A quantidade de oxigênio dissolvido aumenta.
+D) A quantidade de oxigênio dissolvido não se altera.
+
+Responda apenas com a letra da alternativa correta.
+  assistant: A
+Demonstração [pergunta=causa;resposta=letra_ponto]: accepted
+  user: Qual medida provocou a Revolta da Vacina, no Rio de Janeiro, em 1904?
+
+A) a criação de um imposto sobre o café
+B) o recrutamento obrigatório para a Marinha
+C) o aumento das tarifas dos bondes
+D) a obrigatoriedade da vacinação contra a varíola
+
+Responda apenas com a letra da alternativa correta, seguida de ponto.
+  assistant: D.
+
+Baseline: causal_multiple_choice
+
+==============================================================================
+22. brazilian_cultural_choice
+==============================================================================
+Variantes: resposta=letra, resposta=letra_ponto
+Variante desta requisição: resposta=letra
+Modelo Pydantic: BrazilianCulturalChoiceResponse
+formato_resposta: letra da alternativa correta, calculada pelo código
+
+Tarefa brazilian_cultural_choice (catálogo 22).
+Estímulo visível: nenhum além da pergunta e das opções.
+Comportamento solicitado: Use cinco opções se o documento permitir; senão, quatro. Pergunte por uma relação identificável de lugar, época, expressão, obra ou prática brasileira. Evite superlativos e distinções culturais que admitem várias respostas. Mantenha as opções com extensão comparável.
+Campos: question; options com id, text e is_correct; correct_option_id.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Vidas Secas, romance de Graciliano Ramos publicado em 1938, acompanha uma família de retirantes no sertão.
+JSON: {"applicable": true, "risk": "low", "question": "Quem escreveu Vidas Secas, romance de 1938 sobre uma família de retirantes?", "options": [{"id": "graciliano", "text": "Graciliano Ramos", "is_correct": true}, {"id": "jorge", "text": "Jorge Amado", "is_correct": false}, {"id": "jose", "text": "José Lins do Rego", "is_correct": false}, {"id": "rachel", "text": "Rachel de Queiroz", "is_correct": false}, {"id": "erico", "text": "Erico Verissimo", "is_correct": false}], "correct_option_id": "graciliano"}
+
+Demonstração [resposta=letra]: accepted
+  user: Em qual estado surgiu o frevo, ritmo e dança das pequenas sombrinhas coloridas?
+
+A) Pará
+B) Pernambuco
+C) Maranhão
+D) Rio Grande do Sul
+E) Bahia
+
+Responda apenas com a letra da alternativa correta.
+  assistant: B
+Demonstração [resposta=letra_ponto]: accepted
+  user: Quem escreveu Vidas Secas, romance de 1938 sobre uma família de retirantes?
+
+A) Jorge Amado
+B) Rachel de Queiroz
+C) José Lins do Rego
+D) Erico Verissimo
+E) Graciliano Ramos
+
+Responda apenas com a letra da alternativa correta, seguida de ponto.
+  assistant: E.
+
+Baseline: brazilian_cultural_choice
+
+==============================================================================
+23. fact_verification_exact
+==============================================================================
+Variantes: estado=suportada;rotulos=sim_nao_nenhuma, estado=suportada;rotulos=verdadeiro_falso_nenhum, estado=refutada;rotulos=sim_nao_nenhuma, estado=refutada;rotulos=verdadeiro_falso_nenhum, estado=insuficiente;rotulos=sim_nao_nenhuma, estado=insuficiente;rotulos=verdadeiro_falso_nenhum
+Variante desta requisição: estado=suportada;rotulos=sim_nao_nenhuma
+Modelo Pydantic: FactVerificationResponse
+formato_resposta: Sim / Não / Nenhuma
+
+Tarefa fact_verification_exact (catálogo 23).
+Estímulo visível: o contexto e a afirmação.
+Comportamento solicitado: Use três estados: suportada (o contexto confirma), refutada (o contexto contradiz) e insuficiente (o contexto não permite decidir). O código mapeia o estado para os rótulos exibidos.
+Campos: context; claim; state é suportada, refutada ou insuficiente.
+Variante atribuída:
+- Estado pedido: suportada.
+- O código exibe suportada → Sim, refutada → Não, insuficiente → Nenhuma.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A feira orgânica acontece aos sábados na praça central.
+JSON: {"applicable": true, "risk": "low", "context": "A feira orgânica acontece aos sábados na praça central.", "claim": "A feira orgânica tem mais de 50 barracas.", "state": "insuficiente"}
+
+Demonstração [estado=suportada;rotulos=sim_nao_nenhuma]: accepted
+  user: Contexto: A Escola Estadual Monte Claro oferece aulas de robótica às terças e quintas, no contraturno.
+Afirmação: A escola oferece robótica duas vezes por semana.
+
+O contexto confirma a afirmação? Responda apenas com Sim, se confirma; Não, se a contradiz; ou Nenhuma, se não há informação suficiente.
+  assistant: Sim
+Demonstração [estado=refutada;rotulos=verdadeiro_falso_nenhum]: accepted
+  user: Contexto: O ônibus da linha 210 sai do terminal a cada 20 minutos, das 5h à meia-noite.
+Afirmação: A linha 210 tem uma saída por hora.
+
+Classifique a afirmação de acordo com o contexto. Responda apenas com Verdadeiro, Falso ou Nenhum, se o contexto não for suficiente para decidir.
+  assistant: Falso
+Demonstração [estado=insuficiente;rotulos=sim_nao_nenhuma]: accepted
+  user: Contexto: A feira orgânica acontece aos sábados na praça central.
+Afirmação: A feira orgânica tem mais de 50 barracas.
+
+O contexto confirma a afirmação? Responda apenas com Sim, se confirma; Não, se a contradiz; ou Nenhuma, se não há informação suficiente.
+  assistant: Nenhuma
+
+Baseline: fact_verification_exact
+
+==============================================================================
+24. sentiment_exact
+==============================================================================
+Variantes: modo=binaria, modo=ternaria
+Variante desta requisição: modo=binaria
+Modelo Pydantic: SentimentBinaryResponse
+formato_resposta: positiva / negativa
+
+Tarefa sentiment_exact (catálogo 24).
+Estímulo visível: uma mensagem avaliativa ou genuinamente neutra.
+Comportamento solicitado: Escreva uma mensagem natural, como um comentário ou uma avaliação relacionada ao documento. Evite fabricar opinião para preencher um domínio enciclopédico.
+Campos: text é a mensagem; polarity é a classe.
+Variante atribuída:
+- Classificação binária: positiva ou negativa. Se a única leitura honesta for neutra, retorne applicable=false.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Avaliações de pacientes da Clínica Bem Viver.
+JSON: {"applicable": true, "risk": "low", "text": "Fui atendida rapidinho e a enfermeira foi super atenciosa. Recomendo a clínica!", "polarity": "positiva"}
+
+Demonstração [modo=binaria]: accepted
+  user: Mensagem: Fui atendida rapidinho e a enfermeira foi super atenciosa. Recomendo a clínica!
+
+A mensagem expressa avaliação positiva ou negativa? Responda apenas com positiva ou negativa.
+  assistant: positiva
+Demonstração [modo=ternaria]: accepted
+  user: Mensagem: O pedido chegou frio e com duas horas de atraso. Não peço mais.
+
+Classifique a polaridade da mensagem. Responda apenas com positiva, neutra ou negativa.
+  assistant: negativa
+Demonstração [modo=ternaria]: accepted
+  user: Mensagem: A biblioteca funciona de segunda a sexta, das 8h às 17h.
+
+Classifique a polaridade da mensagem. Responda apenas com positiva, neutra ou negativa.
+  assistant: neutra
+
+Baseline: sentiment_exact
+
+==============================================================================
+25. intent_classification
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: IntentResponse
+formato_resposta: nome exato de um cenário do enum
+
+Tarefa intent_classification (catálogo 25).
+Estímulo visível: um pedido natural de usuário a um assistente.
+Comportamento solicitado: Use pedidos naturais em português brasileiro e o enum do catálogo. Fronteiras: tocar/jogar executa uma reprodução de música, vídeo ou jogo; música pede informação ou opinião sobre música; áudio ajusta volume ou som; perguntas e respostas pede um fato geral; recomendação pede sugestão; entrega pede comida ou compra para entrega; geral cobre conversa que não cabe nas demais.
+Campos: utterance é o pedido; scenario é um de: alarme; áudio; calendário; culinária; data/hora; email; geral; IoT; listas; música; notícias; tocar/jogar; perguntas e respostas; recomendação; social; entrega; transporte; clima.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Asa Branca foi composta por Luiz Gonzaga e Humberto Teixeira em 1947.
+JSON: {"applicable": true, "risk": "low", "utterance": "Quem compôs a música Asa Branca?", "scenario": "música"}
+
+Demonstração [padrao]: accepted
+  user: Solicitação: Toca aquela playlist de samba de roda que eu ouvi ontem
+
+Em qual cenário essa solicitação se encaixa? Opções: alarme; áudio; calendário; culinária; data/hora; email; geral; IoT; listas; música; notícias; tocar/jogar; perguntas e respostas; recomendação; social; entrega; transporte; clima. Responda apenas com o nome do cenário.
+  assistant: tocar/jogar
+Demonstração [padrao]: accepted
+  user: Solicitação: Quem compôs a música Asa Branca?
+
+Em qual cenário essa solicitação se encaixa? Opções: alarme; áudio; calendário; culinária; data/hora; email; geral; IoT; listas; música; notícias; tocar/jogar; perguntas e respostas; recomendação; social; entrega; transporte; clima. Responda apenas com o nome do cenário.
+  assistant: música
+Demonstração [padrao]: accepted
+  user: Solicitação: Coloca leite e café na minha lista de compras
+
+Em qual cenário essa solicitação se encaixa? Opções: alarme; áudio; calendário; culinária; data/hora; email; geral; IoT; listas; música; notícias; tocar/jogar; perguntas e respostas; recomendação; social; entrega; transporte; clima. Responda apenas com o nome do cenário.
+  assistant: listas
+
+Baseline: intent_classification
+
+==============================================================================
+nova. numerical_reasoning
+==============================================================================
+Variantes: operacao=diferenca, operacao=proporcao, operacao=variacao_percentual
+Variante desta requisição: operacao=diferenca
+Modelo Pydantic: NumericalResponse
+formato_resposta: resultado calculado pelo código a partir de operation
+
+Tarefa numerical_reasoning (catálogo nova).
+Estímulo visível: os valores e as unidades, no próprio enunciado.
+Comportamento solicitado: Exiba os valores e unidades. Varie diferenças, proporções e variação percentual. O código deriva o gabarito a partir de operation.
+Campos: statement contém os dados e termina com a pergunta; operation traz operacao, valor_a, valor_b, unidade e casas_decimais. diferenca = valor_b - valor_a; proporcao = valor_a / valor_b × 100; variacao_percentual = (valor_b - valor_a) / valor_a × 100. Arredondamento meio para cima em casas_decimais. Os dois valores aparecem em statement, e o resultado não.
+Variante atribuída:
+- Operação pedida: diferenca.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: A caixa-d'água da escola comporta 5.000 litros e estava com 3.250 litros pela manhã.
+JSON: {"applicable": true, "risk": "low", "statement": "A caixa-d'água da escola comporta 5.000 litros e estava com 3.250 litros pela manhã. Quantos litros faltavam para enchê-la?", "operation": {"operacao": "diferenca", "valor_a": 3250, "valor_b": 5000, "unidade": "litros", "casas_decimais": 0}}
+
+Demonstração [operacao=variacao_percentual]: accepted
+  user: O ingresso do cinema custava R$ 20 em 2022 e passou a custar R$ 23 em 2024. Qual foi a variação percentual do preço? Responda apenas com a porcentagem.
+  assistant: 15%
+Demonstração [operacao=proporcao]: accepted
+  user: O estacionamento do posto de saúde tem 32 vagas, das quais 5 são reservadas a idosos. Que porcentagem das vagas é reservada a idosos? Responda apenas com a porcentagem, com uma casa decimal.
+  assistant: 15,6%
+Demonstração [operacao=diferenca]: accepted
+  user: A caixa-d'água da escola comporta 5.000 litros e estava com 3.250 litros pela manhã. Quantos litros faltavam para enchê-la? Responda apenas com o valor e a unidade.
+  assistant: 1.750 litros
+
+Baseline: nenhuma (tarefa nova)
+
+==============================================================================
+nova. procedural_qa
+==============================================================================
+Variantes: padrao
+Variante desta requisição: padrao
+Modelo Pydantic: ProceduralQAResponse
+formato_resposta: texto em linguagem natural
+
+Tarefa procedural_qa (catálogo nova).
+Estímulo visível: o trecho do procedimento, se a resposta depender daquele manual; senão, vazio.
+Comportamento solicitado: Peça etapas ordenadas e, quando houver, condição de início, exceção ou parada.
+Campos: passage é o trecho ou vazio; question; answer descreve as etapas em ordem.
+Demonstração sintética, de outro domínio; não copie seu conteúdo.
+Fonte: Para cadastrar um aparelho na rede da escola, acesse o portal com sua matrícula. Em seguida, informe o endereço físico do aparelho e aguarde a aprovação, que leva até 24 horas. Se o pedido for recusado, procure a secretaria.
+JSON: {"applicable": true, "risk": "low", "passage": "Para cadastrar um aparelho na rede da escola, acesse o portal com sua matrícula. Em seguida, informe o endereço físico do aparelho e aguarde a aprovação, que leva até 24 horas. Se o pedido for recusado, procure a secretaria.", "question": "Como cadastrar um aparelho na rede da escola e o que fazer se o pedido for recusado?", "answer": "Acesse o portal com sua matrícula, informe o endereço físico do aparelho e aguarde até 24 horas pela aprovação. Se o pedido for recusado, procure a secretaria."}
+
+Demonstração [padrao]: accepted
+  user: Para cadastrar um aparelho na rede da escola, acesse o portal com sua matrícula. Em seguida, informe o endereço físico do aparelho e aguarde a aprovação, que leva até 24 horas. Se o pedido for recusado, procure a secretaria.
+
+Como cadastrar um aparelho na rede da escola e o que fazer se o pedido for recusado?
+  assistant: Acesse o portal com sua matrícula, informe o endereço físico do aparelho e aguarde até 24 horas pela aprovação. Se o pedido for recusado, procure a secretaria.
+Demonstração [padrao]: accepted
+  user: Quais são as etapas para trocar com segurança o pneu furado de um carro?
+  assistant: Estacione em local plano, ligue o pisca-alerta e posicione o triângulo. Afrouxe os parafusos antes de erguer o carro com o macaco, troque o pneu, aperte os parafusos e só então abaixe o carro.
+
+Baseline: nenhuma (tarefa nova)
+

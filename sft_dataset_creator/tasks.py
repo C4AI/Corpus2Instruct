@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
+from typing import Any
+
+from sft_dataset_creator.assigned.catalog import ACTIVE_TASKS, ASSIGNED_RECIPE
+from sft_dataset_creator.assigned.prompts import DEFAULT_STUDENT_SYSTEM_PROMPT
 
 from sft_dataset_creator.models import (
     BackendResponse,
@@ -62,6 +66,7 @@ def _contexts(
     documents: Sequence[Document],
     max_tokens: int | Sequence[int],
     counter_many: Callable[[Sequence[str]], list[int]],
+    render: Callable[[Document, int | None], str] = _render_context,
 ) -> list[tuple[str, bool]]:
     budgets = (
         [max_tokens] * len(documents)
@@ -70,7 +75,7 @@ def _contexts(
     )
     if len(budgets) != len(documents):
         raise ValueError("context token budgets must match document count")
-    full = [_render_context(document) for document in documents]
+    full = [render(document, None) for document in documents]
     counts = counter_many(full)
     results: list[tuple[str, bool] | None] = [None] * len(documents)
     active: list[int] = []
@@ -93,7 +98,7 @@ def _contexts(
         for index in active:
             middle = (lows[index] + highs[index] + 1) // 2
             middles.append(middle)
-            probes.append(_render_context(documents[index], middle))
+            probes.append(render(documents[index], middle))
         probe_counts = counter_many(probes)
         next_active: list[int] = []
         for index, middle, count in zip(active, middles, probe_counts, strict=True):
@@ -106,7 +111,7 @@ def _contexts(
         active = next_active
     for index, value in enumerate(results):
         if value is None:
-            results[index] = (_render_context(documents[index], lows[index]), True)
+            results[index] = (render(documents[index], lows[index]), True)
     return [value for value in results if value is not None]
 
 
@@ -282,13 +287,32 @@ class GenericTaskRecipe:
         )
 
 
-for _task_name in CANONICAL_TASK_NAMES:
-    register(
-        "tasks",
-        _task_name,
-        lambda config, name=_task_name: GenericTaskRecipe(
+def _task_factory(name: str) -> Callable[[Any], Any]:
+    def factory(config: Any) -> Any:
+        options = config if isinstance(config, dict) else {}
+        language = str(options.get("language", "pt-BR"))
+        if options.get("recipe") == ASSIGNED_RECIPE:
+            from sft_dataset_creator.assigned.recipe import AssignedTaskRecipe
+
+            return AssignedTaskRecipe(
+                name,
+                language=language,
+                seed=int(options.get("seed", 42)),
+                student_system_prompt=str(
+                    options.get("student_system_prompt") or DEFAULT_STUDENT_SYSTEM_PROMPT
+                ),
+                metadata_fields=tuple(options.get("metadata_fields") or ()),
+            )
+        if name not in CANONICAL_TASK_NAMES:
+            raise ValueError(f"task {name!r} is only available in recipe {ASSIGNED_RECIPE}")
+        return GenericTaskRecipe(
             name,
-            language=str(config.get("language", "pt-BR")) if isinstance(config, dict) else "pt-BR",
-            require_evidence=bool(config.get("require_evidence", False)) if isinstance(config, dict) else False,
-        ),
-    )
+            language=language,
+            require_evidence=bool(options.get("require_evidence", False)),
+        )
+
+    return factory
+
+
+for _task_name in dict.fromkeys((*CANONICAL_TASK_NAMES, *ACTIVE_TASKS)):
+    register("tasks", _task_name, _task_factory(_task_name))

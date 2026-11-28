@@ -68,6 +68,9 @@ class PlannedSlot(StrictModel):
     difficulty: str
     ordinal: int
     chunk_id: str | None = None
+    # Assigned-pair plans store the variant key and the IDs the base used.
+    variant: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class DatasetPlan(StrictModel):
@@ -91,6 +94,11 @@ class DatasetPlan(StrictModel):
     initial_requests: int | None = None
     max_requests: int | None = None
     estimates: dict[str, Any] = Field(default_factory=dict)
+    # Generation recipe; None means the recipe implied by version/require_evidence.
+    recipe: str | None = None
+    # Run manifest for assigned-pair plans: input contract, catalog, student
+    # checkpoint and chat template, generator choice.
+    contract: dict[str, Any] = Field(default_factory=dict)
 
 
 class GenerationRequest(StrictModel):
@@ -151,10 +159,24 @@ class SFTCandidate(StrictModel):
     input: str = ""
     output: str
     messages: list[ChatMessage]
-    evidence: list[EvidenceSpan]
+    # Legacy recipes record spans here; ``assigned-v1`` leaves it empty and
+    # omits the key from every delivered row.
+    evidence: list[EvidenceSpan] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
     generator: str
     model: str
+
+    @property
+    def recipe(self) -> str | None:
+        value = self.metadata.get("recipe")
+        return str(value) if value else None
+
+    def delivered_dump(self) -> dict[str, Any]:
+        """Canonical row for checkpoints; assigned candidates omit ``evidence``."""
+
+        if self.recipe == "assigned-v1":
+            return self.model_dump(mode="json", exclude={"evidence"})
+        return self.model_dump(mode="json")
 
 
 class EvaluationResult(StrictModel):

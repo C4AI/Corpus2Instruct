@@ -111,8 +111,11 @@ def test_registry_contains_exactly_the_25_canonical_tasks() -> None:
         "intent_classification",
     )
     assert CANONICAL_TASK_NAMES == expected
-    assert set(available_plugins()["tasks"]) == set(expected)
-    assert len(available_plugins()["tasks"]) == 25
+    # The legacy baseline keeps its 25 tasks; the registry also hosts the two
+    # tasks that only exist in the assigned-v1 catalog.
+    new_tasks = {"numerical_reasoning", "procedural_qa"}
+    assert set(available_plugins()["tasks"]) == set(expected) | new_tasks
+    assert len(available_plugins()["tasks"]) == 27
 
 
 def test_all_task_instructions_have_procedure_checks_and_complete_example() -> None:

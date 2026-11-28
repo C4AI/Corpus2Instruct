@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import pyarrow as pa
@@ -158,9 +159,11 @@ def test_select_command_runs_every_phase(selection_dir: tuple[Path, LabelerConfi
 
     work_dir, _config, upstream = selection_dir
     result = CliRunner().invoke(app, ["select", "--work-dir", str(work_dir), "--upstream-dir", str(upstream), "--workers", "2",
-                                      "--embed-backend", "hash", "--gpu", "0", "--clusters", "3", "--device", "cpu"])
+                                      "--embed-backend", "hash", "--gpu", "0", "--clusters", "3", "--device", "cpu",
+                                      "--min-chars", "10", "--train-size", "4", "--reserve-size", "4"])
     assert result.exit_code == 0, result.output
     assert families_path(work_dir).exists() and "Artefatos" in result.output and "unidades de" in result.output
+    assert (work_dir / "selection" / "dataset" / "README.md").exists()
     rerun = CliRunner().invoke(app, ["select", "--work-dir", str(work_dir), "--phase", "families"])
     assert rerun.exit_code == 0 and "já concluída" in rerun.output
 
@@ -261,3 +264,107 @@ def test_pool_takes_one_version_per_unit_and_balances_formats(selection_dir: tup
     assert len(set(rewrite_formats)) >= 2
     smaller = build_pool(work_dir, settings=PoolSettings(size=4, min_chars=10, max_chars=10_000), log=quiet)
     assert smaller["pool"]["documents"] == 4
+
+
+def _built_pool(selection_dir: tuple[Path, LabelerConfig, Path]) -> tuple[Path, LabelerConfig]:
+    from dataset_task_labeler.selection.embed import EmbedSettings, embed_representatives
+    from dataset_task_labeler.selection.pool import PoolSettings, build_pool
+    from dataset_task_labeler.selection.topics import TopicSettings, run_topics
+
+    work_dir, config, upstream = selection_dir
+    quiet = lambda _message: None  # noqa: E731
+    build_catalog(work_dir, config, workers=2, log=quiet)
+    link_upstream(work_dir, source=UpstreamSource(local_dir=upstream), workers=2, log=quiet)
+    build_families(work_dir, sample_sizes=(4,), log=quiet)
+    embed_representatives(work_dir, config, settings=EmbedSettings(backend="hash", gpus=(0,), chunk_docs=5, calibration_families=2, dimension=16), log=quiet)
+    run_topics(work_dir, settings=TopicSettings(clusters=2, iterations=5, threshold=0.999, device="cpu"), log=quiet)
+    build_pool(work_dir, settings=PoolSettings(size=100, min_chars=10, max_chars=10_000), log=quiet)
+    return work_dir, config
+
+
+def test_pool_dataset_keeps_source_rows_in_pool_order(selection_dir: tuple[Path, LabelerConfig, Path]) -> None:
+    from dataset_task_labeler.selection.materialize import MANIFEST_FILE, build_pool_dataset, dataset_dir, render_pool_card
+    from dataset_task_labeler.selection.pool import pool_path
+
+    work_dir, config = _built_pool(selection_dir)
+    manifest = build_pool_dataset(work_dir, config, splits=[("train", 0, 4), ("reserve", 4, 10)], rows_per_file=3, log=lambda _m: None)
+    assert manifest["splits"]["train"]["rows"] == 4 and manifest["splits"]["reserve"]["rows"] == 6
+    folder = dataset_dir(work_dir)
+    assert sorted(path.name for path in (folder / "data").glob("train-*.parquet")) == ["train-00000-of-00002.parquet", "train-00001-of-00002.parquet"]
+    train = pa.concat_tables([pq.read_table(folder / "data" / name) for name in sorted(p.name for p in (folder / "data").glob("train-*"))])
+    assert train["pool_rank"].to_pylist() == [0, 1, 2, 3]
+    source_root = config.dataset.local_path
+    pool = {row["rank"]: row for row in pq.read_table(pool_path(work_dir)).to_pylist()}
+    for row in train.to_pylist():
+        original = pq.read_table(source_root / row["source_file"]).slice(row["source_row"], 1).to_pylist()[0]
+        assert {key: row[key] for key in original} == original
+        assert row["topic_id"] == pool[row["pool_rank"]]["cluster_id"] and row["format"] == pool[row["pool_rank"]]["format"]
+        assert (row["article_id"] is not None) == (row["__source__"] == "wikipedia_rephrase_pt")
+    assert json.loads((folder / MANIFEST_FILE).read_text())["files"][0]["sha256"]
+    card = render_pool_card(work_dir, manifest, title="Pool de teste", upcoming="Rótulos depois.")
+    assert card.startswith("---\nlanguage:") and "- split: reserve" in card and "## Licenças" in card and "Rótulos depois." in card
+
+
+class _NotFound(Exception):
+    pass
+
+
+_NotFound.__name__ = "RepositoryNotFoundError"
+
+
+class _FakeApi:
+    def __init__(self, folder: Path, *, existing: dict | None = None, corrupt: bool = False) -> None:
+        self.folder, self.existing, self.corrupt, self.calls = folder, existing, corrupt, []
+        self.private, self.gated, self.files = True, False, {}
+
+    def dataset_info(self, repo_id: str, files_metadata: bool = False):  # noqa: ANN201
+        from types import SimpleNamespace
+
+        if self.existing is None and not self.calls:
+            raise _NotFound(repo_id)
+        state = self.existing or {}
+        siblings = [SimpleNamespace(rfilename=name, size=size, lfs=SimpleNamespace(sha256=sha) if sha else None) for name, (size, sha) in self.files.items()]
+        return SimpleNamespace(private=state.get("private", self.private), gated=state.get("gated", self.gated), sha="abc123", siblings=siblings)
+
+    def create_repo(self, repo_id: str, **kwargs) -> None:
+        self.calls.append(("create", kwargs.get("private")))
+
+    def upload_large_folder(self, **kwargs) -> None:
+        import hashlib
+
+        self.calls.append(("upload",))
+        for path in self.folder.rglob("*"):
+            if path.is_file():
+                name = path.relative_to(self.folder).as_posix()
+                sha = hashlib.sha256(path.read_bytes()).hexdigest() if name.endswith(".parquet") else None
+                self.files[name] = (path.stat().st_size, ("0" * 64 if self.corrupt else sha) if sha else None)
+
+    def update_repo_settings(self, repo_id: str, **kwargs) -> None:
+        self.calls.append(("settings", kwargs))
+        self.existing = None
+        if "gated" in kwargs:
+            self.gated = kwargs["gated"]
+        if "private" in kwargs:
+            self.private = kwargs["private"]
+
+
+def test_publish_pool_uploads_private_then_gates_then_opens(selection_dir: tuple[Path, LabelerConfig, Path]) -> None:
+    from dataset_task_labeler.selection.materialize import build_pool_dataset, dataset_dir, render_pool_card
+    from dataset_task_labeler.selection.publish_pool import PoolPublishError, publish_pool_dataset
+
+    work_dir, config = _built_pool(selection_dir)
+    manifest = build_pool_dataset(work_dir, config, splits=[("train", 0, 4), ("reserve", 4, 10)], log=lambda _m: None)
+    folder = dataset_dir(work_dir)
+    (folder / "README.md").write_text(render_pool_card(work_dir, manifest, title="t", upcoming="u"), encoding="utf-8")
+    api = _FakeApi(folder)
+    result = publish_pool_dataset(folder, "org/pool", api=api, gated="manual", log=lambda _m: None)
+    assert [call[0] for call in api.calls] == ["create", "upload", "settings", "settings"]
+    assert api.calls[0] == ("create", True) and api.calls[2][1] == {"repo_type": "dataset", "gated": "manual"}
+    assert result["private"] is False and result["gated"] == "manual" and result["files_checked"] == len(manifest["files"])
+
+    with pytest.raises(PoolPublishError, match="public and ungated"):
+        publish_pool_dataset(folder, "org/pool", api=_FakeApi(folder, existing={"private": False, "gated": False}), log=lambda _m: None)
+    corrupt = _FakeApi(folder, corrupt=True)
+    with pytest.raises(PoolPublishError, match="differs"):
+        publish_pool_dataset(folder, "org/pool", api=corrupt, log=lambda _m: None)
+    assert not any(call[0] == "settings" for call in corrupt.calls)

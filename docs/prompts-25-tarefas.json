@@ -1,0 +1,2945 @@
+{
+  "exported_on": "2026-11-28",
+  "require_evidence": false,
+  "notes": "Requisições atuais, montadas pelo próprio GenericTaskRecipe. O documento de entrada usa marcadores, a dificuldade de exemplo é medium e o contexto de exemplo não foi truncado. Nenhuma chamada a modelo foi executada.",
+  "requests": [
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:definition>",
+      "document_id": "<document_id>",
+      "task": "definition",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"definition\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma definição precisa de um termo ou entidade central, sem adicionar propriedades não sustentadas.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha um termo que possua definição explícita ou função inequívoca na fonte.\\n2. Separe a propriedade essencial de detalhes apenas relacionados.\\n3. Formule uma instrução autossuficiente e redija uma definição curta.\\n\\nAutoverificação antes de responder\\n- A resposta define exatamente o termo solicitado e não apenas o descreve lateralmente.\\n- A definição usa atributos precisos e suficientes para distinguir o conceito.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Defina Brasília e indique sua função política.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"Brasília é a capital federal do Brasil.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:closed_qa>",
+      "document_id": "<document_id>",
+      "task": "closed_qa",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"closed_qa\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma pergunta fechada não trivial com uma única resposta factual.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Localize primeiro uma resposta explícita e inequívoca.\\n2. Verifique se nenhuma outra entidade da fonte também responderia à mesma pergunta.\\n3. Redija a pergunta sem mencionar a fonte oculta.\\n4. Responda diretamente à pergunta.\\n\\nAutoverificação antes de responder\\n- A pergunta admite uma única resposta sustentada.\\n- A saída contém apenas os detalhes necessários para responder à pergunta.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Qual cidade é a capital federal do Brasil?\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"Brasília.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:summarization>",
+      "document_id": "<document_id>",
+      "task": "summarization",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"summarization\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar um resumo focado que preserve os fatos centrais do recorte solicitado.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Defina um escopo específico antes de resumir.\\n2. Liste internamente os fatos indispensáveis e descarte detalhes periféricos.\\n3. Redija uma síntese coesa sem introduzir relações novas.\\n4. Confira a precisão de cada nome, data e evento.\\n\\nAutoverificação antes de responder\\n- O resumo cobre o escopo pedido sem virar uma enumeração desconexa.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nEm 1500, a expedição de Pedro Álvares Cabral chegou ao território brasileiro. Em 1822, o Brasil declarou sua independência. Em 1889, foi proclamada a República. Em 1988, foi promulgada a atual Constituição.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Resuma os três marcos políticos posteriores a 1800.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"O Brasil declarou sua independência em 1822, proclamou a República em 1889 e promulgou a atual Constituição em 1988.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:information_extraction>",
+      "document_id": "<document_id>",
+      "task": "information_extraction",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"information_extraction\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nExtrair informações factuais em uma estrutura explicitamente solicitada.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Defina campos cujos valores estejam claramente presentes na fonte.\\n2. Localize um valor literal para cada campo antes de formular a tarefa.\\n3. Escolha uma estrutura simples e informe-a na instrução.\\n4. Preencha somente os campos pedidos em uma linha, usando Campo = valor e separando os pares com ponto e vírgula.\\n5. Releia a saída e remova conectores, palavras estrangeiras acidentais e qualquer texto entre um valor e o próximo ponto e vírgula.\\n\\nAutoverificação antes de responder\\n- Nenhum campo está vazio, inferido ou fora do escopo.\\n- A estrutura da saída corresponde exatamente à estrutura solicitada.\\n- Cada campo possui um sinal de igual e campos consecutivos são separados por ;, sem quebras de linha.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Extraia as capitais no formato Campo = valor, separando os pares com ponto e vírgula.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"Capital atual = Brasília; Primeira capital = Salvador\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:comparison>",
+      "document_id": "<document_id>",
+      "task": "comparison",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"comparison\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nComparar dois elementos somente em dimensões sustentadas para ambos.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha os dois elementos e uma dimensão comum de comparação.\\n2. Busque informações sobre os dois lados nos mesmos eixos de comparação.\\n3. Diferencie semelhanças de diferenças e não converta cronologia em causalidade.\\n4. Redija uma comparação equilibrada.\\n\\nAutoverificação antes de responder\\n- A resposta compara os dois lados.\\n- Datas, números e relações comparativas não extrapolam a fonte.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Compare os papéis históricos de Brasília e Salvador como capitais.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"Brasília é a capital federal atual, enquanto Salvador foi a primeira capital do Brasil.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:classification>",
+      "document_id": "<document_id>",
+      "task": "classification",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"classification\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma classificação com rótulo claro e diretamente justificável.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Defina uma categoria que possa ser reconhecida por uma propriedade explícita.\\n2. Selecione o item a classificar e identifique o sinal textual decisivo.\\n3. Formule a tarefa com o conjunto de rótulos ou critério necessário.\\n4. Retorne somente o rótulo ou a classificação solicitada.\\n\\nAutoverificação antes de responder\\n- O rótulo decorre de uma propriedade expressa, não de conhecimento externo.\\n- A categoria e a granularidade são compatíveis com a instrução.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nO samba é reconhecido como um gênero musical brasileiro. O frevo é uma manifestação cultural associada a Pernambuco. O carimbó é uma tradição musical do Pará.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Classifique o samba como gênero musical, local ou instituição.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"gênero musical\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:timeline>",
+      "document_id": "<document_id>",
+      "task": "timeline",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"timeline\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma cronologia com exatamente quatro eventos datados em ordem temporal.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Confirme que há pelo menos quatro eventos com datas explícitas.\\n2. Selecione exatamente quatro eventos.\\n3. Ordene os eventos pela data, sem criar relações causais.\\n4. Produza quatro itens e não acrescente introdução, conclusão ou quinto evento.\\n\\nAutoverificação antes de responder\\n- Há exatamente quatro eventos e cada um contém sua data sustentada.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nEm 1500, a expedição de Pedro Álvares Cabral chegou ao território brasileiro. Em 1822, o Brasil declarou sua independência. Em 1889, foi proclamada a República. Em 1988, foi promulgada a atual Constituição.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Organize quatro marcos da história brasileira em ordem cronológica.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"1. 1500 — chegada da expedição de Pedro Álvares Cabral.\\\\n2. 1822 — declaração da independência do Brasil.\\\\n3. 1889 — Proclamação da República.\\\\n4. 1988 — promulgação da atual Constituição.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:rewrite>",
+      "document_id": "<document_id>",
+      "task": "rewrite",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"rewrite\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nReescrever um conteúdo com restrições claras, preservando integralmente o significado factual.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Selecione uma frase autossuficiente da fonte.\\n2. Defina uma transformação verificável, como concisão, registro ou ordem sintática.\\n3. Reescreva sem inserir explicações, causas ou atributos novos.\\n4. Compare a versão final com a original para confirmar equivalência factual.\\n\\nAutoverificação antes de responder\\n- A resposta atende à restrição de estilo indicada.\\n- A reescrita preserva as informações do texto apresentado para reescrever.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Reescreva a frase de forma mais concisa, preservando o sentido.\\\",\\n  \\\"input\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"output\\\": \\\"Brasília é a capital do Brasil.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:concept_explanation>",
+      "document_id": "<document_id>",
+      "task": "concept_explanation",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"concept_explanation\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nExplicar um conceito com definição, componentes e relação entre eles.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha um conceito cujos componentes estejam explícitos.\\n2. Identifique definição, partes e relação sem recorrer a conhecimento externo.\\n3. Organize a explicação do geral para o específico.\\n4. Revise a precisão dos componentes e dos termos técnicos.\\n\\nAutoverificação antes de responder\\n- A explicação é autossuficiente e didática.\\n- Nenhum componente ou mecanismo foi inventado para completar a explicação.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nA federação brasileira reúne a União, os estados, o Distrito Federal e os municípios. Cada ente possui competências definidas pela Constituição.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Explique como é composta a federação brasileira.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"A federação brasileira é composta pela União, pelos estados, pelo Distrito Federal e pelos municípios.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:structured_extraction>",
+      "document_id": "<document_id>",
+      "task": "structured_extraction",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"structured_extraction\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nExtrair dados em uma estrutura compacta, estável e declarada.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha campos simples com valores explícitos.\\n2. Defina nomes de campos naturais em português.\\n3. Extraia os valores sem normalizações que alterem o conteúdo factual.\\n4. Use uma única linha com pares Campo = valor separados por ponto e vírgula e exija explicitamente esse formato na instrução.\\n5. Não solicite JSON, YAML, código, comentários, quebras de linha ou outra estrutura aninhada.\\n\\nAutoverificação antes de responder\\n- A saída contém somente a estrutura pedida.\\n- O JSON contém exatamente os campos solicitados.\\n- Cada par contém exatamente um sinal de igual e pares consecutivos são separados por ;.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Extraia as capitais no formato Campo = valor, separando os pares com ponto e vírgula.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"Capital atual = Brasília; Primeira capital = Salvador\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:fact_checking>",
+      "document_id": "<document_id>",
+      "task": "fact_checking",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"fact_checking\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nVerificar uma afirmação factual e apresentar uma conclusão clara.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Selecione uma afirmação que possa ser confirmada ou refutada diretamente.\\n2. Localize o trecho decisivo antes de formular a tarefa.\\n3. Compare sujeito, relação, valor e qualificadores da afirmação.\\n4. Dê o veredito e uma justificativa curta sem mencionar a fonte oculta.\\n\\nAutoverificação antes de responder\\n- O veredito responde diretamente à afirmação apresentada.\\n- A justificativa não acrescenta fatos nem usa rótulos em outro idioma.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Verifique a afirmação apresentada.\\\",\\n  \\\"input\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"output\\\": \\\"Verdadeiro: Brasília é a capital federal do Brasil.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:taxonomy>",
+      "document_id": "<document_id>",
+      "task": "taxonomy",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"taxonomy\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nOrganizar entidades em categorias coerentes e sustentadas pela fonte.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha entidades que compartilhem uma dimensão classificatória.\\n2. Defina categorias mutuamente compreensíveis e no mesmo nível de abstração.\\n3. Associe cada entidade a uma categoria usando apenas propriedades explícitas.\\n4. Apresente a taxonomia em português, com categorias e itens claramente associados.\\n\\nAutoverificação antes de responder\\n- Nenhuma entidade aparece em categoria sem suporte.\\n- Os nomes das categorias e entidades são naturais em português.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nO samba é reconhecido como um gênero musical brasileiro. O frevo é uma manifestação cultural associada a Pernambuco. O carimbó é uma tradição musical do Pará.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Organize samba, frevo e carimbó por tipo e associação regional explícita.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"Gênero musical brasileiro: samba\\\\nManifestação de Pernambuco: frevo\\\\nTradição musical do Pará: carimbó\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:short_answer>",
+      "document_id": "<document_id>",
+      "task": "short_answer",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"short_answer\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma pergunta factual cuja resposta correta seja curta e inequívoca.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha primeiro um nome, número ou expressão curta presente na fonte.\\n2. Formule uma pergunta que tenha uma única resposta curta.\\n3. Remova pistas desnecessárias e ambiguidades.\\n4. Responda sem explicação adicional.\\n\\nAutoverificação antes de responder\\n- A resposta é curta, direta e suficiente.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Qual foi a primeira capital do Brasil?\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"Salvador.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:didactic_explanation>",
+      "document_id": "<document_id>",
+      "task": "didactic_explanation",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"didactic_explanation\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma explicação pedagógica adequada à dificuldade solicitada e integralmente fundamentada.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Identifique o conceito central e os conhecimentos mínimos necessários.\\n2. Ordene os componentes do simples para o composto.\\n3. Use linguagem clara e conexões explicitamente sustentadas.\\n4. Finalize a explicação sem prometer etapas ou exemplos que não serão entregues.\\n\\nAutoverificação antes de responder\\n- A resposta está completa e não termina em introdução ou dois-pontos.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nA federação brasileira reúne a União, os estados, o Distrito Federal e os municípios. Cada ente possui competências definidas pela Constituição.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Explique de forma introdutória quais entes compõem a federação brasileira.\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"A federação brasileira reúne quatro tipos de entes: a União, os estados, o Distrito Federal e os municípios.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "GenericResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "GenericResponse",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/GenericResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/GenericResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:reasoning>",
+      "document_id": "<document_id>",
+      "task": "reasoning",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Esta é a única task que permite tags de raciocínio.\n- output deve conter exatamente um bloco <think> com raciocínio conciso e\n  verificável, seguido de uma resposta final autossuficiente.\n- O conteúdo de <think> é uma justificativa didática pública de uma a três\n  frases, baseada no conteúdo da fonte, e não uma transcrição de raciocínio privado.\n  Escreva essa justificativa explicitamente; não a omita nem deixe a tag vazia.\n- Use tags somente em output, nunca em system, instruction ou input.\n- Use exatamente esta estrutura:\n  \"<think>\nEtapas necessárias do raciocínio.\n</think>\n\nResposta final.\"\n- As quebras de linha mostradas nessa estrutura são obrigatórias: <think> e\n  </think> devem ocupar linhas próprias, seguidas por exatamente uma linha em\n  branco antes da resposta final.\n- Não mencione a fonte oculta dentro nem fora do bloco.\n- Prefira temas brasileiros cultural e praticamente relevantes quando houver\n  suporte: cultura, história, geografia, cidadania, serviços públicos, ciência,\n  educação financeira e problemas quantitativos cotidianos."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"reasoning\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma tarefa não trivial com raciocínio conciso, verificável e totalmente sustentado.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha uma conclusão que exija combinar ou ordenar pelo menos dois fatos.\\n2. Prefira uma conclusão qualitativa, como ordem, compatibilidade ou relação; não peça intervalos, somas ou outros resultados numéricos derivados.\\n3. Resolva a tarefa internamente e elimine qualquer passo dependente de conhecimento externo.\\n4. No output, escreva um único bloco <think> com os passos necessários e depois a resposta final autossuficiente.\\n\\nAutoverificação antes de responder\\n- O bloco usa exatamente <think>, linha própria de fechamento e uma linha em branco.\\n- Os passos da justificativa conduzem à resposta final.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nEm 1500, a expedição de Pedro Álvares Cabral chegou ao território brasileiro. Em 1822, o Brasil declarou sua independência. Em 1889, foi proclamada a República. Em 1988, foi promulgada a atual Constituição.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"instruction\\\": \\\"Qual ocorreu primeiro: a independência do Brasil ou a Proclamação da República?\\\",\\n  \\\"input\\\": \\\"\\\",\\n  \\\"output\\\": \\\"<think>\\\\nA independência está datada em 1822, enquanto a Proclamação da República está datada em 1889. Portanto, a independência ocorreu antes.\\\\n</think>\\\\n\\\\nA independência do Brasil ocorreu primeiro.\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "ReasoningResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "instruction": {
+                "minLength": 1,
+                "title": "Instruction",
+                "type": "string"
+              },
+              "input": {
+                "title": "Input",
+                "type": "string"
+              },
+              "output": {
+                "minLength": 1,
+                "pattern": "^<think>\\n[\\s\\S]+\\n</think>\\n\\n[\\s\\S]+$",
+                "title": "Output",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "instruction",
+              "input",
+              "output"
+            ],
+            "title": "ReasoningResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/ReasoningResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/ReasoningResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:multiple_choice_exact>",
+      "document_id": "<document_id>",
+      "task": "multiple_choice_exact",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"multiple_choice_exact\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar quatro alternativas factuais A–D, com uma única opção que satisfaça uma relação concreta.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Defina primeiro a relação perguntada e identifique a resposta correta.\\n2. Selecione quatro entidades reais da mesma categoria.\\n3. Confirme que somente uma entidade satisfaz a relação e marque apenas ela com is_correct=true.\\n4. Monte labels A–D em ordem e use somente a letra correta em answer.\\n\\nAutoverificação antes de responder\\n- As quatro alternativas são únicas e verdadeiras isoladamente.\\n- answer é exatamente A, B, C ou D, sem pontuação ou explicação.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"question\\\": \\\"Qual cidade é a atual capital federal do Brasil?\\\",\\n  \\\"choices\\\": [\\n    {\\n      \\\"label\\\": \\\"A\\\",\\n      \\\"text\\\": \\\"Brasília\\\",\\n      \\\"is_correct\\\": true\\n    },\\n    {\\n      \\\"label\\\": \\\"B\\\",\\n      \\\"text\\\": \\\"Salvador\\\",\\n      \\\"is_correct\\\": false\\n    },\\n    {\\n      \\\"label\\\": \\\"C\\\",\\n      \\\"text\\\": \\\"Rio de Janeiro\\\",\\n      \\\"is_correct\\\": false\\n    },\\n    {\\n      \\\"label\\\": \\\"D\\\",\\n      \\\"text\\\": \\\"Manaus\\\",\\n      \\\"is_correct\\\": false\\n    }\\n  ],\\n  \\\"answer\\\": \\\"A\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "Choice": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ],
+                "title": "Label",
+                "type": "string"
+              },
+              "text": {
+                "minLength": 1,
+                "title": "Text",
+                "type": "string"
+              },
+              "is_correct": {
+                "title": "Is Correct",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "label",
+              "text",
+              "is_correct"
+            ],
+            "title": "Choice",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "MultipleChoiceResponse_Choice_": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "question": {
+                "minLength": 1,
+                "title": "Question",
+                "type": "string"
+              },
+              "choices": {
+                "items": {
+                  "$ref": "#/$defs/Choice"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "title": "Choices",
+                "type": "array"
+              },
+              "answer": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "question",
+              "choices",
+              "answer"
+            ],
+            "title": "MultipleChoiceResponse[Choice]",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/MultipleChoiceResponse_Choice_"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/MultipleChoiceResponse_Choice_"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:binary_qa_exact>",
+      "document_id": "<document_id>",
+      "task": "binary_qa_exact",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"binary_qa_exact\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma passagem visível e uma pergunta binária respondida exatamente com Sim ou Não.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Selecione uma passagem literal que contenha o fato decisivo.\\n2. Formule uma pergunta verificável apenas com essa passagem.\\n3. Determine se a relação perguntada está afirmada ou negada.\\n4. Inclua a passagem como texto simples e serialize somente Sim ou Não em answer.\\n\\nAutoverificação antes de responder\\n- A passagem ficará visível ao usuário e contém suporte suficiente.\\n- answer possui capitalização exata e nenhum caractere adicional.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"passage\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"question\\\": \\\"Brasília é a capital federal do Brasil?\\\",\\n  \\\"answer\\\": \\\"Sim\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "VisibleBinaryQAResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "passage": {
+                "minLength": 1,
+                "title": "Passage",
+                "type": "string"
+              },
+              "question": {
+                "minLength": 1,
+                "title": "Question",
+                "type": "string"
+              },
+              "answer": {
+                "enum": [
+                  "Sim",
+                  "Não"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "passage",
+              "question",
+              "answer"
+            ],
+            "title": "VisibleBinaryQAResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/VisibleBinaryQAResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/VisibleBinaryQAResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:textual_entailment>",
+      "document_id": "<document_id>",
+      "task": "textual_entailment",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"textual_entailment\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma premissa visível e uma hipótese controlada para classificar sua relação lógica.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Copie uma premissa literal e identifique exatamente o que ela implica.\\n2. Construa uma hipótese implicada, contradita ou não decidida pela premissa.\\n3. Teste as três classes antes de selecionar uma.\\n4. Use somente Implicação, Contradição ou Nenhuma em answer.\\n\\nAutoverificação antes de responder\\n- Uma hipótese falsa permanece apenas como estímulo do usuário.\\n- Hipótese idêntica à premissa recebe necessariamente Implicação.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"premise\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"hypothesis\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"answer\\\": \\\"Implicação\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "VisibleTextualEntailmentResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "premise": {
+                "minLength": 1,
+                "title": "Premise",
+                "type": "string"
+              },
+              "hypothesis": {
+                "minLength": 1,
+                "title": "Hypothesis",
+                "type": "string"
+              },
+              "answer": {
+                "enum": [
+                  "Implicação",
+                  "Contradição",
+                  "Nenhuma"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "premise",
+              "hypothesis",
+              "answer"
+            ],
+            "title": "VisibleTextualEntailmentResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/VisibleTextualEntailmentResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/VisibleTextualEntailmentResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:semantic_similarity>",
+      "document_id": "<document_id>",
+      "task": "semantic_similarity",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"semantic_similarity\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nAvaliar duas sentenças pela rubrica semântica de 1 a 5.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Selecione duas sentenças para comparar.\\n2. Compare tema, fatos compartilhados e diferenças relevantes.\\n3. Aplique a rubrica inteira, sem usar apenas sobreposição lexical.\\n4. Copie as sentenças exatamente e serialize somente o número escolhido.\\n\\nAutoverificação antes de responder\\n- Sentenças idênticas recebem 5; answer é somente 1, 2, 3, 4 ou 5.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"sentence_1\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"sentence_2\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"answer\\\": \\\"5\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "SemanticSimilarityResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "sentence_1": {
+                "minLength": 1,
+                "title": "Sentence 1",
+                "type": "string"
+              },
+              "sentence_2": {
+                "minLength": 1,
+                "title": "Sentence 2",
+                "type": "string"
+              },
+              "answer": {
+                "enum": [
+                  "1",
+                  "2",
+                  "3",
+                  "4",
+                  "5"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "sentence_1",
+              "sentence_2",
+              "answer"
+            ],
+            "title": "SemanticSimilarityResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/SemanticSimilarityResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/SemanticSimilarityResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:extractive_qa>",
+      "document_id": "<document_id>",
+      "task": "extractive_qa",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"extractive_qa\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma pergunta respondida por um span literal, contíguo e não vazio da passagem visível.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha primeiro um span curto que será a resposta.\\n2. Selecione uma passagem literal que contenha esse span sem modificações.\\n3. Formule uma pergunta cuja resposta seja exatamente o span escolhido.\\n4. Verifique caractere por caractere a condição answer in passage.quote.\\n\\nAutoverificação antes de responder\\n- A resposta não combina spans separados e não inclui explicação.\\n- passage possui section_id, start, end e quote corretos.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"passage\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"question\\\": \\\"Qual cidade é a capital federal do Brasil?\\\",\\n  \\\"answer\\\": \\\"Brasília\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "VisibleExtractiveQAResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "passage": {
+                "minLength": 1,
+                "title": "Passage",
+                "type": "string"
+              },
+              "question": {
+                "minLength": 1,
+                "title": "Question",
+                "type": "string"
+              },
+              "answer": {
+                "minLength": 1,
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "passage",
+              "question",
+              "answer"
+            ],
+            "title": "VisibleExtractiveQAResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/VisibleExtractiveQAResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/VisibleExtractiveQAResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:causal_multiple_choice>",
+      "document_id": "<document_id>",
+      "task": "causal_multiple_choice",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"causal_multiple_choice\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar quatro alternativas A–D para uma relação causal explicitamente afirmada.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Localize na fonte uma relação explícita de causa e efeito.\\n2. Se nenhuma frase contiver um desses marcadores, retorne applicable=false; depois de, após, quando e em seguida nunca bastam.\\n3. Identifique a causa e o efeito exatos.\\n4. Escolha a alternativa correta e três fatos reais sem a relação causal perguntada.\\n5. Serialize somente a letra correta em answer.\\n\\nAutoverificação antes de responder\\n- A alternativa correta identifica a causa ou o efeito pedido.\\n- A pergunta não transforma depois de, após, quando ou em seguida em causalidade.\\n- Há exatamente uma opção correta e answer é somente A, B, C ou D.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nA transferência da capital para Brasília levou à interiorização administrativa. A Constituição de 1988 ampliou direitos civis. A abolição da escravidão ocorreu em 1888. A Proclamação da República ocorreu em 1889.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"question\\\": \\\"Qual resultado foi explicitamente causado pela transferência da capital para Brasília?\\\",\\n  \\\"choices\\\": [\\n    {\\n      \\\"label\\\": \\\"A\\\",\\n      \\\"text\\\": \\\"interiorização administrativa\\\",\\n      \\\"is_correct\\\": true\\n    },\\n    {\\n      \\\"label\\\": \\\"B\\\",\\n      \\\"text\\\": \\\"direitos civis\\\",\\n      \\\"is_correct\\\": false\\n    },\\n    {\\n      \\\"label\\\": \\\"C\\\",\\n      \\\"text\\\": \\\"abolição da escravidão\\\",\\n      \\\"is_correct\\\": false\\n    },\\n    {\\n      \\\"label\\\": \\\"D\\\",\\n      \\\"text\\\": \\\"Proclamação da República\\\",\\n      \\\"is_correct\\\": false\\n    }\\n  ],\\n  \\\"answer\\\": \\\"A\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "Choice": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ],
+                "title": "Label",
+                "type": "string"
+              },
+              "text": {
+                "minLength": 1,
+                "title": "Text",
+                "type": "string"
+              },
+              "is_correct": {
+                "title": "Is Correct",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "label",
+              "text",
+              "is_correct"
+            ],
+            "title": "Choice",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "MultipleChoiceResponse_Choice_": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "question": {
+                "minLength": 1,
+                "title": "Question",
+                "type": "string"
+              },
+              "choices": {
+                "items": {
+                  "$ref": "#/$defs/Choice"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "title": "Choices",
+                "type": "array"
+              },
+              "answer": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "question",
+              "choices",
+              "answer"
+            ],
+            "title": "MultipleChoiceResponse[Choice]",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/MultipleChoiceResponse_Choice_"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/MultipleChoiceResponse_Choice_"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:brazilian_cultural_choice>",
+      "document_id": "<document_id>",
+      "task": "brazilian_cultural_choice",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"brazilian_cultural_choice\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar cinco alternativas A–E sobre conteúdo inequivocamente brasileiro e uma relação concreta.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Confirme que a fonte trata do Brasil, não apenas que está escrita em português.\\n2. Defina uma relação cultural, histórica, geográfica ou cívica com resposta única.\\n3. Selecione cinco opções reais da mesma categoria.\\n4. Marque uma única correta e serialize somente a letra.\\n\\nAutoverificação antes de responder\\n- Todas as opções são fatos sustentados e apenas uma responde ao alvo nomeado.\\n- A pergunta trata de um aspecto identificável da cultura brasileira.\\n- Há labels A–E e answer contém somente uma dessas letras.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nNo Brasil, o samba é reconhecido como símbolo nacional. O frevo tem forte associação com Pernambuco. O carimbó é tradicional no Pará. O fandango está presente no litoral do Paraná. O maracatu possui raízes históricas em Pernambuco.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"question\\\": \\\"Qual manifestação é reconhecida como símbolo nacional do Brasil?\\\",\\n  \\\"choices\\\": [\\n    {\\n      \\\"label\\\": \\\"A\\\",\\n      \\\"text\\\": \\\"samba\\\",\\n      \\\"is_correct\\\": true\\n    },\\n    {\\n      \\\"label\\\": \\\"B\\\",\\n      \\\"text\\\": \\\"frevo\\\",\\n      \\\"is_correct\\\": false\\n    },\\n    {\\n      \\\"label\\\": \\\"C\\\",\\n      \\\"text\\\": \\\"carimbó\\\",\\n      \\\"is_correct\\\": false\\n    },\\n    {\\n      \\\"label\\\": \\\"D\\\",\\n      \\\"text\\\": \\\"fandango\\\",\\n      \\\"is_correct\\\": false\\n    },\\n    {\\n      \\\"label\\\": \\\"E\\\",\\n      \\\"text\\\": \\\"maracatu\\\",\\n      \\\"is_correct\\\": false\\n    }\\n  ],\\n  \\\"answer\\\": \\\"A\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "BrazilianCulturalChoiceResponse_Choice_": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "question": {
+                "minLength": 1,
+                "title": "Question",
+                "type": "string"
+              },
+              "choices": {
+                "items": {
+                  "$ref": "#/$defs/Choice"
+                },
+                "maxItems": 5,
+                "minItems": 5,
+                "title": "Choices",
+                "type": "array"
+              },
+              "answer": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "question",
+              "choices",
+              "answer"
+            ],
+            "title": "BrazilianCulturalChoiceResponse[Choice]",
+            "type": "object"
+          },
+          "Choice": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ],
+                "title": "Label",
+                "type": "string"
+              },
+              "text": {
+                "minLength": 1,
+                "title": "Text",
+                "type": "string"
+              },
+              "is_correct": {
+                "title": "Is Correct",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "label",
+              "text",
+              "is_correct"
+            ],
+            "title": "Choice",
+            "type": "object"
+          },
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/BrazilianCulturalChoiceResponse_Choice_"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/BrazilianCulturalChoiceResponse_Choice_"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:fact_verification_exact>",
+      "document_id": "<document_id>",
+      "task": "fact_verification_exact",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"fact_verification_exact\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar um contexto visível e uma afirmação para classificação exata em Verdadeiro, Falso ou Nenhum.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Copie um contexto literal com informação suficiente.\\n2. Formule uma afirmação implicada, contradita ou não decidida pelo contexto.\\n3. Teste explicitamente as três relações sem usar conhecimento externo.\\n4. Serialize somente o rótulo exato correspondente.\\n\\nAutoverificação antes de responder\\n- Afirmação idêntica ao contexto recebe Verdadeiro.\\n- answer é exatamente Verdadeiro, Falso ou Nenhum.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nBrasília é a capital federal do Brasil. Salvador foi a primeira capital do Brasil. O Rio de Janeiro foi capital antes de Brasília. Manaus é a capital do Amazonas.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"context\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"claim\\\": \\\"Brasília é a capital federal do Brasil.\\\",\\n  \\\"answer\\\": \\\"Verdadeiro\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "VisibleFactVerificationResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "context": {
+                "minLength": 1,
+                "title": "Context",
+                "type": "string"
+              },
+              "claim": {
+                "minLength": 1,
+                "title": "Claim",
+                "type": "string"
+              },
+              "answer": {
+                "enum": [
+                  "Verdadeiro",
+                  "Falso",
+                  "Nenhum"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "context",
+              "claim",
+              "answer"
+            ],
+            "title": "VisibleFactVerificationResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/VisibleFactVerificationResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/VisibleFactVerificationResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:sentiment_exact>",
+      "document_id": "<document_id>",
+      "task": "sentiment_exact",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"sentiment_exact\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nClassificar a polaridade explicitamente expressa como positiva, neutra ou negativa.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Selecione um texto literal e procure linguagem avaliativa explícita.\\n2. Diferencie polaridade expressa de emoção inferida apenas pelo assunto.\\n3. Determine se sinais positivos e negativos coexistem ou estão ausentes.\\n4. Serialize somente o rótulo em minúsculas.\\n\\nAutoverificação antes de responder\\n- positiva ou negativa possui marcador avaliativo correspondente.\\n- answer é exatamente positiva, neutra ou negativa, sem pontuação.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nA exposição recebeu avaliação excelente do público. A segunda mostra foi descrita de forma neutra no relatório.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"text\\\": \\\"A exposição recebeu avaliação excelente do público.\\\",\\n  \\\"answer\\\": \\\"positiva\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "SentimentResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "text": {
+                "minLength": 1,
+                "title": "Text",
+                "type": "string"
+              },
+              "answer": {
+                "enum": [
+                  "positiva",
+                  "neutra",
+                  "negativa"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "text",
+              "answer"
+            ],
+            "title": "SentimentResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/SentimentResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/SentimentResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    },
+    {
+      "request_id": null,
+      "seed": null,
+      "slot_id": "<slot_id:intent_classification>",
+      "document_id": "<document_id>",
+      "task": "intent_classification",
+      "difficulty": "medium",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Você cria um único exemplo de alta qualidade para fine-tuning supervisionado a\npartir de uma fonte oculta. Retorne somente JSON compatível com o schema.\n\nRequisitos:\n- Use apenas informações sustentadas por source_excerpt.\n- Produza conteúdo natural em português do Brasil.\n- Crie formulações originais; não copie perguntas nem respostas do PoETa ou de\n  qualquer benchmark.\n- O campo system deve definir o comportamento do assistente sem revelar a\n  resposta nem a fonte oculta.\n- Nunca faça referência deíctica à fonte oculta. Não escreva \"segundo o texto\n  fornecido\", \"com base no documento\", \"no trecho acima\" ou equivalentes.\n- Comece instruction ou question diretamente pelo verbo ou pela pergunta\n  substantiva. Não use preâmbulos como \"com base no texto\". No campo system,\n  descreva somente o comportamento permanente do assistente; não mencione\n  texto, documento, contexto, trecho, passagem, artigo, material ou fonte.\n- Quando o schema pedir passage, context ou premise, copie um trecho da fonte\n  como texto simples para esse campo. Esse trecho será exibido ao usuário.\n- Nos campos exibidos ao usuário, use rótulos naturais em português e mantenha\n  fora do exemplo os cabeçalhos e metadados técnicos da geração.\n- Execute internamente o procedimento de task_guidance antes de montar a\n  resposta. Não serialize as etapas internas e não crie campos analysis,\n  reasoning, checklist, rationale, scratchpad ou equivalentes.\n- Se a fonte não sustentar integralmente a task, retorne somente a variante\n  applicable=false com reason=\"insufficient_source_support\".\n- Se a task for aplicável, retorne a variante applicable=true completa.\n- Não use <think> nem </think> em nenhum campo.\n- Respostas exatas não podem conter espaços externos, pontuação, prefixos,\n  explicações ou texto adicional."
+        },
+        {
+          "role": "user",
+          "content": "{\"source_excerpt\": \"[section_id=0]\\n<conteúdo da seção do documento>\", \"document_id\": \"<document_id>\", \"title\": \"<título do documento>\", \"context_truncated\": false, \"task\": \"intent_classification\", \"language\": \"pt-BR\", \"difficulty\": \"medium\", \"task_guidance\": \"Objetivo\\nCriar uma solicitação natural e classificá-la em uma das 18 intenções permitidas.\\n\\nProcedimento interno — não serialize estas etapas\\n1. Escolha primeiro a classe mais específica compatível com o tema sustentado.\\n2. Redija uma solicitação original que contenha um sinal inequívoco dessa intenção.\\n3. Compare com as outras 17 classes e use geral somente se nenhuma específica couber.\\n4. Serialize somente o rótulo exato em answer.\\n\\nAutoverificação antes de responder\\n- A solicitação expressa a ação correspondente à classe escolhida.\\n- answer corresponde exatamente a um item do enum, inclusive acentos e barras.\\n\\nExemplo demonstrativo — não copie conteúdo ou respostas\\nFonte demonstrativa isolada:\\n[section_id=demo]\\nO samba é reconhecido como um gênero musical brasileiro. O frevo é uma manifestação cultural associada a Pernambuco. O carimbó é uma tradição musical do Pará.\\n\\nResposta JSON completa do exemplo:\\n{\\n  \\\"applicable\\\": true,\\n  \\\"system\\\": \\\"Você é um assistente prestativo, preciso e objetivo.\\\",\\n  \\\"risk\\\": \\\"low\\\",\\n  \\\"utterance\\\": \\\"Toque uma música de samba.\\\",\\n  \\\"answer\\\": \\\"música\\\"\\n}\"}"
+        }
+      ],
+      "response_schema": {
+        "$defs": {
+          "InapplicableResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": false,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "reason": {
+                "const": "insufficient_source_support",
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "reason"
+            ],
+            "title": "InapplicableResponse",
+            "type": "object"
+          },
+          "IntentClassificationResponse": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable": {
+                "const": true,
+                "title": "Applicable",
+                "type": "boolean"
+              },
+              "system": {
+                "minLength": 1,
+                "title": "System",
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "title": "Risk",
+                "type": "string"
+              },
+              "utterance": {
+                "minLength": 1,
+                "title": "Utterance",
+                "type": "string"
+              },
+              "answer": {
+                "enum": [
+                  "geral",
+                  "data/hora",
+                  "recomendação",
+                  "entrega",
+                  "áudio",
+                  "calendário",
+                  "transporte",
+                  "listas",
+                  "clima",
+                  "IoT",
+                  "tocar/jogar",
+                  "culinária",
+                  "social",
+                  "email",
+                  "perguntas e respostas",
+                  "alarme",
+                  "notícias",
+                  "música"
+                ],
+                "title": "Answer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "applicable",
+              "system",
+              "risk",
+              "utterance",
+              "answer"
+            ],
+            "title": "IntentClassificationResponse",
+            "type": "object"
+          }
+        },
+        "discriminator": {
+          "mapping": {
+            "False": "#/$defs/InapplicableResponse",
+            "True": "#/$defs/IntentClassificationResponse"
+          },
+          "propertyName": "applicable"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/InapplicableResponse"
+          },
+          {
+            "$ref": "#/$defs/IntentClassificationResponse"
+          }
+        ]
+      },
+      "max_output_tokens": 4096,
+      "metadata": {
+        "context_truncated": false,
+        "require_evidence": false
+      }
+    }
+  ]
+}

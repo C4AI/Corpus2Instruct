@@ -1,0 +1,26 @@
+{
+  "description": "Fixture fictícia: conversa que o CutIA recebe no treino para procedural_qa.",
+  "task": "procedural_qa",
+  "variant": "padrao",
+  "envelope": {
+    "applicable": true,
+    "risk": "low",
+    "passage": "A renovação do cartão começa com a apresentação de um documento de identidade. Em seguida, a pessoa confirma o endereço. Quem mudou de endereço também apresenta um comprovante.",
+    "question": "Como renovar o cartão e o que levar se o endereço mudou?",
+    "answer": "Apresente o documento de identidade e confirme o endereço. Se ele mudou, apresente também um comprovante."
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Responda em português brasileiro."
+    },
+    {
+      "role": "user",
+      "content": "A renovação do cartão começa com a apresentação de um documento de identidade. Em seguida, a pessoa confirma o endereço. Quem mudou de endereço também apresenta um comprovante.\n\nComo renovar o cartão e o que levar se o endereço mudou?"
+    },
+    {
+      "role": "assistant",
+      "content": "Apresente o documento de identidade e confirme o endereço. Se ele mudou, apresente também um comprovante."
+    }
+  ]
+}

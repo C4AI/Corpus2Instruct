@@ -1198,6 +1198,10 @@ def exact_output_issue(task: str, output: str) -> str | None:
 
 def candidate_contract_reference_values(candidate: SFTCandidate) -> list[str]:
     contract = candidate.metadata.get("task_contract")
+    if candidate.metadata.get("recipe") == "assigned-v1" and isinstance(contract, dict):
+        # Visible stimuli may be named naturally ("o trecho acima"); only
+        # generator-written text without a visible stimulus is checked.
+        return [str(value) for value in contract.get("reference_values") or []]
     if candidate.task in EXACT_TASK_NAMES and isinstance(contract, dict):
         values = contract.get("reference_values")
         if isinstance(values, list) and all(isinstance(value, str) for value in values):

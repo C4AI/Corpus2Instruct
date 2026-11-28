@@ -704,26 +704,51 @@ class FakeBackend:
                 if isinstance(invalid_limits, dict)
                 else 0
             )
+            scripted = self.config.params.get("scripted_responses") or {}
+            sequence = (
+                scripted.get(f"{request.document_id}:{request.task}")
+                if isinstance(scripted, dict)
+                else None
+            )
             if call <= invalid_limit:
                 payload = {"applicable": True}
+            elif sequence:
+                # Scripted envelopes per document-task pair, one per call; the
+                # last one repeats for later calls.
+                payload = dict(sequence[min(call, len(sequence)) - 1])
             elif request.task in set(self.config.params.get("inapplicable_tasks") or []):
                 payload = {
                     "applicable": False,
                     "reason": "insufficient_source_support",
                 }
+            elif request.metadata.get("recipe") == "assigned-v1":
+                from sft_dataset_creator.assigned.fake import fake_assigned_payload
+
+                payload = fake_assigned_payload(request)
             else:
                 payload = _fake_task_payload(request)
                 if request.metadata.get("require_evidence") is False:
                     payload = without_evidence_payload(payload)
         return BackendResponse(payload=payload, backend="fake", model=self.model)
 
+    def _log_request(self, request: GenerationRequest) -> None:
+        """Append the request exactly as the backend received it (tests, audits)."""
+
+        path = self.config.params.get("request_log_path")
+        if not path:
+            return
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(request.model_dump_json() + "\n")
+
     def generate_json(self, request: GenerationRequest) -> BackendResponse:
+        self._log_request(request)
         delay = self._delay(request)
         if delay:
             time.sleep(delay)
         return self._response(request)
 
     async def async_generate_json(self, request: GenerationRequest) -> BackendResponse:
+        self._log_request(request)
         delay = self._delay(request)
         if delay:
             await asyncio.sleep(delay)

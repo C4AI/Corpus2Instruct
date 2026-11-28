@@ -4,11 +4,10 @@ from pathlib import Path
 from typing import Sequence
 
 from sft_dataset_creator.config import load_config
-from sft_dataset_creator.engine import LegacyDocumentStore, SQLiteDocumentStore
+from sft_dataset_creator.engine import LegacyDocumentStore, SQLiteDocumentStore, task_recipe
 from sft_dataset_creator.models import BackendResponse, GenerationRequest
 from sft_dataset_creator.planner import load_plan
-from sft_dataset_creator.registry import create
-from sft_dataset_creator.state import RunState
+from sft_dataset_creator.state import RunState, slot_from_row
 from sft_dataset_creator.task_contracts import InapplicableTaskResult
 
 
@@ -34,7 +33,8 @@ def revalidate_stored_responses(
         else:
             documents = LegacyDocumentStore(plan.corpus_snapshot)
         rows = state.connection.execute(
-            "SELECT a.*, s.task, s.difficulty FROM attempts a "
+            "SELECT a.*, s.task, s.difficulty, s.ordinal, s.chunk_id, s.variant, "
+            "s.metadata_json, s.id AS slot_row_id FROM attempts a "
             "JOIN slots s ON s.id = a.slot_id "
             "WHERE s.status = 'pending' AND a.status IN ('error', 'reject') "
             "AND a.response_json IS NOT NULL ORDER BY s.ordinal, a.attempt_no"
@@ -45,7 +45,21 @@ def revalidate_stored_responses(
                 continue
             response = BackendResponse.model_validate_json(row["response_json"])
             document = documents.get(str(row["document_id"]))
-            recipe = create("tasks", task, {"name": task, "require_evidence": plan.require_evidence})
+            recipe = task_recipe(task, plan=plan, config=config)
+            extra = {}
+            if getattr(recipe, "accepts_slot", False):
+                extra["slot"] = slot_from_row(
+                    {
+                        "id": row["slot_row_id"],
+                        "document_id": row["document_id"],
+                        "task": task,
+                        "difficulty": row["difficulty"],
+                        "ordinal": row["ordinal"],
+                        "chunk_id": row["chunk_id"],
+                        "variant": row["variant"],
+                        "metadata_json": row["metadata_json"],
+                    }
+                )
             try:
                 parsed = recipe.candidate_from_response(
                     response,
@@ -54,6 +68,7 @@ def revalidate_stored_responses(
                     attempt=int(row["attempt_no"]),
                     generator=str(row["backend"] or config.generation.plugin),
                     model=str(row["model"] or config.generation.model),
+                    **extra,
                 )
             except Exception:
                 continue

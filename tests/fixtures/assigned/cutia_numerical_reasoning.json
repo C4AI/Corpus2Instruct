@@ -1,0 +1,31 @@
+{
+  "description": "Fixture fictícia: conversa que o CutIA recebe no treino para numerical_reasoning.",
+  "task": "numerical_reasoning",
+  "variant": "operacao=variacao_percentual",
+  "envelope": {
+    "applicable": true,
+    "risk": "low",
+    "statement": "A Biblioteca do Cedro registrou 120 empréstimos em abril e 150 em maio. Qual foi o aumento percentual de abril para maio?",
+    "operation": {
+      "operacao": "variacao_percentual",
+      "valor_a": 120,
+      "valor_b": 150,
+      "unidade": "",
+      "casas_decimais": 0
+    }
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Responda em português brasileiro."
+    },
+    {
+      "role": "user",
+      "content": "A Biblioteca do Cedro registrou 120 empréstimos em abril e 150 em maio. Qual foi o aumento percentual de abril para maio? Responda apenas com a porcentagem."
+    },
+    {
+      "role": "assistant",
+      "content": "25%"
+    }
+  ]
+}

@@ -35,7 +35,9 @@ CREATE TABLE IF NOT EXISTS slots (
     status TEXT NOT NULL DEFAULT 'pending',
     attempt_count INTEGER NOT NULL DEFAULT 0,
     accepted_candidate TEXT,
-    skip_reason TEXT
+    skip_reason TEXT,
+    variant TEXT,
+    metadata_json TEXT
 );
 CREATE TABLE IF NOT EXISTS attempts (
     candidate_id TEXT PRIMARY KEY,
@@ -66,6 +68,9 @@ CREATE TABLE IF NOT EXISTS attempts (
     dispatched INTEGER NOT NULL DEFAULT 0,
     backend_result_received INTEGER NOT NULL DEFAULT 0,
     speculative INTEGER NOT NULL DEFAULT 0,
+    failure_kind TEXT,
+    failure_code TEXT,
+    failure_field TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(slot_id) REFERENCES slots(id)
 );
@@ -144,6 +149,40 @@ CREATE TABLE IF NOT EXISTS remote_batches (
 """
 
 
+def slot_from_row(row: sqlite3.Row | dict) -> PlannedSlot:
+    keys = row.keys()
+    metadata = row["metadata_json"] if "metadata_json" in keys else None
+    return PlannedSlot(
+        id=row["id"],
+        document_id=row["document_id"],
+        task=row["task"],
+        difficulty=row["difficulty"],
+        ordinal=row["ordinal"],
+        chunk_id=row["chunk_id"],
+        variant=row["variant"] if "variant" in keys else None,
+        metadata=json.loads(metadata) if metadata else {},
+    )
+
+
+# Attempt outcomes reported by ``attempt_outcomes``. Their sum equals the
+# number of attempt rows, so rejections, duplicates and transport failures
+# reconcile with the attempted total.
+ATTEMPT_OUTCOMES = (
+    "accepted",
+    "skipped",
+    "format_invalid",
+    "format_rejected",
+    "quality_rejected",
+    "duplicate",
+    "transport_error",
+    "interrupted",
+    "preparation_error",
+    "other_error",
+    "superseded",
+    "in_progress",
+)
+
+
 class RunState:
     def __init__(self, path: str | Path, *, read_only: bool = False) -> None:
         self.path = Path(path)
@@ -184,6 +223,9 @@ class RunState:
             "dispatched": "INTEGER NOT NULL DEFAULT 0",
             "backend_result_received": "INTEGER NOT NULL DEFAULT 0",
             "speculative": "INTEGER NOT NULL DEFAULT 0",
+            "failure_kind": "TEXT",
+            "failure_code": "TEXT",
+            "failure_field": "TEXT",
         }
         with self.connection:
             for name, definition in additions.items():
@@ -194,6 +236,9 @@ class RunState:
                 self.connection.execute("ALTER TABLE slots ADD COLUMN chunk_id TEXT")
             if "skip_reason" not in slot_columns:
                 self.connection.execute("ALTER TABLE slots ADD COLUMN skip_reason TEXT")
+            for name in ("variant", "metadata_json"):
+                if name not in slot_columns:
+                    self.connection.execute(f"ALTER TABLE slots ADD COLUMN {name} TEXT")
             document_columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(documents)")}
             if document_columns and "role" not in document_columns:
                 self.connection.execute("ALTER TABLE documents ADD COLUMN role TEXT NOT NULL DEFAULT 'primary'")
@@ -233,10 +278,20 @@ class RunState:
     def insert_slots(self, slots: list[PlannedSlot]) -> None:
         with self.connection:
             self.connection.executemany(
-                "INSERT OR IGNORE INTO slots(id, document_id, task, difficulty, ordinal, chunk_id) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO slots("
+                "id, document_id, task, difficulty, ordinal, chunk_id, variant, metadata_json"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
-                    (slot.id, slot.document_id, slot.task, slot.difficulty, slot.ordinal, slot.chunk_id)
+                    (
+                        slot.id,
+                        slot.document_id,
+                        slot.task,
+                        slot.difficulty,
+                        slot.ordinal,
+                        slot.chunk_id,
+                        slot.variant,
+                        json.dumps(slot.metadata, ensure_ascii=False) if slot.metadata else None,
+                    )
                     for slot in slots
                 ],
             )
@@ -251,20 +306,7 @@ class RunState:
             "SELECT * FROM slots WHERE status = 'pending' AND attempt_count < ?" + suffix,
             params,
         ).fetchall()
-        return [
-            (
-                PlannedSlot(
-                    id=row["id"],
-                    document_id=row["document_id"],
-                    task=row["task"],
-                    difficulty=row["difficulty"],
-                    ordinal=row["ordinal"],
-                    chunk_id=row["chunk_id"],
-                ),
-                int(row["attempt_count"]) + 1,
-            )
-            for row in rows
-        ]
+        return [(slot_from_row(row), int(row["attempt_count"]) + 1) for row in rows]
 
     def slots(self, limit: int | None = None) -> list[PlannedSlot]:
         suffix = " ORDER BY ordinal"
@@ -273,17 +315,11 @@ class RunState:
             suffix += " LIMIT ?"
             params.append(limit)
         rows = self.connection.execute("SELECT * FROM slots" + suffix, params).fetchall()
-        return [
-            PlannedSlot(
-                id=row["id"],
-                document_id=row["document_id"],
-                task=row["task"],
-                difficulty=row["difficulty"],
-                ordinal=row["ordinal"],
-                chunk_id=row["chunk_id"],
-            )
-            for row in rows
-        ]
+        return [slot_from_row(row) for row in rows]
+
+    def slot(self, slot_id: str) -> PlannedSlot | None:
+        row = self.connection.execute("SELECT * FROM slots WHERE id = ?", (slot_id,)).fetchone()
+        return slot_from_row(row) if row is not None else None
 
     def reserve_attempt(
         self,
@@ -550,6 +586,7 @@ class RunState:
         *,
         error: str = "interrupted inflight request was not replayed",
         request_ids: set[str] | None = None,
+        failure_kind: str = "interrupted",
     ) -> int:
         """Finalize unfinished reservations without replaying their request IDs."""
 
@@ -580,10 +617,10 @@ class RunState:
                 chunk = candidate_ids[start : start + 900]
                 placeholders = ",".join("?" for _ in chunk)
                 updated = self.connection.execute(
-                    f"UPDATE attempts SET status = 'error', error = ? "
+                    f"UPDATE attempts SET status = 'error', error = ?, failure_kind = ? "
                     f"WHERE status IN ('reserved', 'prepared', 'inflight') "
                     f"AND candidate_id IN ({placeholders})",
-                    [error, *chunk],
+                    [error, failure_kind, *chunk],
                 )
                 recovered += int(updated.rowcount)
         return recovered
@@ -614,9 +651,14 @@ class RunState:
         model: str | None = None,
         dispatched: bool = False,
         backend_result_received: bool = False,
+        failure_kind: str | None = None,
+        failure_code: str | None = None,
+        failure_field: str | None = None,
     ) -> None:
         candidate_id = candidate.id if candidate else f"{slot_id}-a{attempt}"
         status = "generated" if candidate else "error"
+        if candidate is not None:
+            failure_kind = failure_code = failure_field = None
         if estimated_cost_microusd is None and request_id is not None:
             existing = self.connection.execute(
                 "SELECT estimated_cost_microusd FROM attempts WHERE request_id = ?",
@@ -631,8 +673,8 @@ class RunState:
                 "response_json, error, request_id, input_tokens, cached_input_tokens, cache_write_tokens, "
                 "output_tokens, reasoning_tokens, estimated_cost_microusd, actual_cost_microusd, "
                 "provider_request_id, billing_mode, remote_batch_id, latency_seconds, backend, model, "
-                "dispatched, backend_result_received"
-                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "dispatched, backend_result_received, failure_kind, failure_code, failure_field"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     candidate_id,
                     slot_id,
@@ -659,6 +701,9 @@ class RunState:
                     model,
                     int(dispatched),
                     int(backend_result_received),
+                    failure_kind,
+                    failure_code,
+                    failure_field,
                 ),
             )
             self.connection.execute(
@@ -820,9 +865,22 @@ class RunState:
 
     def record_evaluation(self, candidate: SFTCandidate, evaluation: EvaluationResult) -> None:
         with self.transaction():
+            failure_kind = None
+            failure_code = None
+            if evaluation.verdict != "accept":
+                failure_kind = str(evaluation.metadata.get("failure_kind") or "quality")
+                failure_code = evaluation.issues[0] if evaluation.issues else None
             self.connection.execute(
-                "UPDATE attempts SET status = ?, evaluation_json = ? WHERE candidate_id = ?",
-                (evaluation.verdict, evaluation.model_dump_json(), candidate.id),
+                "UPDATE attempts SET status = ?, evaluation_json = ?, failure_kind = ?, "
+                "failure_code = ?, failure_field = ? WHERE candidate_id = ?",
+                (
+                    evaluation.verdict,
+                    evaluation.model_dump_json(),
+                    failure_kind,
+                    failure_code,
+                    evaluation.metadata.get("failure_field"),
+                    candidate.id,
+                ),
             )
             if evaluation.verdict == "accept":
                 self.connection.execute(
@@ -1017,6 +1075,77 @@ class RunState:
             "batch_duration_p95_seconds": batch_percentile(0.95),
             "remote_batches_by_status": batches,
         }
+
+    def attempt_outcomes(self) -> dict[str, int]:
+        outcomes = {name: 0 for name in ATTEMPT_OUTCOMES}
+        rows = self.connection.execute(
+            "SELECT status, failure_kind, COUNT(*) count FROM attempts GROUP BY status, failure_kind"
+        ).fetchall()
+        for row in rows:
+            status = str(row["status"])
+            kind = row["failure_kind"]
+            count = int(row["count"])
+            if status == "accept":
+                key = "accepted"
+            elif status == "skipped":
+                key = "skipped"
+            elif status in {"reject", "review"}:
+                key = {"duplicate": "duplicate", "format": "format_rejected"}.get(
+                    str(kind), "quality_rejected"
+                )
+            elif status == "error":
+                key = {
+                    "format": "format_invalid",
+                    "contract": "format_invalid",
+                    "transport": "transport_error",
+                    "interrupted": "interrupted",
+                    "preparation": "preparation_error",
+                }.get(str(kind), "other_error")
+            elif status == "superseded":
+                key = "superseded"
+            else:
+                key = "in_progress"
+            outcomes[key] += count
+        return outcomes
+
+    def failure_codes(self) -> dict[str, int]:
+        rows = self.connection.execute(
+            "SELECT failure_kind, failure_code, failure_field, COUNT(*) count FROM attempts "
+            "WHERE failure_kind IN ('format', 'contract', 'duplicate') "
+            "GROUP BY failure_kind, failure_code, failure_field ORDER BY count DESC"
+        ).fetchall()
+        result: dict[str, int] = {}
+        for row in rows:
+            code = str(row["failure_code"] or row["failure_kind"])
+            field_name = row["failure_field"]
+            key = f"{code}@{field_name}" if field_name else code
+            result[key] = result.get(key, 0) + int(row["count"])
+        return result
+
+    def last_failure_hints(self, slot_ids: set[str]) -> dict[str, str]:
+        """Short indication of the field that failed in each slot's latest attempt."""
+
+        if not slot_ids:
+            return {}
+        hints: dict[str, str] = {}
+        values = sorted(slot_ids)
+        for start in range(0, len(values), 900):
+            chunk = values[start : start + 900]
+            placeholders = ",".join("?" for _ in chunk)
+            rows = self.connection.execute(
+                f"SELECT a.slot_id, a.failure_kind, a.failure_code, a.failure_field FROM attempts a "
+                f"JOIN (SELECT slot_id, MAX(attempt_no) attempt_no FROM attempts "
+                f"WHERE slot_id IN ({placeholders}) GROUP BY slot_id) latest "
+                f"ON latest.slot_id = a.slot_id AND latest.attempt_no = a.attempt_no",
+                chunk,
+            ).fetchall()
+            for row in rows:
+                if row["failure_kind"] not in {"format", "duplicate"}:
+                    continue
+                code = str(row["failure_code"] or row["failure_kind"])
+                field_name = row["failure_field"]
+                hints[str(row["slot_id"])] = f"{field_name}: {code}" if field_name else code
+        return hints
 
     def deficits(self) -> dict[str, int]:
         rows = self.connection.execute(

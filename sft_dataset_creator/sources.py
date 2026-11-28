@@ -118,6 +118,11 @@ class LocalFileSource(MappedSource):
             return
         raise ValueError(f"unsupported local source format: {self.format}")
 
+    def iter_records(self) -> Iterator[dict[str, Any]]:
+        """Raw rows, before field mapping, for readers that validate the row contract."""
+
+        yield from self._records()
+
     def iter_documents(self) -> Iterator[Document]:
         for index, record in enumerate(self._records()):
             yield self.normalize(record, index)
@@ -135,7 +140,7 @@ class HuggingFaceSource(MappedSource):
         self.cache_dir = config.params.get("cache_dir")
         self.revision = config.params.get("revision")
 
-    def iter_documents(self) -> Iterator[Document]:
+    def iter_records(self) -> Iterator[dict[str, Any]]:
         try:
             from datasets import load_dataset
         except ImportError as exc:
@@ -148,8 +153,12 @@ class HuggingFaceSource(MappedSource):
             cache_dir=self.cache_dir,
             revision=self.revision,
         )
-        for index, record in enumerate(dataset):
-            yield self.normalize(dict(record), index)
+        for record in dataset:
+            yield dict(record)
+
+    def iter_documents(self) -> Iterator[Document]:
+        for index, record in enumerate(self.iter_records()):
+            yield self.normalize(record, index)
 
 
 register("sources", "local", lambda config: LocalFileSource(SourceConfig.model_validate(config)))

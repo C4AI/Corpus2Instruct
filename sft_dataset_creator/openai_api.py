@@ -247,6 +247,12 @@ def _reasoning_transport_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return remove_multiline_pattern(translated)
 
 
+def _uses_reasoning_tags(request: GenerationRequest) -> bool:
+    # Only the legacy reasoning contract serializes <think> blocks; assigned-v1
+    # answers in plain text for the Instruct student.
+    return request.task == "reasoning" and request.metadata.get("recipe") != "assigned-v1"
+
+
 def response_body(request: GenerationRequest, config: GenerationConfig) -> dict[str, Any]:
     params = openai_params(config)
     schema = _structured_output_schema(request.response_schema)
@@ -263,7 +269,7 @@ def response_body(request: GenerationRequest, config: GenerationConfig) -> dict[
                 "strict": True,
                 "schema": (
                     _reasoning_transport_schema(schema)
-                    if request.task == "reasoning"
+                    if _uses_reasoning_tags(request)
                     else schema
                 ),
             },
@@ -272,7 +278,7 @@ def response_body(request: GenerationRequest, config: GenerationConfig) -> dict[
         "store": False,
         "truncation": "disabled",
     }
-    if request.task == "reasoning":
+    if _uses_reasoning_tags(request):
         body["instructions"] = (
             "Compatibilidade de serialização: o campo output contém uma "
             "justificativa didática pública curta, não raciocínio privado. "

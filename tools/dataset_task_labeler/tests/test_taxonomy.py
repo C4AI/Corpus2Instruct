@@ -24,15 +24,18 @@ from dataset_task_labeler.taxonomy import (
 )
 
 
-def test_task_names_match_the_generator_contract() -> None:
-    contracts = pytest.importorskip("sft_dataset_creator.task_contracts")
-    assert TASK_NAMES == contracts.CANONICAL_TASK_NAMES
+def test_task_names_match_the_generator_catalog() -> None:
+    catalog = pytest.importorskip("sft_dataset_creator.assigned.catalog")
+    assert TASK_NAMES == catalog.ACTIVE_TASKS
+    # Historical tasks now hosted as variants must not reappear as labels.
+    assert not set(catalog.TASK_ALIASES) & set(TASK_NAMES)
     assert [rubric.name for rubric in RUBRICS] == list(TASK_NAMES)
     assert [rubric.number for rubric in RUBRICS] == list(range(1, 26))
 
 
 def test_mask_round_trip_and_canonical_names() -> None:
-    mask = "1" + "0" * 5 + "1" + "0" * 13 + "1" + "0" * 4
+    chosen = ("definition", "timeline", "causal_multiple_choice")
+    mask = "".join("1" if name in chosen else "0" for name in TASK_NAMES)
     assert parse_mask(mask) == mask
     assert mask_to_tasks(mask) == ["definition", "timeline", "causal_multiple_choice"]
     assert tasks_to_mask(["definition", "timeline", "causal_multiple_choice"]) == mask
@@ -114,7 +117,7 @@ def test_named_format_round_trip_and_strict_order() -> None:
     text = mask_to_named(mask)
     assert re.fullmatch(NAMED_REGEX, text)
     assert parse_named(text) == mask
-    assert text.splitlines()[0] == "definition=0" and text.splitlines()[-1] == "intent_classification=0"
+    assert text.splitlines()[0] == "definition=0" and text.splitlines()[-1] == f"{TASK_NAMES[-1]}={mask[-1]}"
     swapped = text.splitlines()
     swapped[0], swapped[1] = swapped[1], swapped[0]
     with pytest.raises(InvalidLabelOutput):

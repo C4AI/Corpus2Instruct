@@ -13,6 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from sft_dataset_creator.assigned.catalog import ASSIGNED_PAIRS, ASSIGNED_RECIPE
+from sft_dataset_creator.assigned.contracts import FormatError
+from sft_dataset_creator.assigned.recipe import SlotRequest
+from sft_dataset_creator.assigned.review import format_review
 from sft_dataset_creator.backends import BackendProcess, create_token_counter
 from sft_dataset_creator.checkpoints import CheckpointWriter
 from sft_dataset_creator.chunking import select_chunk
@@ -47,6 +51,8 @@ class GenerationJob:
     slot: PlannedSlot
     attempt: int
     document_id: str
+    # Short indication of the field that failed in this pair's previous attempt.
+    retry_feedback: str | None = None
 
     @property
     def request_id(self) -> str:
@@ -60,7 +66,36 @@ class PreparationFailure:
 
 
 def _is_matrix_plan(plan: DatasetPlan) -> bool:
-    return plan.version == "3" or plan.planning_mode == "document_task_matrix"
+    return plan.version in {"3", "4"} or plan.planning_mode in {
+        "document_task_matrix",
+        ASSIGNED_PAIRS,
+    }
+
+
+def _is_assigned_plan(plan: DatasetPlan) -> bool:
+    return plan.recipe == ASSIGNED_RECIPE
+
+
+def task_recipe(task: str, *, plan: DatasetPlan, config: AnyProjectConfig) -> Any:
+    """Create the task recipe matching the plan's generation contract."""
+
+    options: dict[str, Any] = {
+        "name": task,
+        "language": config.language,
+        "require_evidence": plan.require_evidence,
+    }
+    if _is_assigned_plan(plan):
+        student = getattr(config, "student", None)
+        contract = getattr(config, "input_contract", None)
+        options.update(
+            {
+                "recipe": ASSIGNED_RECIPE,
+                "seed": plan.seed,
+                "student_system_prompt": student.system_prompt if student is not None else None,
+                "metadata_fields": list(contract.generator_metadata_fields) if contract else [],
+            }
+        )
+    return create("tasks", task, options)
 
 
 def _max_attempts(config: AnyProjectConfig) -> int:
@@ -137,10 +172,16 @@ def _generation_jobs(
             )
     document_loads = state.accepted_document_counts() if reserve_document_ids else {}
     jobs: list[GenerationJob] = []
-    for slot, attempt in state.pending_slots(
+    pending = state.pending_slots(
         _max_attempts(config),
         limit=min(scheduler_limit, remaining),
-    ):
+    )
+    hints = (
+        state.last_failure_hints({slot.id for slot, attempt in pending if attempt > 1})
+        if _is_assigned_plan(plan)
+        else {}
+    )
+    for slot, attempt in pending:
         if _is_matrix_plan(plan):
             document_id = slot.document_id
         else:
@@ -154,7 +195,14 @@ def _generation_jobs(
                 document_loads,
                 config.target.per_document.maximum,
             )
-        jobs.append(GenerationJob(slot=slot, attempt=attempt, document_id=document_id))
+        jobs.append(
+            GenerationJob(
+                slot=slot,
+                attempt=attempt,
+                document_id=document_id,
+                retry_feedback=hints.get(slot.id),
+            )
+        )
         if not _is_matrix_plan(plan) and attempt > config.target.same_document_attempts:
             document_loads[document_id] = document_loads.get(document_id, 0) + 1
         if len(jobs) >= remaining:
@@ -241,11 +289,10 @@ def _prepare_matrix_request_chunk(
     jobs: Sequence[GenerationJob],
     documents: DocumentStore,
     config: GenerationConfig,
-    language: str,
     plan_seed: int,
     counter: Any,
     *,
-    require_evidence: bool,
+    make_recipe: Callable[[str], Any],
 ) -> tuple[list[GenerationRequest], list[PreparationFailure]]:
     """Prepare matrix cells independently while retaining batched tokenization."""
 
@@ -257,11 +304,7 @@ def _prepare_matrix_request_chunk(
 
     for task_name, entries in groups.items():
         try:
-            recipe = create(
-                "tasks",
-                task_name,
-                {"name": task_name, "language": language, "require_evidence": require_evidence},
-            )
+            recipe = make_recipe(task_name)
         except Exception as exc:
             failures.extend(
                 PreparationFailure(job=job, error=_preparation_error(exc))
@@ -282,8 +325,41 @@ def _prepare_matrix_request_chunk(
 
         requests: list[GenerationRequest] | None = None
         batch_error: Exception | None = None
+        if getattr(recipe, "accepts_slot", False):
+            requests = []
+            successful: list[tuple[int, GenerationJob, Any]] = []
+            items = [
+                SlotRequest(document=document, slot=job.slot, retry_feedback=job.retry_feedback)
+                for _index, job, document in generation_entries
+            ]
+            try:
+                built = recipe.build_slot_requests(
+                    items,
+                    max_input_tokens=config.max_input_tokens,
+                    token_counter_many=counter.count_tokens_many,
+                )
+                if len(built) != len(items):
+                    raise ValueError("slot request builder returned a different number of requests")
+                requests = list(built)
+                successful = list(generation_entries)
+            except Exception:
+                # Isolate the failing cell; the others in the chunk still run.
+                for entry, item in zip(generation_entries, items, strict=True):
+                    try:
+                        requests.extend(
+                            recipe.build_slot_requests(
+                                [item],
+                                max_input_tokens=config.max_input_tokens,
+                                token_counter_many=counter.count_tokens_many,
+                            )
+                        )
+                    except Exception as exc:
+                        failures.append(PreparationFailure(job=entry[1], error=_preparation_error(exc)))
+                        continue
+                    successful.append(entry)
+            generation_entries = successful
         batch_builder = getattr(recipe, "build_requests", None)
-        if batch_builder is not None:
+        if requests is None and batch_builder is not None:
             try:
                 requests = batch_builder(
                     [
@@ -367,7 +443,7 @@ def _request_stream(
     store_model_io: bool,
     matrix: bool = False,
     *,
-    require_evidence: bool = True,
+    make_recipe: Callable[[str], Any] | None = None,
 ) -> Iterator[GenerationRequest]:
     size = config.batching.preparation_batch_size
     for start in range(0, len(jobs), size):
@@ -391,10 +467,9 @@ def _request_stream(
                 reserved_jobs,
                 documents,
                 config,
-                language,
                 plan_seed,
                 counter,
-                require_evidence=require_evidence,
+                make_recipe=make_recipe or (lambda task: create("tasks", task, {"name": task, "language": language})),
             )
             for failure in failures:
                 state.record_attempt(
@@ -406,6 +481,7 @@ def _request_stream(
                     request_id=failure.job.request_id,
                     backend=config.plugin,
                     model=config.model,
+                    failure_kind="preparation",
                 )
                 if progress is not None:
                     progress.write()
@@ -536,7 +612,7 @@ def _record_backend_result(
     config: AnyProjectConfig,
     store_model_io: bool,
     matrix: bool,
-    require_evidence: bool,
+    make_recipe: Callable[[str], Any],
     progress: ProgressReporter | None,
 ) -> tuple[int, int, int, int]:
     """Persist one physical result and return generated, skipped, input, output."""
@@ -555,6 +631,7 @@ def _record_backend_result(
             model=config.generation.model,
             dispatched=matrix,
             backend_result_received=True,
+            failure_kind="transport",
             **result.usage,
         )
         if progress is not None:
@@ -575,9 +652,8 @@ def _record_backend_result(
     }
     try:
         document = documents.get(job.document_id)
-        recipe = create(
-            "tasks", job.slot.task, {"name": job.slot.task, "require_evidence": require_evidence}
-        )
+        recipe = make_recipe(job.slot.task)
+        extra = {"slot": job.slot} if getattr(recipe, "accepts_slot", False) else {}
         parsed = recipe.candidate_from_response(
             response,
             document=document,
@@ -585,6 +661,7 @@ def _record_backend_result(
             attempt=job.attempt,
             generator=config.generation.plugin,
             model=config.generation.model,
+            **extra,
         )
         if isinstance(parsed, InapplicableTaskResult):
             state.record_skip(
@@ -626,6 +703,10 @@ def _record_backend_result(
         )
         generated = 1
     except Exception as exc:
+        # The response arrived: a failure here is a format or contract problem,
+        # kept apart from transport errors. It consumes one attempt of the
+        # same pair and the next attempt carries the short field hint.
+        format_error = exc if isinstance(exc, FormatError) else None
         state.record_attempt(
             None,
             slot_id=job.slot.id,
@@ -640,6 +721,9 @@ def _record_backend_result(
             model=response.model,
             dispatched=matrix,
             backend_result_received=True,
+            failure_kind="format" if format_error is not None else "contract",
+            failure_code=format_error.code if format_error is not None else type(exc).__name__,
+            failure_field=format_error.field if format_error is not None else None,
             **usage,
         )
         generated = 0
@@ -705,6 +789,10 @@ def _generate(
             else BackendProcess(config.generation)
         )
     matrix = _is_matrix_plan(plan)
+
+    def make_recipe(task: str) -> Any:
+        return task_recipe(task, plan=plan, config=config)
+
     store_model_io = (
         api_batch
         or config.runtime.checkpoint.attempt_storage == "full"
@@ -735,7 +823,7 @@ def _generate(
                     stop_requested,
                     store_model_io,
                     matrix=matrix,
-                    require_evidence=plan.require_evidence,
+                    make_recipe=make_recipe,
                 )
             )
             if (
@@ -781,7 +869,7 @@ def _generate(
                     config=config,
                     store_model_io=store_model_io,
                     matrix=matrix,
-                    require_evidence=plan.require_evidence,
+                    make_recipe=make_recipe,
                     progress=progress,
                 )
                 generated += delta[0]
@@ -804,6 +892,7 @@ def _generate(
                 state.recover_inflight_attempts(
                     error=f"backend batch failed: {type(exc).__name__}: {exc}",
                     request_ids=set(prepared),
+                    failure_kind="transport",
                 )
                 prepared.clear()
         finally:
@@ -811,6 +900,7 @@ def _generate(
                 state.recover_inflight_attempts(
                     error="backend returned no result; request was not replayed",
                     request_ids=set(prepared),
+                    failure_kind="transport",
                 )
                 prepared.clear()
             close = getattr(generator, "close", None)
@@ -864,17 +954,21 @@ def _evaluate_generated(
             if candidate.slot_id in terminal_slots or candidate.slot_id in accepted_this_batch:
                 state.mark_superseded(candidate)
                 continue
-            document = documents.get(candidate.document_id)
             fingerprint = candidate_fingerprint(candidate.instruction, candidate.input, candidate.output)
             duplicate = fingerprint in fingerprints_this_batch or state.accepted_fingerprint_exists(fingerprint)
-            evaluation = deterministic_evaluation(
-                candidate,
-                document,
-                [],
-                config.evaluation,
-                accepted_fingerprints={fingerprint} if duplicate else set(),
-                require_evidence=plan.require_evidence,
-            )
+            if candidate.recipe == ASSIGNED_RECIPE:
+                # Format review needs only the payload and its contract.
+                evaluation = format_review(candidate, duplicate=duplicate)
+            else:
+                document = documents.get(candidate.document_id)
+                evaluation = deterministic_evaluation(
+                    candidate,
+                    document,
+                    [],
+                    config.evaluation,
+                    accepted_fingerprints={fingerprint} if duplicate else set(),
+                    require_evidence=plan.require_evidence,
+                )
             state.record_evaluation(candidate, evaluation)
             if evaluation.verdict == "accept":
                 fingerprints_this_batch.add(fingerprint)
@@ -1011,7 +1105,7 @@ def _execute_locked(
                             config=config,
                             store_model_io=True,
                             matrix=True,
-                            require_evidence=plan.require_evidence,
+                            make_recipe=lambda task: task_recipe(task, plan=plan, config=config),
                             progress=progress,
                         )
                     coordinator.mark_processed(remote_batch_id)
@@ -1021,6 +1115,7 @@ def _execute_locked(
                         state.recover_inflight_attempts(
                             error="OpenAI Batch submission was not found remotely during resume",
                             request_ids=unlinked,
+                            failure_kind="transport",
                         )
             finally:
                 coordinator.close()
@@ -1146,6 +1241,10 @@ def _execute_locked(
                 ),
                 "llm_judge_coverage": 0.0,
                 "semantic_judge_configured": False,
+                "recipe": plan.recipe,
+                "review": "format" if _is_assigned_plan(plan) else "deterministic",
+                "attempt_outcomes": state.attempt_outcomes(),
+                "failure_codes": state.failure_codes(),
                 "python": platform.python_version(),
                 "backend_calls": {
                     "dispatched": attempted_calls,

@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from sft_dataset_creator.config import AnyProjectConfig, OutputConfig, load_config
+from sft_dataset_creator.config import AnyProjectConfig, OutputConfig, config_seed, load_config
 from sft_dataset_creator.models import SFTCandidate
 from sft_dataset_creator.quality import candidate_source_reference
 from sft_dataset_creator.registry import create, register
@@ -51,6 +51,20 @@ class AlpacaExporter:
 
 
 def _metadata(candidate: SFTCandidate) -> dict[str, Any]:
+    if candidate.recipe == "assigned-v1":
+        # The assigned recipe has no evidence: the key is omitted, not emptied.
+        return {
+            "source": candidate.source,
+            "document_id": candidate.document_id,
+            "source_title": candidate.source_title,
+            "task": candidate.task,
+            "variant": candidate.metadata.get("variant"),
+            "source_task_ids": candidate.metadata.get("source_task_ids"),
+            "difficulty": candidate.difficulty,
+            "recipe": candidate.recipe,
+            "generator": candidate.generator,
+            "model": candidate.model,
+        }
     return {
         "source": candidate.source,
         "document_id": candidate.document_id,
@@ -60,6 +74,48 @@ def _metadata(candidate: SFTCandidate) -> dict[str, Any]:
         "evidence": [item.model_dump() for item in candidate.evidence],
         "generator": candidate.generator,
         "model": candidate.model,
+    }
+
+
+_CHOICE_TASKS = {"multiple_choice_exact", "causal_multiple_choice", "brazilian_cultural_choice"}
+
+
+def assigned_diagnostics(candidates: list[SFTCandidate]) -> dict[str, Any]:
+    """Distribution checks for accepted ``assigned-v1`` conversations.
+
+    These are diagnostics, never per-item filters: class support per task,
+    the correct letter per arity, how often the correct option is the longest
+    one (compare with the Canarinho 2.0 internal check, 641 of 1,750), and how
+    many similarity, entailment and verification pairs are identical.
+    """
+
+    classes: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    variants: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    letters: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    longest = {"items": 0, "correct_is_longest": 0}
+    identical: dict[str, int] = defaultdict(int)
+    for candidate in candidates:
+        if candidate.recipe != "assigned-v1":
+            continue
+        contract = candidate.metadata.get("task_contract") or {}
+        variants[candidate.task][str(candidate.metadata.get("variant"))] += 1
+        if contract.get("allowed_outputs") and candidate.task not in _CHOICE_TASKS:
+            classes[candidate.task][candidate.output] += 1
+        if candidate.task in _CHOICE_TASKS:
+            letters[f"{candidate.task}:{contract.get('arity')}"][str(contract.get("correct_letter"))] += 1
+            longest["items"] += 1
+            longest["correct_is_longest"] += int(bool(contract.get("correct_is_longest")))
+        if contract.get("identical_pair"):
+            identical[candidate.task] += 1
+    return {
+        "classes_by_task": {task: dict(values) for task, values in sorted(classes.items())},
+        "variants_by_task": {task: dict(values) for task, values in sorted(variants.items())},
+        "correct_letter_by_task_arity": {key: dict(values) for key, values in sorted(letters.items())},
+        "correct_option_is_longest": {
+            **longest,
+            "rate": round(longest["correct_is_longest"] / longest["items"], 6) if longest["items"] else 0.0,
+        },
+        "identical_pairs_by_task": dict(sorted(identical.items())),
     }
 
 
@@ -155,6 +211,8 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
         costs_by_task = state.costs_by_task()
         remote_batches = state.remote_batches()
         api_operations = state.api_operational_metrics()
+        attempt_outcomes = state.attempt_outcomes()
+        failure_codes = state.failure_codes()
     plan_payload: dict[str, Any] = {}
     plan_path = root / "plan.json"
     if plan_path.exists():
@@ -174,7 +232,7 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
         )
     export_root = root / "exports"
     export_root.mkdir(parents=True, exist_ok=True)
-    assignments = _split_assignments(candidates, config.output, config.selection.seed)
+    assignments = _split_assignments(candidates, config.output, config_seed(config))
     split_ratios = {
         "train": config.output.splits.train,
         "validation": config.output.splits.validation,
@@ -226,6 +284,20 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
         "evaluator": "deterministic only",
         "config_hash": config.config_hash,
     }
+    if plan_payload.get("recipe") == "assigned-v1":
+        info.update(
+            {
+                "recipe": "assigned-v1",
+                "evaluator": "format review only (deterministic; no judge, no source lookup)",
+                "contract": plan_payload.get("contract") or {},
+                "input": (plan_payload.get("estimates") or {}).get("input"),
+                # Sum of attempt_outcomes equals all attempts; duplicates are
+                # counted apart from format rejections.
+                "attempt_outcomes": attempt_outcomes,
+                "failure_codes": failure_codes,
+                "diagnostics": assigned_diagnostics(candidates),
+            }
+        )
     (export_root / "dataset_info.json").unlink(missing_ok=True)
     (export_root / "generation_info.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     (export_root / "README.md").write_text(

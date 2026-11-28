@@ -1,8 +1,15 @@
 """The 25 SFT tasks, their applicability rubrics and the label encodings.
 
-The task names and their order mirror ``sft_dataset_creator.task_contracts``.
+The task names and their order mirror the generator's active catalog,
+``sft_dataset_creator.assigned.catalog.ACTIVE_TASKS`` (``cutia-catalog-v2``).
 This package stays installable on its own, so the names are duplicated here and
 a test checks that both lists stay identical.
+
+``task-labels-v2`` follows that catalog: ``short_answer`` is now a variant of
+``closed_qa`` and ``structured_extraction`` a variant of
+``information_extraction`` (their criteria merged), and ``numerical_reasoning``
+and ``procedural_qa`` are new. The other 21 criteria are unchanged from
+``task-labels-v1``.
 """
 
 from __future__ import annotations
@@ -14,7 +21,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 
-TAXONOMY_VERSION = "task-labels-v1"
+TAXONOMY_VERSION = "task-labels-v2"
 
 TASK_NAMES: tuple[str, ...] = (
     "definition",
@@ -26,10 +33,8 @@ TASK_NAMES: tuple[str, ...] = (
     "timeline",
     "rewrite",
     "concept_explanation",
-    "structured_extraction",
     "fact_checking",
     "taxonomy",
-    "short_answer",
     "didactic_explanation",
     "reasoning",
     "multiple_choice_exact",
@@ -42,6 +47,8 @@ TASK_NAMES: tuple[str, ...] = (
     "fact_verification_exact",
     "sentiment_exact",
     "intent_classification",
+    "numerical_reasoning",
+    "procedural_qa",
 )
 TASK_COUNT = len(TASK_NAMES)
 TASK_INDEX = {name: index for index, name in enumerate(TASK_NAMES)}
@@ -81,16 +88,18 @@ _CRITERIA: dict[str, str] = {
         "está explícita, permitindo defini-lo com precisão."
     ),
     "closed_qa": (
-        "Há pelo menos um fato explícito e não trivial que responde a uma pergunta "
-        "fechada com uma única resposta inequívoca."
+        "Há pelo menos um fato explícito e não trivial (um nome, número, data ou "
+        "expressão curta) que responde a uma pergunta fechada com uma única resposta "
+        "breve e inequívoca."
     ),
     "summarization": (
         "Há vários fatos ou ideias relacionados sobre um tema, suficientes para um "
         "resumo focado e útil; frase isolada ou lista solta não basta."
     ),
     "information_extraction": (
-        "Há pelo menos dois atributos factuais explícitos (nomes, datas, locais, "
-        "números, cargos, quantidades) extraíveis como pares Campo = valor."
+        "Há pelo menos dois atributos factuais explícitos e estáveis (nomes, datas, "
+        "locais, números, cargos, quantidades) extraíveis em campos, como pares "
+        "Campo = valor ou um objeto JSON."
     ),
     "comparison": (
         "Há pelo menos dois elementos (entidades, períodos, conceitos ou opções) com "
@@ -112,10 +121,6 @@ _CRITERIA: dict[str, str] = {
         "Há um conceito cujas partes, componentes ou mecanismo, e a relação entre "
         "eles, estão explícitos."
     ),
-    "structured_extraction": (
-        "Há pelo menos dois campos estáveis com valores factuais simples e explícitos "
-        "para uma extração compacta no formato Campo = valor."
-    ),
     "fact_checking": (
         "Há uma afirmação factual concreta que pode ser confirmada ou refutada "
         "diretamente por um trecho decisivo."
@@ -123,10 +128,6 @@ _CRITERIA: dict[str, str] = {
     "taxonomy": (
         "Há pelo menos três entidades que podem ser agrupadas em categorias "
         "explícitas, coerentes e do mesmo nível de abstração."
-    ),
-    "short_answer": (
-        "Há um nome, número, data ou expressão curta que responde de forma única a "
-        "uma pergunta factual."
     ),
     "didactic_explanation": (
         "Há um conceito, processo ou fenômeno com elementos e conexões suficientes "
@@ -182,6 +183,18 @@ _CRITERIA: dict[str, str] = {
         "específica (música, culinária, clima, transporte, notícias, calendário, "
         "alarme, data/hora, listas, e-mail, entrega, áudio, IoT, tocar/jogar, social "
         "ou recomendação); as intenções geral e perguntas e respostas não bastam."
+    ),
+    "numerical_reasoning": (
+        "Há pelo menos dois valores numéricos explícitos da mesma grandeza e unidade "
+        "(quantidades, preços, populações, distâncias, durações, percentuais) que "
+        "permitem um cálculo verificável, como diferença, proporção ou variação "
+        "percentual, cujo resultado não está escrito no texto."
+    ),
+    "procedural_qa": (
+        "Há um procedimento descrito com etapas, ordem ou condições explícitas "
+        "(instruções, receita, manual, regulamento, processo técnico ou "
+        "administrativo), permitindo perguntar sobre uma etapa, sua ordem ou uma "
+        "condição."
     ),
 }
 

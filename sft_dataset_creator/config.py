@@ -15,6 +15,14 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from sft_dataset_creator.assigned.catalog import (
+    ASSIGNED_PAIRS,
+    ASSIGNED_RECIPE,
+    KNOWN_BASE_CONTRACTS,
+    TASK_LABELS_V2_VERSION,
+    validate_base_task_ids,
+)
+from sft_dataset_creator.assigned.prompts import DEFAULT_STUDENT_SYSTEM_PROMPT
 from sft_dataset_creator.prompts import CANONICAL_TASKS as _PROMPT_CANONICAL_TASKS
 
 
@@ -313,7 +321,109 @@ class MatrixProjectConfig(ConfigModel):
         return hashlib.sha256(self.canonical_json().encode("utf-8")).hexdigest()
 
 
-AnyProjectConfig = ProjectConfig | MatrixProjectConfig
+class InputContractConfig(ConfigModel):
+    """Contract agreed with the external process that prepares the base.
+
+    The base is already selected, labeled and materialized. Each row carries
+    its document ID, its text (or a reference to it) and the list of task IDs
+    assigned to it. ``task_ids`` lists every ID the base may contain; a task
+    outside this list is an input error, never a reason to add a task.
+    """
+
+    task_field: str = "sft_applicable_tasks"
+    # The labeler's current taxonomy; use task-labels-v1 for bases labeled before it.
+    taxonomy_version: str = TASK_LABELS_V2_VERSION
+    # Omit to use the IDs of a known taxonomy (task-labels-v1 or task-labels-v2).
+    task_ids: list[str] | None = None
+    variant_field: str | None = None
+    difficulty_field: str | None = None
+    text_ref_field: str | None = None
+    text_ref_root: Path | None = None
+    generator_metadata_fields: list[str] = Field(default_factory=list)
+
+    @field_validator("task_ids")
+    @classmethod
+    def validate_task_ids(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else validate_base_task_ids(value)
+
+    @model_validator(mode="after")
+    def resolve_task_ids(self) -> "InputContractConfig":
+        if self.task_ids is None:
+            known = KNOWN_BASE_CONTRACTS.get(self.taxonomy_version)
+            if known is None:
+                raise ValueError(
+                    f"declare input_contract.task_ids for taxonomy {self.taxonomy_version!r}; "
+                    f"known taxonomies: {', '.join(sorted(KNOWN_BASE_CONTRACTS))}"
+                )
+            self.task_ids = list(known)
+        return self
+
+    @field_validator("text_ref_root", mode="before")
+    @classmethod
+    def expand_root(cls, value: Any) -> Path | None:
+        return None if value in (None, "") else Path(value).expanduser()
+
+
+class StudentConfig(ConfigModel):
+    """Target checkpoint whose chat template the exported conversations follow."""
+
+    checkpoint: str = "Qwen/Qwen3-4B-Instruct-2507"
+    checkpoint_revision: str | None = None
+    chat_template_sha256: str | None = None
+    chat_template_source: str | None = None
+    # Instruct lineage: direct answers in plain text, no thinking tags.
+    reasoning_style: Literal["direct"] = "direct"
+    system_prompt: str = DEFAULT_STUDENT_SYSTEM_PROMPT
+
+    @field_validator("system_prompt")
+    @classmethod
+    def clean_system_prompt(cls, value: str) -> str:
+        if not value.strip() or value != value.strip():
+            raise ValueError("student system_prompt must be non-blank without outer whitespace")
+        return value
+
+
+class AssignedProjectConfig(ConfigModel):
+    """Generation from externally assigned document-task pairs (recipe ``assigned-v1``).
+
+    There is no selection block: the run consumes the base's assignments
+    directly, one candidate per pair, without diversity selection, classifier
+    or expansion to every task.
+    """
+
+    planning_mode: Literal["assigned_pairs"] = ASSIGNED_PAIRS
+    recipe: Literal["assigned-v1"] = ASSIGNED_RECIPE
+    name: str
+    language: Literal["pt-BR"] = "pt-BR"
+    seed: int = 42
+    source: SourceConfig
+    input_contract: InputContractConfig = Field(default_factory=InputContractConfig)
+    student: StudentConfig = Field(default_factory=StudentConfig)
+    target: MatrixTargetConfig = Field(default_factory=MatrixTargetConfig)
+    generation: GenerationConfig
+    evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
+    output: OutputConfig = Field(default_factory=OutputConfig)
+    runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)
+    publish: PublishConfig = Field(default_factory=PublishConfig)
+
+    def canonical_json(self) -> str:
+        return json.dumps(
+            self.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+
+    @property
+    def config_hash(self) -> str:
+        return hashlib.sha256(self.canonical_json().encode("utf-8")).hexdigest()
+
+
+AnyProjectConfig = ProjectConfig | MatrixProjectConfig | AssignedProjectConfig
+
+
+def config_seed(config: AnyProjectConfig) -> int:
+    selection = getattr(config, "selection", None)
+    return int(selection.seed) if selection is not None else int(getattr(config, "seed", 42))
 
 
 def load_config(path: str | Path) -> AnyProjectConfig:
@@ -324,6 +434,8 @@ def load_config(path: str | Path) -> AnyProjectConfig:
         raise ValueError(f"invalid JSON configuration at {config_path}: {exc}") from exc
     if payload.get("planning_mode") == DOCUMENT_TASK_MATRIX:
         config: AnyProjectConfig = MatrixProjectConfig.model_validate(payload)
+    elif payload.get("planning_mode") == ASSIGNED_PAIRS:
+        config = AssignedProjectConfig.model_validate(payload)
     else:
         config = ProjectConfig.model_validate(payload)
         config._canonical_source_payload = deepcopy(payload)
@@ -331,8 +443,6 @@ def load_config(path: str | Path) -> AnyProjectConfig:
         from sft_dataset_creator.openai_api import openai_params
 
         openai_params(config.generation)
-    if isinstance(config, MatrixProjectConfig):
-        return config
     return config
 
 

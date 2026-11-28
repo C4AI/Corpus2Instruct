@@ -35,7 +35,7 @@ class CheckpointWriter:
 
     def _row(self, format_name: str, candidate: SFTCandidate) -> dict[str, Any]:
         if format_name == "canonical":
-            return candidate.model_dump(mode="json")
+            return candidate.delivered_dump()
         return self._exporters[format_name].render(candidate)
 
     def _open(self, format_name: str) -> dict[str, Any]:
