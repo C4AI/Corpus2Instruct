@@ -1,0 +1,1100 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{placeins}
+\usepackage{adjustbox}
+\usepackage{pdflscape}
+\usepackage{caption}
+\usepackage{tabularx}
+\usepackage{fancyvrb}
+\usepackage{enumitem}
+
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=3cm,
+    right=2.5cm
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\graphicspath{{logos/}{report_figures/}}
+
+% Cores da paleta usada nas figuras
+\definecolor{azul}{HTML}{257DE0}
+\definecolor{tinta}{HTML}{191919}
+\definecolor{tinta2}{HTML}{666666}
+\definecolor{fundo}{HTML}{EAF2FC}
+
+% Identificadores monoespaçados com quebras permitidas em "/", "_" e "-".
+\DeclareRobustCommand{\tarefa}[1]{\nolinkurl{#1}}
+
+% Cabeçalho de tabela em mais de uma linha
+\newcommand{\cab}[1]{\begin{tabular}[b]{@{}r@{}}#1\end{tabular}}
+
+% Caixa de destaque: título em negrito e texto
+\newcommand{\destaque}[2]{%
+  \par\medskip\noindent
+  \colorbox{fundo}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
+  \textbf{#1}\par\smallskip #2
+  \end{minipage}}\par\medskip}
+
+\fvset{fontsize=\footnotesize, frame=single, framesep=2mm, rulecolor=\color{tinta2}}
+\setlist{itemsep=2pt, topsep=4pt}
+\captionsetup{font=small, labelfont=bf}
+
+% Dados da capa
+\newcommand{\titulo}{Rotulação de tarefas de SFT e seleção de documentos base}
+\newcommand{\subtitulo}{Do corpus Carolina/Wikipedia HIGH ao pool \texttt{cutia-sft-base-pool-v1}: linha do tempo, decisões e resultados}
+\newcommand{\autores}{Matheus Costa Monteiro}
+\newcommand{\local}{}
+\newcommand{\dataDocumento}{Novembro de 2026}
+
+\begin{document}
+
+% CAPA
+\begin{titlepage}
+    \centering
+
+    \noindent
+    \begin{minipage}[c]{0.60\textwidth}
+        \centering
+        \IfFileExists{logos/ciaam.png}{\includegraphics[width=0.95\linewidth]{ciaam.png}}{}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[c]{0.30\textwidth}
+        \centering
+        \IfFileExists{logos/cutia.png}{\includegraphics[width=\linewidth]{cutia.png}}{}
+    \end{minipage}
+
+    \vspace*{\fill}
+
+    {\LARGE\bfseries \titulo\par}
+
+    \vspace{0.5cm}
+
+    {\large \subtitulo\par}
+
+    \vspace{1.5cm}
+
+    {\large \autores\par}
+
+    \vspace*{\fill}
+
+    {\large \local\par}
+    \vspace{0.2cm}
+    {\large \dataDocumento\par}
+\end{titlepage}
+
+% SUMÁRIO
+\tableofcontents
+\clearpage
+
+% RESUMO
+\section*{Resumo}
+\addcontentsline{toc}{section}{Resumo}
+
+Este relatório conta, em ordem cronológica, como transformamos o corpus
+\tarefa{br-llm-data/Carolina_Wikipedia26TF_HIGH} (5,9 milhões de documentos em
+português) em uma base preparada para gerar instruções de \emph{supervised
+fine-tuning} (SFT). A ideia central é simples: antes de pedir a um gerador que
+crie exemplos de 25 tipos de tarefa a partir de um documento, decidimos quais
+dessas tarefas o documento de fato comporta. Essa decisão vira uma coluna,
+\tarefa{sft_applicable_tasks}, que o planejador da geração lê diretamente.
+
+O caminho teve três viradas. A primeira foi técnica: pedir 25 decisões como uma
+máscara de dígitos fazia o modelo repetir padrões, e trocamos por uma resposta
+em que cada linha nomeia a tarefa. A segunda foi de qualidade: medido contra uma
+referência anotada pelo GPT, nenhum modelo pequeno (Qwen3-8B e Qwen3-4B) atingiu
+a meta de 90\% de precisão e 85\% de recall; o Muse Glimmer 30B foi o único a
+passar (precisão 0,956 e recall 0,909). A terceira foi de estratégia: o Muse é
+lento demais para o corpus inteiro (cerca de 36 dias), mas a meta de 4,2 milhões
+de instruções pede só cerca de 217 mil documentos. Passamos então a escolher um
+\emph{pool} de documentos que maximiza a diversidade de assuntos e formatos, e a
+rotular apenas esse pool.
+
+O resultado publicado é o dataset \tarefa{br-llm-data/cutia-sft-base-pool-v1}:
+600 mil documentos em ordem de prioridade (300 mil a rotular e 300 mil de
+reserva), sem nenhum assunto repetido, cobrindo os 4.096 temas do corpus. Numa
+amostra aleatória do mesmo tamanho, 157.609 documentos repetiriam um assunto já
+escolhido. A rotulação do pool com o Muse leva cerca de 45 horas nas quatro GPUs
+do servidor, e seus rótulos entram como nova revisão do mesmo repositório.
+
+\clearpage
+
+% SEÇÕES
+\section{Introdução}
+
+\subsection{O problema}
+
+O gerador de dados de SFT do projeto parte de um documento e de uma tarefa (por
+exemplo, \tarefa{timeline} ou \tarefa{causal_multiple_choice}) e produz um
+exemplo de instrução e resposta fundamentado no documento. Sem nenhuma
+informação prévia, o planejador precisaria tentar as 25 tarefas em todo
+documento. Isso é caro e desperdiça chamadas: um verbete sobre uma espécie de
+inseto não sustenta uma cronologia com quatro datas, e uma notícia sem opinião
+explícita não sustenta uma questão de análise de sentimento.
+
+A proposta foi separar o trabalho em duas etapas, inspirada no artigo
+\emph{Active Reading}: primeiro identificar o que cada documento permite gerar,
+depois gerar apenas o que ele permite. A primeira etapa é um classificador que,
+para cada documento, marca cada uma das 25 tarefas como aplicável, inaplicável
+ou incerta.
+
+\subsection{O corpus de origem}
+
+O corpus \tarefa{Carolina_Wikipedia26TF_HIGH} (revisão \tarefa{795a07d}) reúne
+três fontes. A Tabela~\ref{tab:corpus} mostra sua composição no split
+\tarefa{train}; o split \tarefa{validation} (310.784 linhas) não é rotulado.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Composição do split \texttt{train} do corpus de origem.}
+\label{tab:corpus}
+\begin{tabularx}{\linewidth}{lrrX}
+\toprule
+Fonte & Linhas & Parte & O que é \\
+\midrule
+\tarefa{wikipedia_rephrase_pt} & 4.768.049 & 80,7\% & reescritas de artigos da Wikipedia em 9 estilos \\
+\tarefa{carolina} & 622.425 & 10,5\% & corpus Carolina (wikis, notícias, fóruns, etc.) \\
+\tarefa{wikipedia} & 517.566 & 8,8\% & artigos originais da Wikipedia \\
+\midrule
+Total & 5.908.040 & 100\% & 5.908.023 entradas distintas (17 duplicatas) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{As 25 tarefas}
+
+O catálogo usado na rotulação final é o catálogo ativo do gerador
+(\tarefa{cutia-catalog-v2}). Ele mantém 25 tarefas: duas tarefas antigas viraram
+variantes de outras (\tarefa{short_answer} dentro de \tarefa{closed_qa} e
+\tarefa{structured_extraction} dentro de \tarefa{information_extraction}) e duas
+tarefas são novas (\tarefa{numerical_reasoning} e \tarefa{procedural_qa}).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Catálogo de tarefas usado na rotulação (\texttt{task-labels-v2}).}
+\label{tab:tarefas}
+\begin{tabularx}{\linewidth}{r l X}
+\toprule
+\# & Tarefa & Em uma frase \\
+\midrule
+1 & \tarefa{definition} & Define um termo ou entidade com base nas informações disponíveis. \\
+\specialrule{0.3pt}{1pt}{1pt}
+2 & \tarefa{closed_qa} & Pergunta factual com resposta única e breve (inclui a antiga \tarefa{short_answer}). \\
+\specialrule{0.3pt}{1pt}{1pt}
+3 & \tarefa{summarization} & Resume um conteúdo preservando os fatos centrais e o escopo pedido. \\
+\specialrule{0.3pt}{1pt}{1pt}
+4 & \tarefa{information_extraction} & Extrai dados em campos (inclui \tarefa{structured_extraction}; pares ou JSON). \\
+\specialrule{0.3pt}{1pt}{1pt}
+5 & \tarefa{comparison} & Compara dois elementos numa dimensão comum sustentada pelo texto. \\
+\specialrule{0.3pt}{1pt}{1pt}
+6 & \tarefa{classification} & Atribui um rótulo a um item usando categorias definidas. \\
+\specialrule{0.3pt}{1pt}{1pt}
+7 & \tarefa{timeline} & Organiza eventos datados em ordem temporal. \\
+\specialrule{0.3pt}{1pt}{1pt}
+8 & \tarefa{rewrite} & Reformula um texto sob uma restrição de estilo, sem mudar o sentido. \\
+\specialrule{0.3pt}{1pt}{1pt}
+9 & \tarefa{concept_explanation} & Explica um conceito e como seus componentes se relacionam. \\
+\specialrule{0.3pt}{1pt}{1pt}
+10 & \tarefa{fact_checking} & Avalia uma afirmação e justifica brevemente. \\
+\specialrule{0.3pt}{1pt}{1pt}
+11 & \tarefa{taxonomy} & Organiza entidades em categorias segundo um critério explícito. \\
+\specialrule{0.3pt}{1pt}{1pt}
+12 & \tarefa{didactic_explanation} & Explica um tema para o público ou nível indicado. \\
+\specialrule{0.3pt}{1pt}{1pt}
+13 & \tarefa{reasoning} & Combina ou ordena fatos para chegar a uma conclusão breve. \\
+\specialrule{0.3pt}{1pt}{1pt}
+14 & \tarefa{multiple_choice_exact} & Escolhe a alternativa correta entre quatro opções (A--D). \\
+\specialrule{0.3pt}{1pt}{1pt}
+15 & \tarefa{binary_qa_exact} & Responde Sim ou Não a partir de uma passagem visível. \\
+\specialrule{0.3pt}{1pt}{1pt}
+16 & \tarefa{textual_entailment} & Classifica a relação entre premissa e hipótese. \\
+\specialrule{0.3pt}{1pt}{1pt}
+17 & \tarefa{semantic_similarity} & Avalia de 1 a 5 a semelhança de sentido entre duas frases. \\
+\specialrule{0.3pt}{1pt}{1pt}
+18 & \tarefa{extractive_qa} & Responde com um trecho literal e contíguo da passagem. \\
+\specialrule{0.3pt}{1pt}{1pt}
+19 & \tarefa{causal_multiple_choice} & Múltipla escolha sobre uma causa ou consequência explícita no texto. \\
+\specialrule{0.3pt}{1pt}{1pt}
+20 & \tarefa{brazilian_cultural_choice} & Múltipla escolha (A--E) sobre cultura, história, geografia ou cidadania do Brasil. \\
+\specialrule{0.3pt}{1pt}{1pt}
+21 & \tarefa{fact_verification_exact} & Classifica uma afirmação como Verdadeiro, Falso ou Nenhum. \\
+\specialrule{0.3pt}{1pt}{1pt}
+22 & \tarefa{sentiment_exact} & Classifica uma mensagem como positiva, neutra ou negativa. \\
+\specialrule{0.3pt}{1pt}{1pt}
+23 & \tarefa{intent_classification} & Identifica a intenção de uma solicitação (clima, música, etc.). \\
+\specialrule{0.3pt}{1pt}{1pt}
+24 & \tarefa{numerical_reasoning} & Resolve um cálculo com valores e unidades do texto (nova). \\
+\specialrule{0.3pt}{1pt}{1pt}
+25 & \tarefa{procedural_qa} & Responde sobre etapas, ordem ou condições de um procedimento (nova). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Visão geral}
+
+A Figura~\ref{fig:pipeline} resume o fluxo que estava em execução ao final deste
+relatório, e a Figura~\ref{fig:timeline} mostra os marcos na ordem em que
+aconteceram. As seções seguintes percorrem essa linha do tempo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_pipeline.png}
+\caption{Fluxo final: do corpus ao gerador de SFT. A seleção escolhe os
+documentos; o Muse decide as tarefas aplicáveis de cada um; o Gemma revisa só os
+casos incertos.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_timeline.png}
+\caption{Linha do tempo do trabalho (27 e 28 de novembro de 2026).}
+\label{fig:timeline}
+\end{figure}
+
+\clearpage
+
+\section{Linha do tempo}
+
+\subsection{27/11 --- Plano e ferramenta}
+
+O plano previa rotular localmente as 5.908.040 linhas de \tarefa{train} nas
+quatro GPUs RTX 4000 Ada do servidor (20 GB cada) e publicar a coluna como uma
+nova revisão do dataset. Para isso foi escrita uma ferramenta dedicada,
+\tarefa{dataset-task-labeler}, com instalação, linha de comando e testes
+próprios. Os pontos de projeto mais importantes:
+
+\begin{itemize}
+  \item \textbf{Retomada sem perda.} Todo o estado fica num banco SQLite: linhas
+  identificadas por arquivo e posição, entradas deduplicadas e resultados. Uma
+  execução interrompida (queda de energia, Ctrl-C, SSH desconectado) retoma
+  reutilizando os resultados gravados; apenas trabalho ainda em processamento
+  ou nos buffers pode precisar ser refeito.
+  \item \textbf{Identidade dos rótulos.} Cada resultado guarda uma impressão
+  digital (\emph{fingerprint}) da revisão do dataset, do modelo, do prompt e da
+  taxonomia. Mudar qualquer um deles invalida os resultados antigos; ajustar só
+  parâmetros de velocidade, não.
+  \item \textbf{Réplicas por GPU.} Cada modelo roda como um conjunto de
+  processos independentes (uma réplica por GPU ou por grupo de GPUs), que
+  recebem blocos de documentos de um coordenador. Se uma réplica cai, o que ela
+  já entregou é gravado e o resto volta para a fila.
+  \item \textbf{Duas etapas.} Um modelo principal decide as 25 tarefas; um
+  revisor maior examina só as tarefas marcadas como incertas e os documentos
+  longos demais para o principal.
+  \item \textbf{Trava de qualidade.} Por padrão, o comando de rotulação exige
+  que um piloto aprove a configuração contra uma referência (humana ou
+  automática). A opção \tarefa{--skip-quality-gate} dispensa explicitamente
+  essa aprovação, como na execução do catálogo v2 descrita adiante.
+\end{itemize}
+
+\subsection{27/11 --- Preparação do corpus}
+
+Os 44 arquivos do split \tarefa{train} foram baixados na revisão fixada e
+conferidos por SHA-256. A varredura encontrou 17 linhas duplicadas (resultando
+em 5.908.023 entradas distintas) e 8.291 documentos que não cabem na janela de
+16 mil tokens prevista no plano para o modelo principal, somando cerca de 218
+milhões de tokens. Esses documentos longos iriam direto para o revisor, e os 30
+maiores, que nem a janela do revisor (262 mil tokens) comporta, seriam julgados
+pelo trecho inicial. Mais tarde, o limite de 40 mil caracteres do pool
+(Seção~\ref{sec:selecao}) eliminou esse caso: todo documento do pool cabe na
+janela do Muse.
+
+\subsection{27/11 --- Como pedir 25 decisões a um modelo}
+
+Para que a resposta seja sempre válida e barata, o modelo não escreve livremente:
+a geração é restrita por uma gramática (\emph{structured outputs} do vLLM),
+com decodificação gulosa e raciocínio desligado. O prompt contém as 25 regras de
+aplicabilidade num prefixo fixo, que o cache de prefixo do vLLM reaproveita entre
+documentos. A Figura~\ref{fig:prompt} mostra um trecho real do prompt e o formato
+da resposta.
+
+\begin{figure}[H]
+\begin{Verbatim}
+[sistema]
+Você é um anotador especialista de dados para fine-tuning supervisionado
+(SFT) em português do Brasil.
+Leia o documento enviado pelo usuário e decida, para cada uma das 25
+tarefas abaixo, se o documento sozinho oferece material suficiente para
+criar um exemplo de alta qualidade dessa tarefa, sem conhecimento externo.
+Escala:
+0 = inaplicável: o documento não contém o que o critério exige.
+1 = aplicável: o critério é claramente satisfeito por conteúdo explícito do
+    documento.
+2 = incerta: há indícios, mas não é possível decidir com segurança.
+Regras:
+- Julgue somente o conteúdo explícito do documento.
+- Avalie cada tarefa de forma independente; várias tarefas podem ser
+  aplicáveis ao mesmo documento.
+- Texto truncado, corrompido, repetitivo ou sem conteúdo informativo
+  (menus, listas de links, palavras soltas) recebe 0 na maioria das tarefas.
+- Use 2 apenas quando houver dúvida real.
+Tarefas (número. nome: critério de aplicabilidade):
+1. definition: Há um termo, conceito ou entidade central cuja definição ou
+   função essencial está explícita, permitindo defini-lo com precisão.
+7. timeline: Há pelo menos quatro eventos distintos com datas explícitas
+   (ano, mês ou dia) que formam uma sequência cronológica útil.
+24. numerical_reasoning: Há pelo menos dois valores numéricos explícitos da
+   mesma grandeza e unidade (quantidades, preços, populações, distâncias,
+   durações, percentuais) que permitem um cálculo verificável, como
+   diferença, proporção ou variação percentual, cujo resultado não está
+   escrito no texto.
+(...)
+Formato da resposta: 25 linhas, uma por tarefa e na ordem das tarefas, no
+formato nome=dígito (0, 1 ou 2), sem espaços. Decida cada linha pelo
+critério daquela tarefa.
+[usuário]
+Documento:
+<documento> ... </documento>
+Responda somente com as 25 linhas nome=dígito, na ordem das tarefas 1 a 25.
+
+[resposta, restrita pela gramática]
+definition=1
+closed_qa=1
+summarization=1
+(...)
+numerical_reasoning=0
+procedural_qa=0
+\end{Verbatim}
+\caption{Trecho do prompt de rotulação e formato da resposta. A gramática escreve
+o nome de cada tarefa; o modelo só escolhe o dígito.}
+\label{fig:prompt}
+\end{figure}
+
+O formato da resposta foi decidido por medição. A primeira versão pedia uma
+máscara de 25 dígitos (\texttt{0110100...}), a mais rápida. Num teste com 118
+documentos, porém, 72\% das máscaras do Qwen3-8B eram idênticas entre
+documentos diferentes: o modelo perdia a posição de cada tarefa e repetia um
+padrão. Uma lista de números das tarefas aplicáveis reduziu isso para 22\%, e o
+formato \emph{nomeado}, em que a gramática escreve \texttt{definition=} antes de
+cada dígito, para 1,7\%, ao custo de cerca de 45\% menos documentos por segundo
+(Figura~\ref{fig:formats}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_formats.png}
+\caption{Três formatos de resposta com o Qwen3-8B (118 documentos, uma GPU).
+Saídas idênticas entre documentos diferentes indicam que o modelo deixou de ler
+o texto.}
+\label{fig:formats}
+\end{figure}
+
+\subsection{28/11 --- Piloto: velocidade}
+
+O piloto mediu seis candidatos (Qwen3-8B e Qwen3-4B em FP8, cada um nos três
+formatos) em 10 mil linhas reais do corpus, depois de um aquecimento, contando
+leitura, tokenização, inferência e escrita. Antes disso, uma varredura escolheu
+o tamanho de lote de cada modelo (melhor resultado: 64 sequências por réplica).
+A Tabela~\ref{tab:candidatos} traz o resultado, junto com o do Muse, medido
+depois no mesmo protocolo.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Velocidade na primeira passagem (10 mil linhas, 4 GPUs) e estimativa
+para rotular o corpus inteiro, incluindo a revisão.}
+\label{tab:candidatos}
+\begin{tabular}{lrrrr}
+\toprule
+Candidato & Docs/s & Vai para revisão & Dias (corpus) & GPU-h \\
+\midrule
+Qwen3-8B nomeado & 12,5 & 0,4\% & 5,7 & 546 \\
+Qwen3-8B lista de ids & 16,6 & 8,8\% & 6,6 & 632 \\
+Qwen3-8B máscara & 19,9 & 0,4\% & 3,7 & 351 \\
+Qwen3-4B nomeado & 17,9 & 99,8\% & 30,8 & 2.957 \\
+Qwen3-4B lista de ids & 22,8 & 23,2\% & 9,3 & 896 \\
+Qwen3-4B máscara & 30,0 & 1,7\% & 2,8 & 273 \\
+\midrule
+Muse Glimmer 30B nomeado & 1,9 & 1,2\% & 36,6 & 3.513 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O revisor escolhido foi o Gemma 4 31B (quantizado em 4 bits). Em quatro GPUs
+juntas (TP=4) ele processa 1,45 documento por segundo; em duas réplicas de duas
+GPUs (2$\times$TP=2), 2,54. Fazer o layout 2$\times$TP=2 funcionar exigiu
+diagnosticar um travamento de comunicação entre GPUs, descrito na
+Seção~\ref{sec:engenharia}. O piloto também montou a amostra de avaliação: 410
+documentos estratificados pelas três fontes e por quatro faixas de tamanho, com
+10 documentos extras para a tarefa rara \tarefa{intent_classification},
+divididos em calibração e teste por família de documento.
+
+\subsection{28/11 --- Piloto: qualidade}
+
+\paragraph{A referência.} Em vez de anotação humana dupla, os 410 documentos
+foram anotados automaticamente pelo modelo \tarefa{gpt-6.2-astra} (esforço de
+raciocínio alto), com evidências por tarefa, a um custo de US\$~66,84. Essa
+referência permite comparar todos os candidatos com a mesma régua, mas mede
+\emph{concordância com o GPT}, não acerto humano --- a ferramenta registra a
+aprovação como automática.
+
+\paragraph{O critério.} Para cada tarefa, a \emph{precisão} é a fração das
+marcações ``aplicável'' do modelo que a referência confirma, e o \emph{recall} é
+a fração das tarefas aplicáveis segundo a referência que o modelo encontrou. A
+meta, definida no plano, é a média das 25 tarefas no split de teste atingir pelo
+menos 0,90 de precisão e 0,85 de recall. Usamos a versão conservadora dessas
+médias: quando a própria referência ficou incerta numa tarefa, a resposta do
+modelo conta como erro, qualquer que seja ela.
+
+\paragraph{O resultado.} Nenhuma configuração Qwen atingiu a meta
+(Figura~\ref{fig:pr}). Os formatos nomeados e a lista de ids do Qwen3-8B
+acertam o que marcam (precisão acima de 0,91), mas deixam de marcar muita coisa
+(recall entre 0,71 e 0,78). Os formatos de máscara e a lista de ids do Qwen3-4B
+têm o problema oposto: recall alto porque marcam quase tudo, e precisão abaixo
+de 0,90. O próprio Gemma, usado como revisor, é muito rigoroso: precisão 0,955
+e recall de só 0,694.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{fig_precision_recall.png}
+\caption{Precisão e recall macro (conservadores) contra a referência
+automática, no split de teste. Só o Muse Glimmer 30B fica dentro da meta.}
+\label{fig:pr}
+\end{figure}
+
+\paragraph{Uma referência permissiva.} A análise mostrou um detalhe importante
+sobre a régua: o GPT marca, em média, 22,1 das 25 tarefas como aplicáveis por
+documento, e 16 tarefas aparecem em pelo menos 95\% dos documentos. Para essas
+tarefas, qualquer modelo que responda ``sim'' acerta, e a média sobre as 25
+fica inflada. Olhando só as 9 tarefas que realmente distinguem um documento de
+outro (Tabela~\ref{tab:discriminativas}), marcar tudo como aplicável já daria
+precisão 0,68 e recall 1,00: os formatos de máscara são, na prática, esse atalho.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Média nas 9 tarefas que distinguem documentos (\tarefa{timeline},
+\tarefa{concept_explanation}, \tarefa{taxonomy}, \tarefa{didactic_explanation},
+\tarefa{multiple_choice_exact}, \tarefa{causal_multiple_choice},
+\tarefa{brazilian_cultural_choice}, \tarefa{sentiment_exact},
+\tarefa{intent_classification}), split de teste.}
+\label{tab:discriminativas}
+\begin{tabular}{lrr}
+\toprule
+Sistema & Precisão & Recall \\
+\midrule
+Marcar tudo como aplicável (sem modelo) & 0,68 & 1,00 \\
+Qwen3-4B máscara & 0,68 & 0,97 \\
+Qwen3-8B máscara & 0,70 & 0,96 \\
+Qwen3-8B nomeado & 0,87 & 0,63 \\
+Gemma 4 31B & 0,99 & 0,41 \\
+Muse Glimmer 30B & 0,88 & 0,79 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{28/11 --- O teste do Muse Glimmer}
+
+O Muse Glimmer 30B é um modelo denso da família Muse, da Meta, com cerca de 30
+bilhões de parâmetros. Usamos a versão com pesos em FP8 publicada pela Red Hat
+em agosto de 2026 (\tarefa{RedHatAI/Muse-Glimmer-30B-FP8-block}). Mesmo em FP8
+ele não cabe numa GPU de 20 GB e roda em quatro GPUs juntas (TP=4). Também exige
+o vLLM 0.28, enquanto o projeto usa o 0.20; por isso roda num ambiente Python
+separado. É um modelo de raciocínio: para responder direto, sem pensar em voz
+alta, o prompt termina já no canal de resposta final do modelo
+(\texttt{to=user}), e a gramática começa imediatamente.
+
+Com o mesmo prompt, a mesma gramática e a mesma amostra, o Muse foi o único a
+passar no critério: \textbf{precisão 0,956 e recall 0,909}. Nas tarefas que
+distinguem documentos ele também é o melhor equilíbrio (Figura~\ref{fig:tasks}):
+tem praticamente a mesma precisão do Qwen3-8B nomeado (0,88 contra 0,87) e
+encontra muito mais casos (recall 0,79 contra 0,63). Comparado a ele, o Muse
+sobe o recall de \tarefa{multiple_choice_exact} de 0,36 para 0,82, o de
+\tarefa{taxonomy} de 0,66 para 0,89 e o de \tarefa{causal_multiple_choice} de
+0,50 para 0,75.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_tasks.png}
+\caption{Precisão e recall por tarefa, nas 9 tarefas que distinguem documentos
+(split de teste, contra a referência automática).}
+\label{fig:tasks}
+\end{figure}
+
+\destaque{Por que o Muse foi escolhido como classificador}{%
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Foi o único a atingir a meta} de 0,90 de precisão e 0,85 de
+  recall, tanto no teste isolado (0,956 / 0,910) quanto na avaliação oficial
+  dentro da ferramenta (0,956 / 0,909).
+  \item \textbf{Equilibra rigor e cobertura.} O Qwen3-8B deixa de marcar
+  tarefas que se aplicam; o Gemma é rigoroso demais; os formatos de máscara
+  marcam tudo. O Muse lê o texto e acerta nos dois sentidos.
+  \item \textbf{Respostas sempre válidas.} 10.656 documentos no piloto oficial,
+  nenhuma falha e nenhuma resposta inválida; só 1,2\% dos documentos tiveram
+  alguma tarefa incerta.
+  \item \textbf{Custo viável para um pool.} Rotular o corpus inteiro levaria
+  cerca de 36 dias, mas 300 mil documentos levam cerca de 1,8 dia
+  (Figura~\ref{fig:speed}).
+\end{itemize}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_speed.png}
+\caption{Tempo de rotulação nas quatro GPUs: o corpus inteiro e o pool de 300
+mil documentos. Escalas diferentes em cada painel.}
+\label{fig:speed}
+\end{figure}
+
+\subsection{28/11 --- A mudança de estratégia}
+
+A velocidade do Muse obrigou a revisitar o objetivo. Não precisamos de rótulos
+para os 5,9 milhões de documentos; precisamos de documentos suficientes para
+gerar 4,2 milhões de instruções. O planejador cria uma instrução por par
+documento $\times$ tarefa, com até três tentativas. Medido em 1.000 documentos
+sorteados, o Muse marca em média 20,5 tarefas por documento (perto das 22,1 do
+GPT), e numa rodada recente do gerador 94,2\% dos pares finalizados viraram
+instrução aceita. Assim:
+
+\[
+\text{documentos} \approx \frac{4{,}2\ \text{milhões}}{20{,}5 \times 0{,}942} \approx 217\ \text{mil}.
+\]
+
+\begin{table}[H]
+\centering
+\small
+\caption{Documentos necessários para 4,2 milhões de instruções, por taxa de
+aceite do gerador.}
+\label{tab:conta}
+\begin{tabular}{lrr}
+\toprule
+Cenário & Aceite & Documentos \\
+\midrule
+Teto: todo par vira instrução & 100\% & 205 mil \\
+Pipeline atual (medido) & 94,2\% & 217 mil \\
+Rodadas antigas, melhor caso & 90,2\% & 227 mil \\
+Rodadas antigas, pior caso & 76,7\% & 267 mil \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se 217 mil documentos bastam, a pergunta passa a ser \emph{quais}. Uma amostra
+aleatória repetiria assuntos e reproduziria os desequilíbrios do corpus; e os
+dados mostraram que o formato e o gênero do documento decidem quais tarefas se
+aplicam (Tabela~\ref{tab:grupos}). Escolher bem os documentos é, portanto,
+escolher a diversidade das instruções.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Fração de documentos em que cada tarefa se aplica, segundo o Muse, por
+fonte e formato. Colunas: \tarefa{sentiment_exact}, \tarefa{intent_classification},
+\tarefa{brazilian_cultural_choice} e \tarefa{causal_multiple_choice} (1.410
+documentos; nos grupos menores a margem chega a cerca de 10 pontos).}
+\label{tab:grupos}
+\begin{tabular}{lrrrr}
+\toprule
+Grupo & Sentimento & Intenção & \cab{Cultura\\brasileira} & \cab{Causa e\\efeito} \\
+\midrule
+Carolina jornalístico & 84\% & 70\% & 72\% & 91\% \\
+Reescrita ``artigo'' & 91\% & 83\% & 24\% & 79\% \\
+Reescrita ``FAQ'' & 17\% & 77\% & 25\% & 42\% \\
+Reescrita ``matemática'' & 0\% & 1\% & 11\% & 1\% \\
+Wikipedia original & 20\% & 47\% & 19\% & 56\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{28/11 --- Seleção por diversidade}
+\label{sec:selecao}
+
+A seleção foi implementada como um novo comando da ferramenta (\tarefa{select}),
+em sete fases (catálogo, origem das reescritas, famílias, embeddings, temas, pool
+e dataset) que gravam seus artefatos e podem ser retomadas. As ideias principais
+são seis.
+
+\paragraph{1. Versões do mesmo artigo.} As reescritas do corpus não trazem
+título nem referência ao artigo de origem. O dataset de onde vieram
+(\tarefa{br-llm-data/wikipedia_rephrase_pt}) guarda cada reescrita sob o
+identificador do artigo, comum aos nove estilos, com o texto idêntico. Comparando
+o SHA-256 dos textos, \textbf{100\% das 4.768.046 reescritas} foram ligadas ao
+artigo de origem, formando 557.661 famílias de artigos: 63\% delas estão nos
+nove estilos e 93\% em pelo menos oito (Figura~\ref{fig:versions}). A
+Figura~\ref{fig:familia} mostra uma dessas famílias.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{fig_versions.png}
+\caption{Quantas versões de cada artigo existem no corpus. A maioria dos
+artigos aparece nos nove estilos de reescrita.}
+\label{fig:versions}
+\end{figure}
+
+\begin{figure}[H]
+\begin{Verbatim}
+article_pt      # A Catedral da Sé: O Gigante Neogótico que Molda a Alma...
+commentary_pt   A Catedral Metropolitana de São Paulo é um monumental...
+discussion_pt   **Professor:** Olá! Hoje vamos mergulhar na história e...
+explanation_pt  A Catedral Metropolitana de São Paulo representa um estudo...
+faq_pt          ## Perguntas Frequentes (FAQ) sobre a Catedral Metropolitana...
+math_pt         **Problema:** A Catedral Metropolitana de São Paulo é notável...
+narrative_pt    A história da Catedral Metropolitana de São Paulo é marcada...
+table_pt        | Categoria | Detalhe Principal | Informação Chave |
+tutorial_pt     # Guia de Visitação e Conhecimento: Catedral Metropolitana...
+\end{Verbatim}
+\caption{Uma família: o mesmo artigo (Catedral da Sé, em São Paulo) nos nove
+estilos de reescrita do corpus. Para a seleção, os nove contam como um só
+assunto.}
+\label{fig:familia}
+\end{figure}
+
+\paragraph{2. Um mapa de assuntos.} Cada família recebeu um representante (a
+reescrita mais próxima de prosa, como a versão ``artigo''), e cada original da
+Wikipedia e documento da Carolina é uma família própria. Os 1.697.638
+representantes foram codificados com o modelo de embeddings
+\tarefa{Qwen/Qwen3-Embedding-0.6B} nos seus 512 primeiros tokens (cerca de 105
+documentos por segundo por GPU; 72 minutos no total) e agrupados em 4.096 temas
+por k-means esférico. A Figura~\ref{fig:map} mostra uma amostra de 40 mil
+representantes projetada em duas dimensões: os nomes sobre as regiões são as 16
+grandes áreas que agrupam os temas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\linewidth]{fig_map.png}
+\caption{Mapa dos documentos (UMAP sobre os embeddings; 40 mil pontos
+sorteados). (a) A Carolina forma regiões próprias, como a de notícias, em cima à
+esquerda. (b) Os assuntos escolhidos para o pool cobrem todas as regiões.}
+\label{fig:map}
+\end{figure}
+
+\paragraph{3. Quase duplicatas.} Além das reescritas, o corpus repete conteúdo de
+outra forma: páginas da Wikipedia que também estão dentro da Carolina, em outra
+versão do dump. Para encontrá-las, unimos famílias do mesmo tema cuja similaridade
+de cosseno passa de um limiar. A primeira tentativa calibrou esse limiar em pares
+de reescritas do mesmo artigo e chegou a 0,593, o que uniu também 85\% dos
+vizinhos que são artigos diferentes: 1,7 milhão de famílias viraram apenas 135
+mil unidades. O motivo é que uma versão em tabela ou em matemática de um artigo
+fica, no espaço de embeddings, tão longe quanto um artigo diferente sobre o mesmo
+assunto. Medindo cada tipo de par (Figura~\ref{fig:neighbours} e
+Tabela~\ref{tab:vizinhos}), o limiar certo ficou claro: \textbf{0,92}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_neighbours.png}
+\caption{Similaridade com o vizinho mais próximo, por tipo de par. As cópias da
+Wikipedia dentro da Carolina se concentram perto de 1,0; pares de artigos
+distintos quase nunca passam de 0,92.}
+\label{fig:neighbours}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Similaridade com o vizinho mais próximo no mesmo tema.}
+\label{tab:vizinhos}
+\begin{tabular}{lrr}
+\toprule
+Tipo de par & Mediana & Com 0,92 ou mais \\
+\midrule
+Carolina (páginas da pt.wikipedia) $\rightarrow$ Wikipedia & 0,973 & 70\% \\
+Carolina (outras fontes) $\rightarrow$ Wikipedia & 0,620 & 0,2\% \\
+Original da Wikipedia $\rightarrow$ reescrita mais próxima & 0,618 & 0,65\% \\
+Original da Wikipedia $\rightarrow$ outro original & 0,694 & 1,5\% \\
+Reescrita $\rightarrow$ reescrita de outro artigo & 0,679 & 0,35\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Com 0,92, 331 mil famílias foram absorvidas e restaram 1.366.398 unidades (um
+assunto cada). Amostras sorteadas das uniões confirmaram que são o mesmo texto,
+como no par abaixo.
+
+\begin{Verbatim}
+[Wikipedia]  Título: Julieta Kirkwood
+             María Julieta Kirkwood Bañados (Santiago de Chile, 5 de
+             abril de 1936 - 8 de abril de 1985) foi uma socióloga,
+             cientista política, teórica, catedrática e ativista
+             feminista chilena (...)
+[Carolina]   María Julieta Kirkwood Bañados (Santiago de Chile, 5 de
+             abril de 1936 - 8 de abril de 1985) foi uma socióloga,
+             cientista política, teórica, catedrática e ativista
+             feminista chilena (...)
+\end{Verbatim}
+
+\paragraph{4. Cotas por tema.} Cada tema recebe uma cota proporcional à
+\emph{raiz quadrada} do seu número de assuntos. Com cota proporcional, o pool
+repetiria o desequilíbrio do corpus (milhares de jogadores de futebol, espécies e
+municípios); com cota igual, temas minúsculos e repetitivos teriam o mesmo peso
+de temas grandes e variados. A raiz quadrada fica no meio
+(Figura~\ref{fig:quota}): nos primeiros 300 mil documentos, cada tema contribui
+com 10 a 190 documentos, com mediana de 73.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{fig_quota.png}
+\caption{Documentos escolhidos por tema em função do tamanho do tema. A cota
+pela raiz quadrada dá relativamente mais espaço a temas pequenos.}
+\label{fig:quota}
+\end{figure}
+
+\paragraph{5. Uma versão por assunto, formatos equilibrados.} De cada unidade
+escolhida entra uma única versão. Quando há várias (os nove estilos de um
+artigo), entra a do formato menos representado até aquele momento; a Carolina
+mantém seu gênero. Também ficam de fora textos com menos de 400 ou mais de
+40.000 caracteres: o gerador envia o documento inteiro a cada par, e textos
+muito longos multiplicam o custo.
+
+\paragraph{6. Uma ordem em que todo começo é equilibrado.} Os documentos são
+ordenados intercalando os temas na proporção das cotas. Com isso, qualquer
+prefixo da lista é por si só uma seleção balanceada (Tabela~\ref{tab:prefixo}):
+podemos rotular os primeiros 300 mil e gerar com os primeiros 217 mil sem
+perder diversidade, e ampliar depois sem refazer a seleção.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Composição de prefixos do pool de 600 mil documentos.}
+\label{tab:prefixo}
+\begin{tabular}{rrrrrr}
+\toprule
+Prefixo & Temas & Maior tema & Originais & Reescritas & Carolina \\
+\midrule
+217 mil & 4.096 & 0,063\% & 37,7\% & 40,2\% & 22,1\% \\
+300 mil & 4.096 & 0,063\% & 37,7\% & 40,3\% & 22,0\% \\
+600 mil & 4.096 & 0,063\% & 37,7\% & 40,3\% & 22,0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{O resultado da seleção.} A Figura~\ref{fig:poolrandom} compara o pool
+com uma amostra aleatória do mesmo tamanho. O pool não repete nenhum assunto,
+equilibra as três fontes e distribui os documentos de forma quase uniforme entre
+os temas (entropia de 11,96 bits, contra o máximo de 12).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_pool_random.png}
+\caption{Pool de 600 mil documentos contra uma amostra aleatória do mesmo
+tamanho.}
+\label{fig:poolrandom}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Pool contra amostra aleatória (600 mil documentos cada).}
+\label{tab:poolrandom}
+\begin{tabularx}{\linewidth}{Xrr}
+\toprule
+& Pool & Amostra aleatória \\
+\midrule
+Documentos que repetem um assunto já escolhido & 0 & 157.609 \\
+Temas cobertos & 4.096 & 4.096 \\
+Uniformidade entre temas (entropia, máximo 12 bits) & 11,96 & 11,54 \\
+Maior tema & 0,063\% & 0,18\% \\
+Reescritas / originais / Carolina & 40\% / 38\% / 22\% & 81\% / 8\% / 10\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{28/11 --- O Muse dentro da ferramenta e o catálogo v2}
+
+O teste anterior do Muse fora feito com um script à parte. Para usá-lo na
+rotulação, a ferramenta passou a aceitar, por modelo, um interpretador Python
+diferente: as réplicas do Muse sobem no ambiente com vLLM 0.28, e o resto da
+pipeline continua no 0.20. Na avaliação oficial (10.656 documentos, sem nenhuma
+falha) o resultado se repetiu: precisão 0,956 e recall 0,909, e a ferramenta
+gravou o Muse como rotulador, com o Gemma (2$\times$TP=2) como revisor dos casos
+incertos.
+
+Logo depois, o catálogo de tarefas do gerador foi revisto
+(Tabela~\ref{tab:tarefas}): \tarefa{short_answer} e
+\tarefa{structured_extraction} viraram variantes de \tarefa{closed_qa} e
+\tarefa{information_extraction}, e entraram \tarefa{numerical_reasoning} e
+\tarefa{procedural_qa}. Como as tarefas novas só são geradas quando a base as
+atribui, a lista do rotulador foi atualizada para o novo catálogo
+(\tarefa{task-labels-v2}); as outras 21 regras ficaram idênticas. Por decisão do
+responsável, a versão 2 não passou por nova avaliação de qualidade; uma checagem
+de funcionamento em 47 documentos deu 47 respostas válidas, com
+\tarefa{numerical_reasoning} aplicável em 22 e \tarefa{procedural_qa} em 14.
+
+\subsection{28/11 --- Publicação do pool}
+
+O pool foi materializado como dataset, com as linhas de origem completas na ordem
+do pool, e publicado no Hugging Face como
+\href{https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1}{\tarefa{br-llm-data/cutia-sft-base-pool-v1}},
+com acesso controlado (\emph{gated}) como o corpus de origem. A publicação seguiu
+uma ordem que nunca expõe os textos sem a trava: o repositório foi criado
+privado, os 12 arquivos foram enviados e conferidos por tamanho e SHA-256, o
+acesso controlado foi ligado e só então o repositório ficou visível.
+
+\begin{table}[H]
+\centering
+\small
+\caption{O dataset publicado.}
+\label{tab:dataset}
+\begin{tabularx}{\linewidth}{l X}
+\toprule
+Item & Valor \\
+\midrule
+Repositório & \tarefa{br-llm-data/cutia-sft-base-pool-v1} (commit \tarefa{c4930379}), acesso controlado manual \\
+Split \tarefa{train} & 300.000 documentos (posições 0 a 299.999 do pool), os que recebem os rótulos \\
+Split \tarefa{reserve} & 300.000 documentos (posições 300.000 a 599.999), reserva na mesma ordem \\
+Tamanho & 12 arquivos Parquet, 860 MB \\
+Colunas & todas as do corpus de origem, sem alteração, mais \tarefa{pool_rank}, \tarefa{topic_id},
+\tarefa{format}, \tarefa{article_id}, \tarefa{source_file} e \tarefa{source_row} \\
+Mediana de tamanho & cerca de 2.290 caracteres por documento \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Uma cópia pessoal do mesmo pool foi publicada em
+\href{https://huggingface.co/datasets/costadev00/cutia-sft-base-pool-v1}{\tarefa{costadev00/cutia-sft-base-pool-v1}}
+(commit \tarefa{192ed7f2}), também com acesso controlado manual. Os 12 arquivos
+Parquet e o manifesto são idênticos aos da revisão da organização; o card da
+cópia registra essa origem. Atualizações futuras dos rótulos precisam ser
+publicadas em cada repositório.
+
+\clearpage
+
+\section{Engenharia: problemas encontrados e soluções}
+\label{sec:engenharia}
+
+Boa parte do tempo foi gasta em problemas que não aparecem no desenho de uma
+pipeline, mas decidem se ela termina. A Tabela~\ref{tab:problemas} resume os
+principais. As correções ficaram na própria ferramenta, cuja suíte de 115
+testes passa por completo.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Problemas de engenharia e como foram resolvidos.}
+\label{tab:problemas}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+Sintoma & Causa & Solução \\
+\midrule
+Gemma em duas GPUs (TP=2) travava ao carregar, com as GPUs a 100\% e sem nenhum erro &
+Com o IOMMU ativo, o CUDA anuncia comunicação direta (P2P) entre as GPUs, mas os
+dados nunca chegam; o NCCL fica esperando para sempre &
+Comunicação pelo caminho de memória compartilhada (\texttt{NCCL\_P2P\_DISABLE=1})
+e sem o \emph{all-reduce} customizado do vLLM \\
+\addlinespace
+Processos do vLLM continuavam ocupando as GPUs depois de uma réplica cair &
+Os processos filhos do vLLM, um por GPU, sobreviviam à morte do processo líder
+da réplica &
+Cada réplica lidera um grupo de processos, e o grupo inteiro é encerrado, mesmo
+sem o líder \\
+\addlinespace
+A rotulação inteira travava depois que uma réplica morria &
+Todas as réplicas escreviam numa única fila de resultados; uma réplica que morre
+no meio de uma escrita deixa a fila trancada &
+Uma fila por réplica; a fila de uma réplica morta é lida com limite de tempo e
+descartada \\
+\addlinespace
+Download do dataset de origem parado para sempre &
+O cliente de transferência do Hub esperava em conexões que o servidor já tinha
+fechado &
+Cada arquivo é baixado num processo filho com limite de tempo, que é encerrado e
+retomado \\
+\addlinespace
+Geração de embeddings parava sem erro &
+Defeito do vLLM 0.20 no \emph{pooling} quando o prompt é dividido em pedaços
+(\emph{chunked prefill}) &
+Embeddings sem \emph{chunked prefill} e com orçamento de tokens que cabe prompts
+inteiros \\
+\addlinespace
+O Muse exige uma versão mais nova do vLLM &
+O projeto está fixado no vLLM 0.20, e os resultados do piloto foram medidos nele &
+Ambiente separado com vLLM 0.28; a ferramenta sobe essas réplicas com o
+interpretador desse ambiente \\
+\addlinespace
+A deduplicação uniu assuntos diferentes &
+Limiar calibrado em pares de reescritas, que não se parecem mais entre si do que
+artigos distintos &
+Limiar de 0,92, escolhido medindo cada tipo de par \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+
+\section{Resultados finais}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Resumo dos números finais.}
+\label{tab:resumo}
+\begin{tabularx}{\linewidth}{X r}
+\toprule
+Indicador & Valor \\
+\midrule
+Documentos no corpus de origem (\tarefa{train}) & 5.908.040 \\
+Assuntos distintos depois de unir versões e cópias & 1.366.398 \\
+Temas & 4.096 \\
+Documentos no pool publicado (\tarefa{train} + \tarefa{reserve}) & 300.000 + 300.000 \\
+Assuntos repetidos no pool (aleatório: 157.609) & 0 \\
+Documentos necessários para 4,2 milhões de instruções & cerca de 217.000 \\
+Classificador & Muse Glimmer 30B (FP8, quatro GPUs) \\
+Precisão e recall no catálogo v1 (conservadores, teste) & 0,956 e 0,909 \\
+Revisor dos casos incertos & Gemma 4 31B (2$\times$TP=2) \\
+Tarefas aplicáveis por documento (Muse, média) & 20,5 \\
+Tempo para rotular os 300 mil & cerca de 45 horas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Em resumo, o projeto saiu de um plano de rotular tudo com um modelo pequeno e
+chegou a uma solução mais barata e de melhor qualidade: rotular com um modelo
+maior apenas os documentos que a geração vai usar, escolhidos para não repetir
+assuntos e para cobrir todos os temas e formatos. A qualidade do classificador
+foi medida antes da rotulação em escala, a diversidade do pool foi medida contra
+uma amostra aleatória, e cada etapa ficou registrada e reproduzível.
+
+\section{Limitações e próximos passos}
+
+\begin{itemize}
+  \item \textbf{Referência automática.} A aprovação do Muse mede concordância
+  com o GPT, não acerto humano. A anotação humana dupla prevista no plano não
+  foi feita; o pacote de 410 documentos para ela está pronto.
+  \item \textbf{Catálogo v2 sem nova avaliação.} A lista com as duas tarefas
+  novas foi verificada só quanto ao funcionamento. A execução usa
+  \tarefa{--skip-quality-gate}; o manifesto e o card dos rótulos registram
+  \tarefa{validation_kind=unvalidated} e \tarefa{human_validated=false} até haver
+  uma aprovação válida para a configuração atual. As métricas da lista anterior
+  permanecem documentadas neste relatório.
+  \item \textbf{Critério permissivo.} Com cerca de 20 tarefas aplicáveis por
+  documento, a coluna filtra pouco nas 16 tarefas quase sempre aplicáveis. O
+  ganho maior está nas 9 tarefas que distinguem documentos e na escolha dos
+  documentos.
+  \item \textbf{Tarefa rara fraca.} \tarefa{intent_classification} ficou abaixo
+  das metas para tarefas raras (0,80 de precisão e 0,70 de recall), com
+  precisão 0,51 e recall 0,67. Na aprovação automática isso gera um aviso, não
+  um bloqueio. As instruções dessa tarefa devem sair com mais erro.
+  \item \textbf{Próximos passos.} Rotular o split \tarefa{train} do pool (cerca
+  de 45 horas); publicar a coluna \tarefa{sft_applicable_tasks} como nova
+  revisão do mesmo repositório, com tag; e materializar o subconjunto de pares
+  documento--tarefa desejado antes do planejamento, para equilibrar o mix final.
+  A receita \tarefa{assigned-v1} agenda todos os pares recebidos: a meta de
+  instruções aceitas depende do número de pares e da taxa de aceite dessa receita.
+\end{itemize}
+
+\section{Conclusão}
+
+O trabalho mostrou que a decisão de \emph{quais} documentos usar pesa tanto
+quanto a escolha do modelo que vai rotulá-los. Medir antes de rotular evitou
+gastar quase seis dias das quatro GPUs com rótulos de qualidade insuficiente, e
+selecionar antes de rotular reduziu o trabalho de 36 dias para menos de dois. O
+pool publicado é diverso por construção, ordenado para crescer sem retrabalho e
+documentado do corpus de origem até cada linha.
+
+\appendix
+
+\section{Como reproduzir}
+
+Todos os comandos rodam a partir da raiz do projeto, com a ferramenta
+\tarefa{tools/dataset_task_labeler} instalada.
+
+O primeiro diretório guarda as etapas de preparação do corpus de origem. A
+rotulação do pool publicado usa um diretório separado, apresentado em seguida.
+
+\begin{Verbatim}
+W=runs/carolina-task-labels-v1
+
+# Piloto, referência automática e avaliação
+dataset-task-labeler pilot --profile carolina-wikipedia26tf-high --work-dir $W
+dataset-task-labeler auto-annotate --work-dir $W
+dataset-task-labeler pilot --work-dir $W \
+    --auto-reference $W/pilot/auto_annotation/reference.jsonl
+
+# Seleção e publicação do pool
+dataset-task-labeler select --work-dir $W --pool-size 600000
+dataset-task-labeler publish-pool --work-dir $W \
+    --repo-id br-llm-data/cutia-sft-base-pool-v1 --gated manual
+\end{Verbatim}
+
+O perfil \tarefa{cutia-sft-base-pool-v1} fixa a revisão publicada do pool,
+rotula os 300 mil documentos de \tarefa{train} e preserva \tarefa{reserve} com
+rótulos \tarefa{null}. Esse perfil publica no próprio repositório do pool;
+reutilizar o diretório Carolina com \tarefa{--pool} publicaria no corpus de
+origem. A execução completa usa checkpoints automáticos, sem onda intermediária.
+
+\begin{Verbatim}
+W=runs/cutia-sft-base-pool-v1-labels-v2
+
+dataset-task-labeler doctor --profile cutia-sft-base-pool-v1 \
+    --work-dir "$W"
+
+# Executar no tmux. Repetir run no mesmo diretório retoma os checkpoints.
+# A dispensa de qualidade é explícita: o catálogo v2 não foi reavaliado.
+dataset-task-labeler run --work-dir "$W" --skip-quality-gate
+
+# Acompanhar em outro terminal.
+dataset-task-labeler status --work-dir "$W" --watch
+
+# Após concluir train e a revisão, sem falhas técnicas:
+dataset-task-labeler export --work-dir "$W"
+dataset-task-labeler publish --work-dir "$W" --skip-export
+\end{Verbatim}
+
+A publicação cria a tag \tarefa{task-labels-v2} na branch
+\tarefa{task-labels-v2-staging}, sem trocar a \tarefa{main} do dataset. A
+configuração da geração deve usar o SHA gravado em \tarefa{publish.json}, para
+ler a revisão que contém os rótulos. A cópia pessoal requer publicação separada.
+
+\section{Exemplo de rotulação}
+
+O documento abaixo faz parte da amostra de avaliação. A comparação usa a lista
+de tarefas da versão anterior do catálogo, em que a avaliação foi feita.
+
+\begin{Verbatim}
+Título: George O. Wood
+George O. Wood (1941 - 12 de janeiro de 2022) foi um ministro pentecostal
+norte-americano. Ele foi o superintendente-geral do Concílio Geral das
+Assembleias de Deus nos Estados Unidos da América (AG) e foi presidente da
+Assembleia de Deus, a maior denominação pentecostal do mundo, até 2020.
+Anteriormente, atuou como secretário-geral da AG entre 1993 e 2007. (...)
+\end{Verbatim}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Tarefas marcadas como aplicáveis pelo Muse e pela referência
+automática.}
+\label{tab:exemplo}
+\begin{tabularx}{\linewidth}{l X}
+\toprule
+Quem marcou & Tarefas \\
+\midrule
+Os dois (15) & \tarefa{definition}, \tarefa{closed_qa}, \tarefa{summarization},
+\tarefa{information_extraction}, \tarefa{classification}, \tarefa{timeline},
+\tarefa{rewrite}, \tarefa{structured_extraction}, \tarefa{fact_checking},
+\tarefa{short_answer}, \tarefa{binary_qa_exact}, \tarefa{textual_entailment},
+\tarefa{semantic_similarity}, \tarefa{extractive_qa},
+\tarefa{fact_verification_exact} \\
+Só a referência (4) & \tarefa{comparison}, \tarefa{taxonomy}, \tarefa{reasoning},
+\tarefa{multiple_choice_exact} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O Muse foi mais conservador que o GPT neste documento. Os dois concordam em 15
+tarefas, como \tarefa{timeline} (o texto tem datas de 1941 a 2022) e
+\tarefa{closed_qa}. Só o GPT marcou as outras quatro, cujos critérios pedem
+mais: dois elementos comparáveis numa mesma dimensão (\tarefa{comparison}), três
+entidades para agrupar em categorias (\tarefa{taxonomy}), uma conclusão não
+trivial a partir de dois fatos (\tarefa{reasoning}) e quatro entidades da mesma
+categoria para uma múltipla escolha (\tarefa{multiple_choice_exact}).
+
+\end{document}
