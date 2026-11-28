@@ -18,3 +18,7 @@ models/
 tmp/
 .codex
 .agents
+/run.db
+/run.db-wal
+/run.db-shm
+/report_overleaf.zip
