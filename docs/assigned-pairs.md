@@ -62,6 +62,12 @@ em `source_task_ids`. As tarefas novas (`numerical_reasoning`,
 
 ## Execução
 
+Para o pool CutIA rotulado com o Muse, use o
+[procedimento de geração](geracao-cutia.txt). O helper
+`tools/prepare_cutia_generation.py` substitui a fonte de exemplo pela revisão
+rotulada publicada, fixada por SHA, e mantém os parâmetros do gerador do
+template escolhido. O exemplo abaixo descreve a estrutura genérica da receita.
+
 ```bash
 .venv/bin/sft-dataset check-input -c smoke/cutia-assigned-v1.example.json
 .venv/bin/sft-dataset plan -c smoke/cutia-assigned-v1.example.json --run-dir runs/cutia-assigned-v1

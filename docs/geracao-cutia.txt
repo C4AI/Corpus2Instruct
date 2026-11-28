@@ -1,0 +1,111 @@
+GERAÇÃO CUTIA A PARTIR DOS RÓTULOS DO MUSE
+
+Execute os comandos a partir da raiz do projeto. Este fluxo usa a receita
+assigned-v1, o catálogo cutia-catalog-v2 e os rótulos task-labels-v2. A geração
+processa os pares atribuídos da base completa, com checkpoints e retomada.
+
+1. CONCLUIR A ROTULAGEM E PUBLICAR OS RÓTULOS
+
+A rotulagem em andamento permanece em:
+  runs/cutia-sft-base-pool-v1-labels-v2
+
+Espere o estado completed, 300.000/300.000 finalizados, nenhuma revisão pendente
+e nenhuma falha. Depois, na raiz do projeto:
+
+W=runs/cutia-sft-base-pool-v1-labels-v2
+.venv/bin/dataset-task-labeler export --work-dir "$W"
+.venv/bin/dataset-task-labeler publish --work-dir "$W" --skip-export
+
+O destino é br-llm-data/cutia-sft-base-pool-v1. A publicação cria uma revisão
+rotulada na branch task-labels-v2-staging e a tag task-labels-v2. O SHA exato
+fica em "$W/publish.json". A main original do dataset continua sem rótulos.
+A cópia pessoal costadev00/cutia-sft-base-pool-v1 requer uma atualização
+separada; a execução de rotulagem não muda de origem para atualizar essa cópia.
+
+2. PREPARAR A CONFIGURAÇÃO DA GERAÇÃO
+
+.venv/bin/python tools/prepare_cutia_generation.py \
+  --labeler-work-dir runs/cutia-sft-base-pool-v1-labels-v2 \
+  --template smoke/cutia-assigned-v1.example.json \
+  --output runs/cutia-generation-v1/config.json
+
+O helper lê o manifesto de exportação e o relatório de publicação, confere a
+identidade dos rótulos e fixa a fonte no train da revisão publicada por SHA.
+Ele também confere o manifesto remoto dessa revisão. Não aceita cobertura
+parcial e não usa resultados parciais do SQLite. A reserve não entra na geração.
+Ele não cria plano, não chama o gerador e não sobrescreve uma configuração que
+já existe. A fonte fictícia do template é substituída pela fonte real.
+
+Gerador, modelo, orçamento, aluno, variantes e parâmetros de execução vêm do
+template. O exemplo padrão usa OpenAI Batch e gpt-5.6-terra, com limite de
+US$ 100 e parada de novos envios em US$ 95. O helper mantém esses valores;
+eles não são uma estimativa do custo de gerar milhões de instruções.
+Defina os parâmetros e o orçamento desejados no config.json antes de planejar.
+Se quiser outro gerador já configurado, passe um template assigned-v1 próprio.
+Credenciais são lidas do ambiente/.env; não coloque tokens na configuração.
+
+3. CRIAR O PLANO PARA A BASE COMPLETA
+
+.venv/bin/sft-dataset plan \
+  -c runs/cutia-generation-v1/config.json \
+  --run-dir runs/cutia-generation-v1/run
+
+plan valida toda a entrada, conta os pares e cria o plano imutável e o snapshot
+dos documentos. Nenhuma chamada ao gerador é feita nessa etapa. Não há smoke
+nem etapa de geração limitada a 1.000 documentos neste procedimento.
+
+Cada lista sft_applicable_tasks produz um par por tarefa atribuída. [] produz
+zero pares; null é erro de entrada. O planejador não acrescenta tarefas e não
+limita o total a 4 milhões de instruções aceitas. Se for necessário um mix ou
+volume específico, materialize esse subconjunto de pares antes do planejamento.
+O total aceito pode ser menor que planned_pairs por skips, duplicatas e erros.
+
+4. EXECUTAR A GERAÇÃO COMPLETA
+
+tmux new-session -d -s cutia-generation -c "$PWD" '.venv/bin/sft-dataset run --plan runs/cutia-generation-v1/run/plan.json'
+tmux attach -t cutia-generation
+
+Ctrl-B, depois D, desconecta mantendo a execução. Em outro terminal na raiz:
+
+.venv/bin/sft-dataset status runs/cutia-generation-v1/run --watch
+
+O painel mostra aceitos, skipped, tentativas, erros, pendentes e shards de
+checkpoint. progress.json e report.json registram o progresso e os contadores;
+no backend OpenAI, também há métricas de orçamento e lotes remotos.
+
+O limite de orçamento continua sendo aplicado mesmo quando o plano contém
+todos os pares. Um orçamento esgotado não significa que todos foram gerados.
+Não execute o gerador local nas mesmas GPUs enquanto Muse/Gemma estiverem
+ocupando-as na rotulagem.
+
+5. CHECKPOINTS E RETOMADA
+
+O SQLite da geração fica em runs/cutia-generation-v1/run/run.db, separado do
+banco da rotulagem. Os exemplos aceitos são gravados nos formatos configurados
+em checkpoints/, com shards de 10.000 exemplos no template padrão. As
+retentativas pertencem ao mesmo par; um slot aceito não vira uma segunda linha.
+Use o mesmo diretório e plano para retomar, sem executar plan novamente:
+
+tmux new-session -d -s cutia-generation -c "$PWD" '.venv/bin/sft-dataset run --resume runs/cutia-generation-v1/run'
+tmux attach -t cutia-generation
+
+Use o comando de retomada depois de a execução anterior encerrar. Trabalho em
+voo é reconciliado pelo backend; os resultados já persistidos são reutilizados.
+Não apague os bancos, checkpoints ou arquivos WAL para reiniciar uma execução.
+
+O template mantém attempt_storage=full e os formatos de checkpoint existentes.
+Dimensione o armazenamento para os bancos, respostas e formatos habilitados;
+não remova modelos ou estados da rotulagem em andamento para liberar espaço.
+
+6. EXPORTAR AS INSTRUÇÕES
+
+.venv/bin/sft-dataset export runs/cutia-generation-v1/run
+
+exports/ contém somente conversas aceitas nos formatos configurados.
+generation_info.json registra os pares planejados, resultados, modelos,
+variantes, dificuldades e diagnósticos de distribuição. O aceite de assigned-v1
+verifica o formato; a configuração não transforma isso em validação factual.
+
+O relatório do processo e as figuras estão em report.tex e report_figures/.
+O modo matricial legado continua disponível para reproduzir execuções antigas;
+ele não é usado pelo procedimento acima.

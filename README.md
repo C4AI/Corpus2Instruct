@@ -1,8 +1,13 @@
 # sft-dataset-creator
 
 `sft-dataset-creator` planeja, gera, valida e exporta datasets sintéticos de
-SFT com rastreabilidade por documento e tarefa. Novas execuções usam o
-plano matricial v3:
+SFT com rastreabilidade por documento e tarefa. O fluxo CutIA parte do pool
+selecionado, rotula as tarefas aplicáveis com o Muse e gera os pares atribuídos
+com a receita `assigned-v1`. O
+[guia de geração do CutIA](docs/geracao-cutia.txt) reúne preparação, execução,
+checkpoints e retomada.
+
+O modo matricial v3 continua disponível como baseline:
 
 ```text
 documentos selecionados × tasks habilitadas
@@ -69,6 +74,20 @@ saída, com revisão apenas de formato:
 .venv/bin/sft-dataset run --plan runs/cutia-assigned-v1/plan.json
 .venv/bin/sft-dataset export-prompts --recipe assigned-v1 --output docs/prompts-assigned-v1.json
 ```
+
+Para o pool rotulado, o comando abaixo prepara a configuração a partir da
+publicação concluída, com o SHA fixado, sem iniciar geração:
+
+```bash
+.venv/bin/python tools/prepare_cutia_generation.py \
+  --labeler-work-dir runs/cutia-sft-base-pool-v1-labels-v2 \
+  --template smoke/cutia-assigned-v1.example.json \
+  --output runs/cutia-generation-v1/config.json
+```
+
+O template conserva o gerador e o limite de orçamento configurados. O helper
+recusa exportações incompletas e não sobrescreve uma configuração existente.
+O fluxo completo está em [docs/geracao-cutia.txt](docs/geracao-cutia.txt).
 
 Contrato de entrada, catálogo, variantes, formatos, retentativas e contadores
 estão em [docs/assigned-pairs.md](docs/assigned-pairs.md). O restante deste

@@ -24,9 +24,10 @@ e publish continuam exportando/publicando no repositório Carolina original.
 No novo diretório não use --pool, --pool-size nem o perfil Carolina: train
 já contém exatamente os documentos escolhidos, na ordem desejada.
 
-Na revisão local, o novo diretório foi criado e os 12 Parquets foram conferidos
-por tamanho e SHA-256 contra a revisão publicada e indexados. Nenhuma inferência
-foi iniciada. Esses arquivos locais estão em runs/ e não são versionados no Git.
+Na preparação inicial, o novo diretório foi criado e os 12 Parquets foram
+conferidos por tamanho e SHA-256 contra a revisão publicada e indexados. Essa
+etapa não iniciou inferência. Esses arquivos locais estão em runs/ e não são
+versionados no Git.
 Em outra máquina, o primeiro run baixa, confere e indexa os mesmos arquivos.
 
 2. QUALIDADE: EXCEÇÃO EXPLÍCITA
@@ -61,18 +62,7 @@ ele não inicia os modelos. Os dois comandos Python devem mostrar 0.20.0 e
 O Muse e o Gemma usam as mesmas GPUs em etapas sucessivas: a revisão só começa
 depois que a passagem primária termina e libera a memória.
 
-4. PRIMEIRA ONDA OPCIONAL: 1.000 DOCUMENTOS
-
-.venv/bin/dataset-task-labeler run --work-dir "$W" --max-rows 1000 --skip-quality-gate
-
-Esse comando executa primary e review para o prefixo de 1.000 documentos e grava
-os resultados no SQLite. Confira finalizadas 1.000/1.000, falhas 0 e revisão
-pendente 0. Ele mede funcionamento e velocidade, sem comprovar qualidade.
-É opcional: pode-se iniciar diretamente a execução completa do passo 5.
-Os resultados gravados são reaproveitados ao remover --max-rows.
-Não publique após essa onda: o export exige todo o train rotulado.
-
-5. INICIAR OS 300 MIL NO TMUX
+4. INICIAR OS 300 MIL NO TMUX
 
 tmux new-session -d -s cutia-muse -c "$PWD" '.venv/bin/dataset-task-labeler run --work-dir runs/cutia-sft-base-pool-v1-labels-v2 --skip-quality-gate'
 tmux attach -t cutia-muse
@@ -87,7 +77,7 @@ quatro GPUs. O mix do pool e a taxonomia mudaram; use a vazão e a ETA medidas
 na execução. Carregamento/compilação iniciais podem levar minutos.
 A ETA exibida se refere à etapa atual; a revisão pode vir depois dela.
 
-6. ACOMPANHAR EM OUTRO TERMINAL/SSH
+5. ACOMPANHAR EM OUTRO TERMINAL/SSH
 
 cd /home/matheuscm/sft-dataset-creator
 W=runs/cutia-sft-base-pool-v1-labels-v2
@@ -105,6 +95,9 @@ O painel mostra etapa, linhas finalizadas, taxa de documentos/s, ETA, revisão
 pendente, erros e réplicas. Durante primary, documentos incertos aguardam o
 Gemma e ainda não contam como finalizados. Durante review, essa fila diminui.
 O SQLite run.db é a fonte de estado; não apague seu WAL durante a execução.
+Os workers enviam resultados a cada 256 itens ou cerca de 5 segundos; o
+coordenador grava os resultados recebidos a cada 1.024 itens ou cerca de
+5 segundos, além das gravações nas transições e na parada.
 
 Logs detalhados das réplicas, após elas iniciarem:
   logs/primary-r0.log
@@ -114,7 +107,7 @@ Logs detalhados das réplicas, após elas iniciarem:
 Resultado completo esperado: status completed, finalizadas 300.000/300.000,
 revisão pendente 0, contextos longos pendentes 0 e falhas 0.
 
-7. INTERROMPER, RETOMAR E TRATAR ERROS
+6. INTERROMPER, RETOMAR E TRATAR ERROS
 
 No terminal da execução, um Ctrl-C solicita parada com gravação do estado.
 Espere a saída e a liberação das GPUs. Para retomar, repita o comando de run
@@ -131,7 +124,7 @@ Depois libere novas tentativas:
 
 .venv/bin/dataset-task-labeler run --work-dir "$W" --retry-errors --skip-quality-gate
 
-8. EXPORTAR E PUBLICAR QUANDO ESTIVER COMPLETO
+7. EXPORTAR E PUBLICAR QUANDO ESTIVER COMPLETO
 
 .venv/bin/dataset-task-labeler export --work-dir "$W"
 
@@ -149,7 +142,7 @@ Ela envia para task-labels-v2-staging, valida o commit remoto e cria a tag
 task-labels-v2. Isso não troca a main do dataset. O SHA publicado fica em
 "$W/publish.json"; use esse SHA na geração, não a main original sem rótulos.
 
-9. O QUE AINDA FALTA ANTES DAS 4 MILHÕES DE INSTRUÇÕES
+8. PREPARAR A GERAÇÃO DAS INSTRUÇÕES
 
 A rotulação torna a base apta a planejar pares assigned-v1, mas não fixa o
 número nem o mix das instruções finais. O gerador agenda todas as tarefas
@@ -163,14 +156,17 @@ presentes em cada linha; ele não limita sozinho a 4 milhões de aceites.
   task-labels-v2 e o train da revisão rotulada fixada pelo SHA de publish.json.
   Use smoke/cutia-assigned-v1.example.json como estrutura, adaptando a fonte,
   o gerador, os limites de orçamento e o destino à execução real.
-- Rode .venv/bin/sft-dataset check-input -c SUA_CONFIG.json antes de plan/run.
-  Ele valida todas as linhas, IDs e listas e informa planned_pairs/pairs_by_task
-  sem chamar o modelo.
-- Faça um piloto pequeno de geração com a receita nova e inspecione factualidade
-  e taxas de aceite/skipped antes de planejar todo o volume e orçamento.
+- O comando plan valida todas as linhas, IDs e listas e informa os pares
+  planejados antes de qualquer chamada ao gerador. check-input está disponível
+  para conferir a entrada separadamente, se necessário.
 
 Os 20,5 rótulos por documento e 94,2% de aceite citados no report.tex vêm das
 medições anteriores. A receita assigned-v1 passou nos testes de contrato, mas
 seu aceite em produção ainda precisa ser medido; a revisão nova verifica
 formato, não garante veracidade factual. Uma contagem de pares não garante a
 mesma contagem de instruções aceitas.
+
+O procedimento pronto para preparar a configuração a partir de publish.json,
+fixar o SHA publicado e iniciar a geração completa está em docs/geracao-cutia.txt.
+A configuração só pode ser preparada depois da rotulagem, exportação e publicação
+concluídas; ela não lê os rótulos parciais de uma execução em andamento.
