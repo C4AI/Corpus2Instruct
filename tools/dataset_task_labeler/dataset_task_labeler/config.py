@@ -73,6 +73,12 @@ class EngineConfig(StrictModel):
     engine_args: dict[str, Any] = Field(default_factory=dict)
     env: dict[str, str] = Field(default_factory=dict)
     """Environment of the replica processes (e.g. NCCL transport settings); not part of the label identity."""
+    chat_template_kwargs: dict[str, Any] = Field(default_factory=dict)
+    """Extra chat template variables (e.g. ``reasoning_strength``); part of the prompt, so of the label identity."""
+    answer_prefix: str = ""
+    """Text appended after the generation prompt, such as the header of a model's final-answer channel."""
+    python: str | None = None
+    """Interpreter for the replicas (a virtualenv with another vLLM); ``None`` uses the running one."""
     fake: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -126,6 +132,11 @@ class EngineConfig(StrictModel):
             "taxonomy_version": TAXONOMY_VERSION,
             "fake": self.fake if self.backend == "fake" else None,
         }
+        # Added only when set, so engines that do not use them keep their identity.
+        if self.chat_template_kwargs:
+            payload["chat_template_kwargs"] = self.chat_template_kwargs
+        if self.answer_prefix:
+            payload["answer_prefix"] = self.answer_prefix
         return _digest(payload)
 
 

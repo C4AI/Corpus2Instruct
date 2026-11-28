@@ -9,16 +9,19 @@ the work still inside the engines.
 
 from __future__ import annotations
 
+import contextlib
 import itertools
+import json
 import math
 import multiprocessing
 import os
 import queue
 import signal
+import subprocess
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -45,6 +48,46 @@ class NullUI:
 
     def update(self, snapshot: dict[str, Any]) -> None:
         return None
+
+
+_INTERPRETER_PATHS: dict[str, list[str]] = {}
+
+
+@contextlib.contextmanager
+def foreign_interpreter(python: str | None) -> Iterator[None]:
+    """Spawn processes with another Python interpreter and that interpreter's own ``sys.path``.
+
+    A replica may need a newer vLLM than the coordinator's environment (Muse
+    Glimmer needs vLLM 0.28; the pipeline is pinned to 0.20). ``spawn``
+    normally hands the child the parent's ``sys.path``, which would import the
+    parent's packages; while a process starts, the executable and the path
+    sent to the child are those of ``python``. Starts happen on one thread.
+    """
+
+    if not python:
+        yield
+        return
+    import multiprocessing.spawn as spawn
+
+    if python not in _INTERPRETER_PATHS:
+        result = subprocess.run([python, "-c", "import json, sys; print(json.dumps(sys.path))"], capture_output=True, text=True, check=True)
+        _INTERPRETER_PATHS[python] = json.loads(result.stdout)
+    child_path = _INTERPRETER_PATHS[python]
+    original_executable = spawn.get_executable()
+    original_preparation = spawn.get_preparation_data
+
+    def preparation(name: str) -> dict[str, Any]:
+        data = original_preparation(name)
+        data["sys_path"] = list(child_path)
+        return data
+
+    spawn.set_executable(python)
+    spawn.get_preparation_data = preparation
+    try:
+        yield
+    finally:
+        spawn.set_executable(original_executable)
+        spawn.get_preparation_data = original_preparation
 
 
 def _group_alive(pgid: int) -> bool:
@@ -170,6 +213,8 @@ class _Slot:
     worker_id: str = ""
     process: Any = None
     task_queue: Any = None
+    result_queue: Any = None
+    """Each replica writes to a queue of its own: one that dies mid-write cannot block the others."""
     ready: bool = False
     stopped: bool = False
     retired: bool = False
@@ -274,7 +319,6 @@ class Coordinator:
         self.truncate_overflow = (stage == "review") if truncate_overflow is None else truncate_overflow
         self.log_name = (log_name or stage).replace("/", "_")
         self.context = multiprocessing.get_context("spawn")
-        self.result_queue: Any = None
         self.slots: list[_Slot] = []
         self.inflight: dict[int, _InFlight] = {}
         self.retry_blocks: deque[Block] = deque()
@@ -310,7 +354,6 @@ class Coordinator:
     def run(self) -> StageSummary:
         if not self.items:
             return self._summary(interrupted=False)
-        self.result_queue = self.context.Queue()
         self.slots = [_Slot(index=index, gpus=tuple(gpus)) for index, gpus in enumerate(self.engine.replicas)]
         self._refresh_base(force=True)
         self.producer = threading.Thread(target=self._produce, name="block-producer", daemon=True)
@@ -346,6 +389,7 @@ class Coordinator:
     def _spawn(self, slot: _Slot) -> None:
         slot.worker_id = f"{self.stage}-r{slot.index}" + (f"-{slot.restarts}" if slot.restarts else "")
         slot.task_queue = self.context.Queue()
+        slot.result_queue = self.context.Queue()
         slot.ready = False
         slot.stopped = False
         slot.outstanding = []
@@ -364,11 +408,12 @@ class Coordinator:
         )
         slot.process = self.context.Process(
             target=worker_main,
-            args=(spec, slot.task_queue, self.result_queue),
+            args=(spec, slot.task_queue, slot.result_queue),
             name=slot.worker_id,
             daemon=False,
         )
-        slot.process.start()
+        with foreign_interpreter(self.engine.python):
+            slot.process.start()
         self.ui.log(f"réplica {slot.worker_id} iniciada nas GPUs {','.join(map(str, slot.gpus))}")
 
     # -- producing blocks ------------------------------------------------
@@ -477,17 +522,60 @@ class Coordinator:
             self.inflight[block.block_id] = _InFlight(block=block, slot=slot.index, remaining={item.input_id for item in block.items})
 
     def _drain(self, timeout: float) -> None:
-        try:
-            message = self.result_queue.get(timeout=timeout)
-        except queue.Empty:
-            return
-        self._handle(message)
-        for _ in range(1000):
-            try:
-                message = self.result_queue.get_nowait()
-            except queue.Empty:
+        """Handle messages from every replica's queue, waiting up to ``timeout`` for the first one."""
+
+        deadline = time.monotonic() + timeout
+        while True:
+            handled = sum(self._drain_slot(slot) for slot in self.slots)
+            if handled or time.monotonic() >= deadline:
                 return
+            time.sleep(min(0.02, max(0.0, deadline - time.monotonic())))
+
+    def _drain_slot(self, slot: _Slot, limit: int = 1000) -> int:
+        if slot.result_queue is None:
+            return 0
+        if not slot.alive and slot.process is not None:
+            return self._drain_dead(slot)
+        handled = 0
+        for _ in range(limit):
+            try:
+                message = slot.result_queue.get_nowait()
+            except queue.Empty:
+                break
             self._handle(message)
+            handled += 1
+        return handled
+
+    def _drain_dead(self, slot: _Slot) -> int:
+        """Read what a dead replica left in its queue, then drop the queue.
+
+        A message the crash cut short would block a read forever (the pipe
+        never reaches end of file), so the read runs on a helper thread with a
+        time limit; whatever arrived complete is still recorded.
+        """
+
+        source = slot.result_queue
+        slot.result_queue = None
+        messages: queue.SimpleQueue[Any] = queue.SimpleQueue()
+
+        def read() -> None:
+            while True:
+                try:
+                    messages.put(source.get(timeout=0.2))
+                except Exception:  # noqa: BLE001 - empty, closed or truncated: nothing more to read
+                    return
+
+        reader = threading.Thread(target=read, name=f"drain-{slot.worker_id}", daemon=True)
+        reader.start()
+        reader.join(timeout=5.0)
+        handled = 0
+        while True:
+            try:
+                message = messages.get_nowait()
+            except queue.Empty:
+                return handled
+            self._handle(message)
+            handled += 1
 
     def _slot_by_worker(self, worker_id: str) -> _Slot | None:
         for slot in self.slots:
@@ -879,6 +967,42 @@ def train_limit(state: RunState, config: LabelerConfig, max_rows: int | None) ->
     return total if max_rows is None else min(max_rows, total)
 
 
+def apply_pool_scope(state: RunState, pool_path: Path, size: int | None) -> dict[str, Any]:
+    """Restrict labeling to the first ``size`` inputs of a selection pool (all of them by default).
+
+    The scope is stored in the run and applies to later runs and the export.
+    It may grow along the same pool (a longer prefix) but not change pools.
+    """
+
+    import pyarrow.parquet as pq
+
+    from dataset_task_labeler.source import sha256_file
+
+    table = pq.read_table(pool_path, columns=["rank", "input_id"]).sort_by("rank")
+    if size is not None:
+        table = table.slice(0, size)
+    ranks, input_ids = table["rank"].to_pylist(), table["input_id"].to_pylist()
+    if len(set(input_ids)) != len(input_ids):
+        raise ValueError(f"{pool_path} repeats inputs")
+    known = sum(
+        int(state.connection.execute(f"SELECT COUNT(*) FROM inputs WHERE input_id IN ({','.join('?' * len(chunk))})", chunk).fetchone()[0])
+        for chunk in (input_ids[start : start + 900] for start in range(0, len(input_ids), 900))
+    )
+    if known != len(input_ids):
+        raise ValueError(f"{pool_path} names {len(input_ids) - known} inputs this run does not have")
+    digest = sha256_file(Path(pool_path))
+    current = state.get_meta("scope")
+    if current:
+        if current.get("sha256") != digest:
+            raise ValueError("this run is already scoped to another pool; use a new --work-dir")
+        if current.get("size", 0) > len(input_ids):
+            raise ValueError(f"the pool scope can grow but not shrink (now {current['size']} inputs)")
+    info = {"kind": "pool", "path": str(Path(pool_path).resolve()), "sha256": digest, "size": len(input_ids), "set_at": time.time()}
+    state.set_scope(list(zip(input_ids, ranks, strict=True)), info)
+    state.add_event("scope_set", info)
+    return info
+
+
 @dataclass
 class RunOutcome:
     status: str
@@ -898,6 +1022,8 @@ def run_labeling(
     token: str | None = None,
     stages: Sequence[str] = ("primary", "review"),
     stall_seconds: float = 900.0,
+    pool_path: Path | None = None,
+    pool_size: int | None = None,
 ) -> RunOutcome:
     ui = ui or NullUI()
     stop = stop or StopFlag()
@@ -905,6 +1031,16 @@ def run_labeling(
     with RunLock(work_dir), RunState.open(work_dir) as state, SignalGuard(stop):
         shards = prepare(work_dir, config, state, ui=ui, token=token)
         shard_map = {shard.shard_id: shard for shard in shards}
+        if pool_path is not None:
+            if max_rows is not None:
+                raise ValueError("--max-rows and --pool are mutually exclusive")
+            apply_pool_scope(state, pool_path, pool_size)
+        scoped = state.scope_size() > 0
+        if scoped and max_rows is not None:
+            raise ValueError("this run is scoped to a selection pool; --max-rows does not apply")
+        if scoped:
+            scope = state.get_meta("scope") or {}
+            ui.log(f"alcance: pool de seleção com {state.scope_size()} entradas ({scope.get('path')})")
         limit = train_limit(state, config, max_rows)
         fingerprints = config.fingerprints()
         primary_fp = state.fingerprint_id("primary", fingerprints["primary"], config.primary.model_dump(mode="json"))
@@ -913,14 +1049,14 @@ def run_labeling(
             reset = state.reset_errors([primary_fp, review_fp])
             ui.log(f"{reset} entradas com erro liberadas para nova tentativa")
         state.set_meta("fingerprints", fingerprints)
-        state.add_event("run_started", {"max_rows": max_rows, "limit_rows": limit, "pid": os.getpid()})
+        state.add_event("run_started", {"max_rows": max_rows, "limit_rows": limit, "scope_inputs": state.scope_size(), "pid": os.getpid()})
 
         def base() -> dict[str, int]:
-            return state.scope_counts(primary_fp, review_fp, limit_global=limit, max_attempts=config.max_attempts)
+            return state.scope_counts(primary_fp, review_fp, limit_global=limit, max_attempts=config.max_attempts, scoped=scoped)
 
         if "primary" in stages and not stop.requested:
             items = state.pending_primary(
-                primary_fp, limit_global=limit, max_attempts=config.max_attempts, budget=config.primary.prompt_budget
+                primary_fp, limit_global=limit, max_attempts=config.max_attempts, budget=config.primary.prompt_budget, scoped=scoped
             )
             ui.log(f"etapa primária: {len(items)} entradas pendentes ({config.primary.name})")
             if items:
@@ -942,10 +1078,10 @@ def run_labeling(
                 ).run()
             )
         primary_open = state.pending_primary(
-            primary_fp, limit_global=limit, max_attempts=config.max_attempts, budget=config.primary.prompt_budget
+            primary_fp, limit_global=limit, max_attempts=config.max_attempts, budget=config.primary.prompt_budget, scoped=scoped
         )
         if "review" in stages and not stop.requested:
-            items = state.pending_review(primary_fp, review_fp, limit_global=limit, max_attempts=config.max_attempts)
+            items = state.pending_review(primary_fp, review_fp, limit_global=limit, max_attempts=config.max_attempts, scoped=scoped)
             ui.log(f"etapa de revisão: {len(items)} entradas (incertas ou longas) com {config.review.name}")
             if items:
                 ensure_models(config, [config.review], ui=ui)
@@ -967,7 +1103,7 @@ def run_labeling(
                 ).run()
             )
         counts = base()
-        review_open = state.pending_review(primary_fp, review_fp, limit_global=limit, max_attempts=config.max_attempts)
+        review_open = state.pending_review(primary_fp, review_fp, limit_global=limit, max_attempts=config.max_attempts, scoped=scoped)
         if stop.requested:
             status = "interrupted"
         elif counts["error_rows"]:

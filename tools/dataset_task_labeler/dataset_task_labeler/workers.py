@@ -231,7 +231,8 @@ class VllmBackend(Backend):
         self.renderer = PromptRenderer(
             self.llm.get_tokenizer(),
             engine.output_format,
-            chat_template_kwargs={"enable_thinking": engine.enable_thinking},
+            chat_template_kwargs={"enable_thinking": engine.enable_thinking, **engine.chat_template_kwargs},
+            answer_prefix=engine.answer_prefix,
         )
         self.prompt_budget = engine.prompt_budget
         self.params = SamplingParams(

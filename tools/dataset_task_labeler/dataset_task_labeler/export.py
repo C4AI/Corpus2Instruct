@@ -112,9 +112,16 @@ def export_shard(job: ShardJob) -> dict[str, Any]:
                 raise ExportError(f"{shard.path}: row index is incomplete")
             if job.primary_fp_id is None or job.review_fp_id is None:
                 raise ExportError("no labeling results exist for the configured models")
-            decisions = state.final_decisions(job.primary_fp_id, job.review_fp_id, [input_id for _row, input_id in mapping])
+            # A selection pool limits labeling to its inputs; the other rows stay null.
+            scope = state.scope_ids() if state.scope_size() else None
+            wanted = [input_id for _row, input_id in mapping if scope is None or input_id in scope]
+            decisions = state.final_decisions(job.primary_fp_id, job.review_fp_id, wanted)
         labels = []
         for _row, input_id in mapping:
+            if scope is not None and input_id not in scope:
+                reasons["out_of_scope"] += 1
+                labels.append(None)
+                continue
             decision = decisions[input_id]
             if decision.mask is None:
                 reasons[decision.reason] += 1
@@ -190,8 +197,8 @@ def export_shard(job: ShardJob) -> dict[str, Any]:
                 empty += 1
             counts.update(value)
         label_digest.update(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    if job.labeled and nulls:
-        raise ExportError(f"{shard.path}: {nulls} labeled rows are null")
+    if job.labeled and nulls != reasons.get("out_of_scope", 0):
+        raise ExportError(f"{shard.path}: {nulls - reasons.get('out_of_scope', 0)} labeled rows are null")
     if not job.labeled and nulls != shard.num_rows:
         raise ExportError(f"{shard.path}: unlabeled split must be null")
     for name in original_names:
@@ -215,6 +222,7 @@ def export_shard(job: ShardJob) -> dict[str, Any]:
         "list_lengths": {str(key): value for key, value in sorted(lengths.items())},
         "empty_lists": empty,
         "null_rows": nulls,
+        "out_of_scope_rows": reasons.get("out_of_scope", 0),
         "decisions": dict(reasons),
     }
 
@@ -324,6 +332,7 @@ def export_dataset(
         truncated = state.truncated_inputs(review_fp) if review_fp is not None else 0
         scan = state.get_meta("scan_summary", {})
         events = state.events("worker_ready")
+        scope = state.get_meta("scope") if state.scope_size() else None
     label_splits = set(config.dataset.label_splits)
     staging = out_root.with_name(EXPORT_DIR + ".partial")
     if staging.exists():
@@ -360,6 +369,8 @@ def export_dataset(
         )
     manifest = build_manifest(config, reports, fingerprints=fingerprints, version=version, audit=audit, scan=scan, workers=events)
     manifest["coverage"]["truncated_inputs"] = truncated
+    if scope is not None:
+        manifest["coverage"]["scope"] = {key: scope.get(key) for key in ("kind", "size", "sha256")}
     manifest["validation"] = validation_provenance(work_dir, config)
     (staging / MANIFEST_NAME).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     readme = render_card(config, manifest, source_root(config.dataset, work_dir) / "README.md")
@@ -393,11 +404,13 @@ def build_manifest(
         split["bytes"] += report["size"]
         split["added_bytes"] += report["added_bytes"]
         if report["labeled"]:
+            split["out_of_scope_rows"] = split.get("out_of_scope_rows", 0) + report.get("out_of_scope_rows", 0)
             totals.update(report["task_counts"])
             lengths.update(report["list_lengths"])
             empty += report["empty_lists"]
             decisions.update(report["decisions"])
-    labeled_rows = sum(split["rows"] for split in splits.values() if split["labeled"])
+    labeled_rows = sum(split["rows"] - split.get("out_of_scope_rows", 0) for split in splits.values() if split["labeled"])
+    out_of_scope_rows = sum(split.get("out_of_scope_rows", 0) for split in splits.values() if split["labeled"])
     return {
         "format": "dataset-task-labeler/manifest-v1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -417,6 +430,7 @@ def build_manifest(
         "coverage": {
             "labeled_splits": list(config.dataset.label_splits),
             "labeled_rows": labeled_rows,
+            "out_of_scope_rows": out_of_scope_rows,
             "unique_inputs": scan.get("inputs"),
             "duplicate_rows": scan.get("duplicate_rows"),
             "empty_lists": empty,
@@ -505,7 +519,12 @@ def render_card(config: LabelerConfig, manifest: dict[str, Any], source_readme: 
         "a ordem das linhas e os splits não mudam.",
         "",
         f"- `train`: {_n(coverage['labeled_rows'])} linhas rotuladas; `[]` significa que a avaliação terminou sem "
-        f"tarefas aplicáveis ({_n(coverage['empty_lists'])} linhas).",
+        f"tarefas aplicáveis ({_n(coverage['empty_lists'])} linhas)."
+        + (
+            f" Só o pool de seleção ({_n(coverage['scope']['size'])} documentos escolhidos por diversidade de tema e formato) "
+            f"foi avaliado: as outras {_n(coverage.get('out_of_scope_rows', 0))} linhas de `train` ficam `null` (não avaliadas)."
+            if coverage.get("scope") else ""
+        ),
         "- `validation`: a coluna é `null` em todas as linhas.",
         "",
         "## Como foi rotulado",

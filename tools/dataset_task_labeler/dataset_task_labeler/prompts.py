@@ -128,6 +128,7 @@ class PromptRenderer:
         output_format: str,
         *,
         chat_template_kwargs: dict[str, Any] | None = None,
+        answer_prefix: str = "",
     ) -> None:
         self.tokenizer = tokenizer
         self.output_format = output_format
@@ -140,6 +141,8 @@ class PromptRenderer:
         if not isinstance(rendered, str) or rendered.count(_SENTINEL) != 1:
             raise RuntimeError("chat template did not render the document placeholder exactly once")
         self.prefix_text, self.suffix_text = rendered.split(_SENTINEL)
+        # E.g. " to=user<|message|>" for Muse Glimmer: the answer starts on the final channel, with no reasoning.
+        self.suffix_text += answer_prefix
         self.prefix_ids = self._encode(self.prefix_text)
         self.suffix_ids = self._encode(self.suffix_text)
         self.overhead_tokens = len(self.prefix_ids) + len(self.suffix_ids)

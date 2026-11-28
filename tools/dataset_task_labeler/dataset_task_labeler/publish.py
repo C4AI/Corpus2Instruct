@@ -107,6 +107,8 @@ def validate_remote(
                 raise PublishError(f"{entry['path']} has no {config.output_column} column at {sha}")
         footers += 1
     splits: dict[str, Any] = {}
+    # With a selection pool only its rows were evaluated; the rest of train is null by design.
+    scoped = bool((manifest.get("coverage") or {}).get("scope"))
     if use_datasets:
         from datasets import load_dataset
 
@@ -116,6 +118,9 @@ def validate_remote(
             for row in stream.take(sample_rows):
                 value = row[config.output_column]
                 if split in config.dataset.label_splits:
+                    if value is None and scoped:
+                        seen += 1
+                        continue
                     if not isinstance(value, list):
                         raise PublishError(f"{split}: {config.output_column} is {type(value).__name__}, expected list")
                     validate_task_list(value)

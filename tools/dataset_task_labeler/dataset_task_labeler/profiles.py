@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from dataset_task_labeler.config import DatasetConfig, EngineConfig, LabelerConfig, PublishConfig
+from dataset_task_labeler.config import DatasetConfig, EngineConfig, LabelerConfig, PilotConfig, PublishConfig
 
 
 QWEN3_8B_FP8 = "Qwen/Qwen3-8B-FP8"
@@ -14,6 +14,12 @@ QWEN3_4B_FP8 = "Qwen/Qwen3-4B-Instruct-2507-FP8"
 QWEN3_4B_FP8_REVISION = "8591804019c8b22094c3b5b4454e0edc05dffc98"
 GEMMA4_31B_QAT = "google/gemma-4-31B-it-qat-w4a16-ct"
 GEMMA4_31B_QAT_REVISION = "52f3f65bc7a02d555763bc923bd1d9094898219d"
+MUSE_GLIMMER_30B_FP8 = "RedHatAI/Muse-Glimmer-30B-FP8-block"
+MUSE_GLIMMER_30B_FP8_REVISION = "024ba7df2e23285cdb72616eb624c5b514ebceb1"
+# Muse Glimmer needs vLLM >= 0.28 (the pipeline is pinned to 0.20); its replicas
+# run with this interpreter: `uv venv .venv-muse-glimmer --python 3.12` and
+# `uv pip install vllm==0.28.0 -e tools/dataset_task_labeler` in it.
+MUSE_GLIMMER_PYTHON = Path(".venv-muse-glimmer/bin/python")
 
 FOUR_SINGLE_GPU_REPLICAS = ((0,), (1,), (2,), (3,))
 # Measured with Qwen3-8B: mask 26 tokens, ids ~50 (up to ~75), named 141.
@@ -89,6 +95,37 @@ def gemma4_31b_review(layout: str = "tp4") -> EngineConfig:
     )
 
 
+def muse_glimmer_30b_fp8(output_format: str = "named") -> EngineConfig:
+    """Muse Glimmer 30B (dense, FP8 weights) as one TP=4 replica, answering without reasoning.
+
+    The prompt ends on the model's final channel (``to=user``), so the answer
+    grammar starts right away instead of after a reasoning block; the chat
+    template still asks for low reasoning strength. Same NCCL settings as Gemma.
+    """
+
+    # absolute(), not resolve(): the venv's python is a symlink, and only its own path selects the venv.
+    python = MUSE_GLIMMER_PYTHON.absolute()
+    return EngineConfig(
+        name=f"muse-glimmer-30b-fp8/{output_format}",
+        model=MUSE_GLIMMER_30B_FP8,
+        revision=MUSE_GLIMMER_30B_FP8_REVISION,
+        replicas=((0, 1, 2, 3),),
+        max_model_len=32_768,
+        max_num_seqs=32,
+        max_num_batched_tokens=16_384,
+        gpu_memory_utilization=0.90,
+        output_format=output_format,  # type: ignore[arg-type]
+        max_tokens=MAX_TOKENS[output_format],
+        enable_thinking=False,
+        language_model_only=True,
+        engine_args={"disable_custom_all_reduce": True},
+        env={"NCCL_P2P_DISABLE": "1"},
+        chat_template_kwargs={"reasoning_strength": "low"},
+        answer_prefix=" to=user<|message|>",
+        python=str(python),
+    )
+
+
 CANDIDATE_BUILDERS: dict[str, Callable[[], EngineConfig]] = {
     "qwen3-8b-fp8/mask": lambda: qwen3_8b_fp8("mask"),
     "qwen3-8b-fp8/ids": lambda: qwen3_8b_fp8("ids"),
@@ -98,6 +135,7 @@ CANDIDATE_BUILDERS: dict[str, Callable[[], EngineConfig]] = {
     "qwen3-4b-fp8/named": lambda: qwen3_4b_fp8("named"),
     "gemma4-31b-qat/tp4": lambda: gemma4_31b_review("tp4"),
     "gemma4-31b-qat/tp2x2": lambda: gemma4_31b_review("tp2x2"),
+    "muse-glimmer-30b-fp8/named": lambda: muse_glimmer_30b_fp8("named"),
 }
 
 
@@ -121,6 +159,7 @@ def carolina_wikipedia26tf_high() -> LabelerConfig:
         review=candidates["gemma4-31b-qat/tp4"],
         model_cache_dir=Path(".cache/sft-dataset-creator/models"),
         candidate_models=candidates,
+        pilot=PilotConfig(candidates=(*PilotConfig().candidates, "muse-glimmer-30b-fp8/named")),
         # HF_ORG_TOKEN is the classic write token with access to br-llm-data;
         # the cached fine-grained token only writes to the user's namespace.
         publish=PublishConfig(token_env="HF_ORG_TOKEN"),

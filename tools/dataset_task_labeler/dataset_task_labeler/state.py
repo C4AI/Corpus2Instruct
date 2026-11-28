@@ -150,6 +150,10 @@ CREATE TABLE IF NOT EXISTS progress (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS scope (
+    input_id INTEGER PRIMARY KEY,
+    rank INTEGER NOT NULL UNIQUE
+);
 CREATE TABLE IF NOT EXISTS events (
     event_id INTEGER PRIMARY KEY,
     at REAL NOT NULL,
@@ -501,6 +505,36 @@ class RunState:
                 found[int(row["input_id"])] = row
         return found
 
+    # -- scope -----------------------------------------------------------
+
+    def _has_table(self, name: str) -> bool:
+        return self.connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+    def scope_size(self) -> int:
+        """Inputs of a selected pool that restricts labeling; 0 when every train row is in scope."""
+
+        if not self._has_table("scope"):
+            return 0
+        return int(self.connection.execute("SELECT COUNT(*) FROM scope").fetchone()[0])
+
+    def scope_ids(self) -> set[int]:
+        if not self._has_table("scope"):
+            return set()
+        return {int(row[0]) for row in self.connection.execute("SELECT input_id FROM scope")}
+
+    def set_scope(self, entries: Sequence[tuple[int, int]], info: dict[str, Any]) -> None:
+        """Restrict labeling to ``(input_id, rank)`` entries, replacing any previous scope."""
+
+        with self.connection:
+            self.connection.execute("DELETE FROM scope")
+            self.connection.executemany("INSERT INTO scope(input_id, rank) VALUES (?, ?)", entries)
+        self.set_meta("scope", info)
+
+    def _in_scope(self, scoped: bool, limit_global: int) -> tuple[str, list[Any]]:
+        if scoped:
+            return "i.input_id IN (SELECT input_id FROM scope)", []
+        return "i.first_global < ?", [limit_global]
+
     def pending_primary(
         self,
         fp_id: int,
@@ -509,23 +543,36 @@ class RunState:
         max_attempts: int,
         budget: int,
         shard_id: int | None = None,
+        scoped: bool = False,
+        wave: int = 25_000,
     ) -> list[PendingItem]:
-        """Inputs in scope without a usable primary result, in row order."""
+        """Inputs in scope without a usable primary result.
 
-        query = """
+        Row order by default. A pool scope is labeled in waves of ``wave``
+        inputs in pool order, each read in row order: an interrupted run has
+        labeled a prefix of the pool, and blocks still read shards sequentially.
+        """
+
+        where, scope_params = self._in_scope(scoped, limit_global)
+        query = f"""
             SELECT i.input_id, i.first_shard, i.first_row, i.chars, i.n_rows, COALESCE(r.attempts, 0)
             FROM inputs i
             LEFT JOIN results r ON r.fp_id = ? AND r.input_id = i.input_id
-            WHERE i.first_global < ?
+            {"JOIN scope s ON s.input_id = i.input_id" if scoped else ""}
+            WHERE {where}
               AND (r.input_id IS NULL
                    OR (r.status = 'error' AND r.attempts < ?)
                    OR (r.status = 'long' AND COALESCE(r.budget, -1) != ?))
         """
-        params: list[Any] = [fp_id, limit_global, max_attempts, budget]
+        params: list[Any] = [fp_id, *scope_params, max_attempts, budget]
         if shard_id is not None:
             query += " AND i.first_shard = ?"
             params.append(shard_id)
-        query += " ORDER BY i.first_global"
+        if scoped:
+            query += " ORDER BY s.rank / ?, i.first_global"
+            params.append(max(1, wave))
+        else:
+            query += " ORDER BY i.first_global"
         return [
             PendingItem(input_id=row[0], shard_id=row[1], row=row[2], chars=row[3], n_rows=row[4], attempts=row[5])
             for row in self.connection.execute(query, params)
@@ -538,15 +585,17 @@ class RunState:
         *,
         limit_global: int,
         max_attempts: int,
+        scoped: bool = False,
     ) -> list[PendingItem]:
-        query = """
+        where, scope_params = self._in_scope(scoped, limit_global)
+        query = f"""
             SELECT i.input_id, i.first_shard, i.first_row, i.chars, i.n_rows, COALESCE(r.attempts, 0), p.status, p.mask
             FROM results p
             JOIN inputs i ON i.input_id = p.input_id
             LEFT JOIN results r ON r.fp_id = ? AND r.input_id = p.input_id
             WHERE p.fp_id = ?
               AND p.needs_review = 1
-              AND i.first_global < ?
+              AND {where}
               AND (r.input_id IS NULL OR (r.status = 'error' AND r.attempts < ?))
             ORDER BY i.first_global
         """
@@ -561,7 +610,7 @@ class RunState:
                 primary_status=row[6],
                 primary_mask=row[7],
             )
-            for row in self.connection.execute(query, (review_fp_id, primary_fp_id, limit_global, max_attempts))
+            for row in self.connection.execute(query, (review_fp_id, primary_fp_id, *scope_params, max_attempts))
         ]
 
     def reset_errors(self, fp_ids: Sequence[int]) -> int:
@@ -580,14 +629,15 @@ class RunState:
             ).fetchone()[0]
         )
 
-    def error_inputs(self, fp_id: int, *, limit_global: int, max_attempts: int) -> int:
+    def error_inputs(self, fp_id: int, *, limit_global: int, max_attempts: int, scoped: bool = False) -> int:
+        where, scope_params = self._in_scope(scoped, limit_global)
         return int(
             self.connection.execute(
-                """
+                f"""
                 SELECT COUNT(*) FROM results r JOIN inputs i ON i.input_id = r.input_id
-                WHERE r.fp_id = ? AND r.status = 'error' AND r.attempts >= ? AND i.first_global < ?
+                WHERE r.fp_id = ? AND r.status = 'error' AND r.attempts >= ? AND {where}
                 """,
-                (fp_id, max_attempts, limit_global),
+                (fp_id, max_attempts, *scope_params),
             ).fetchone()[0]
         )
 
@@ -639,11 +689,12 @@ class RunState:
         row = self.connection.execute("SELECT value FROM progress WHERE key = 'snapshot'").fetchone()
         return None if row is None else json.loads(row["value"])
 
-    def scope_counts(self, primary_fp_id: int, review_fp_id: int, *, limit_global: int, max_attempts: int) -> dict[str, int]:
+    def scope_counts(self, primary_fp_id: int, review_fp_id: int, *, limit_global: int, max_attempts: int, scoped: bool = False) -> dict[str, int]:
         """Row-weighted counts for the inputs in scope, used to (re)seed progress."""
 
+        where = "i.input_id IN (SELECT input_id FROM scope)" if scoped else "i.first_global < :limit"
         row = self.connection.execute(
-            """
+            f"""
             SELECT
                 COALESCE(SUM(i.n_rows), 0) AS target_rows,
                 COUNT(*) AS target_inputs,
@@ -660,7 +711,7 @@ class RunState:
             FROM inputs i
             LEFT JOIN results p ON p.fp_id = :primary AND p.input_id = i.input_id
             LEFT JOIN results r ON r.fp_id = :review AND r.input_id = i.input_id
-            WHERE i.first_global < :limit
+            WHERE {where}
             """,
             {"primary": primary_fp_id, "review": review_fp_id, "limit": limit_global, "max_attempts": max_attempts},
         ).fetchone()

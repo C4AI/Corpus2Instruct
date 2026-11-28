@@ -191,6 +191,109 @@ def adjudicate(
     console.print(f"Arquivo: {result.get('gold') or result.get('adjudication')}")
 
 
+SELECT_PHASES = ("catalog", "upstream", "families", "embed", "topics", "pool")
+
+
+@app.command()
+def select(
+    work_dir: WorkDir,
+    phase: Annotated[list[str] | None, typer.Option("--phase", help=f"Executar só estas fases ({', '.join(SELECT_PHASES)}).")] = None,
+    redo: Annotated[bool, typer.Option("--redo", help="Refazer as fases pedidas mesmo se concluídas.")] = False,
+    workers: Annotated[int, typer.Option(min=1, help="Processos para leitura e hash.")] = 16,
+    upstream_revision: Annotated[str | None, typer.Option("--upstream-revision", help="Revisão do dataset de reescritas de origem (padrão: a atual).")] = None,
+    upstream_dir: Annotated[Path | None, typer.Option("--upstream-dir", help="Cópia local do dataset de origem (<estilo>/*.parquet); dispensa o Hub.")] = None,
+    token_env: Annotated[str, typer.Option("--token-env", help="Variável com o token de leitura do Hub.")] = "HF_TOKEN",
+    gpus: Annotated[list[int] | None, typer.Option("--gpu", help="GPUs para os embeddings (padrão: 0 a 3).")] = None,
+    embed_backend: Annotated[str, typer.Option("--embed-backend", help="vllm, ou hash para testes sem GPU.")] = "vllm",
+    clusters: Annotated[int, typer.Option(min=1, help="Número de temas do k-means.")] = 4096,
+    threshold: Annotated[float, typer.Option("--threshold", help="Similaridade de cosseno que une duas famílias quase duplicadas.")] = 0.92,
+    device: Annotated[str | None, typer.Option("--device", help="Dispositivo do k-means (padrão: cuda se houver).")] = None,
+    pool_size: Annotated[int, typer.Option("--pool-size", min=1, help="Documentos do pool ordenado.")] = 300_000,
+    alpha: Annotated[float, typer.Option(min=0.0, max=1.0, help="Expoente das cotas por tema (1 = proporcional, 0 = igual).")] = 0.5,
+    min_chars: Annotated[int, typer.Option("--min-chars", min=0, help="Tamanho mínimo do documento.")] = 400,
+    max_chars: Annotated[int, typer.Option("--max-chars", min=1, help="Tamanho máximo do documento.")] = 40_000,
+) -> None:
+    """Seleciona o pool de documentos base: catálogo, origem das reescritas, famílias, embeddings, temas e pool."""
+
+    from dataset_task_labeler.publish import read_token
+    from dataset_task_labeler.selection import SELECTION_DIR
+    from dataset_task_labeler.selection.catalog import build_catalog, catalog_path
+    from dataset_task_labeler.selection.embed import EMBED_SUMMARY, EmbedSettings, embed_dir, embed_representatives
+    from dataset_task_labeler.selection.grouping import build_families, families_path
+    from dataset_task_labeler.selection.pool import PoolSettings, build_pool, pool_path
+    from dataset_task_labeler.selection.topics import TopicSettings, topics_path
+    from dataset_task_labeler.selection.upstream import UPSTREAM_REPO, UpstreamSource, link_upstream, links_path
+
+    phases = tuple(phase) if phase else SELECT_PHASES
+    unknown = set(phases) - set(SELECT_PHASES)
+    if unknown:
+        raise typer.BadParameter(f"fases desconhecidas: {sorted(unknown)}")
+    config = _config(work_dir, None)
+    outputs = {
+        "catalog": catalog_path(work_dir), "upstream": links_path(work_dir), "families": families_path(work_dir),
+        "embed": embed_dir(work_dir) / EMBED_SUMMARY, "topics": topics_path(work_dir), "pool": pool_path(work_dir),
+    }
+    with _ui(work_dir) as ui:
+        for name in SELECT_PHASES:
+            if name not in phases:
+                continue
+            if outputs[name].exists() and not redo:
+                ui.log(f"seleção: fase {name} já concluída ({outputs[name]})")
+                continue
+            ui.log(f"seleção: fase {name}")
+            if name == "catalog":
+                summary = build_catalog(work_dir, config, workers=workers, log=ui.log)
+                for source, values in summary["sources"].items():
+                    ui.log(f"  {source}: {values['inputs']:,} entradas".replace(",", "."))
+            elif name == "upstream":
+                if redo:
+                    shutil.rmtree(work_dir / SELECTION_DIR / "upstream", ignore_errors=True)
+                source = UpstreamSource(
+                    repo=UPSTREAM_REPO,
+                    revision=upstream_revision,
+                    local_dir=upstream_dir,
+                    token=None if upstream_dir is not None else read_token(token_env),
+                )
+                summary = link_upstream(work_dir, source=source, workers=min(workers, 4), log=ui.log)
+                ui.log(
+                    f"  {summary['linked']:,} de {summary['rewrites']:,} reescritas ligadas a {summary['articles']:,} artigos "
+                    f"({summary['linked_fraction']:.2%})".replace(",", ".")
+                )
+            elif name == "families":
+                summary = build_families(work_dir, log=ui.log)
+                for size, values in summary["random_sample_repeats"].items():
+                    ui.log(f"  amostra aleatória de {int(size):,}: {values['fraction']:.1%} repetiriam um artigo já sorteado".replace(",", "."))
+            elif name == "embed":
+                if redo:
+                    shutil.rmtree(embed_dir(work_dir), ignore_errors=True)
+                settings = EmbedSettings(backend=embed_backend, gpus=tuple(gpus) if gpus else (0, 1, 2, 3))
+                summary = embed_representatives(work_dir, config, settings=settings, log=ui.log)
+                ui.log(f"  {summary['representatives']:,} vetores de dimensão {summary['dimension']}".replace(",", "."))
+            elif name == "topics":
+                from dataset_task_labeler.selection.topics import run_topics
+
+                summary = run_topics(work_dir, settings=TopicSettings(clusters=clusters, threshold=threshold, device=device), log=ui.log)
+                used = (summary.get("calibration") or {}).get("at_threshold") or {}
+                ui.log(
+                    f"  limiar {summary['threshold']:.3f}: une {used.get('distinct_neighbours_merged', 0):.2%} dos vizinhos de artigos distintos "
+                    f"(e {used.get('known_duplicates_merged', 0):.1%} das reescritas do mesmo artigo, já ligadas pela origem)"
+                )
+                ui.log(f"  {summary['units']:,} unidades de {summary['representatives']:,} famílias".replace(",", "."))
+            else:
+                settings = PoolSettings(size=pool_size, alpha=alpha, min_chars=min_chars, max_chars=max_chars)
+                summary = build_pool(work_dir, settings=settings, log=ui.log)
+                chosen, baseline = summary["pool"], summary["random_sample_same_size"]
+                ui.log(
+                    f"  pool: {chosen['documents']:,} documentos, {chosen['repeated_units']:,} repetições de unidade, "
+                    f"{chosen['topics_covered']:,} temas (entropia {chosen['topic_entropy_bits']:.2f} bits)".replace(",", ".")
+                )
+                ui.log(
+                    f"  amostra aleatória: {baseline['repeated_units']:,} repetições, {baseline['topics_covered']:,} temas "
+                    f"(entropia {baseline['topic_entropy_bits']:.2f} bits)".replace(",", ".")
+                )
+    console.print(f"Artefatos: {work_dir / SELECTION_DIR}")
+
+
 @app.command()
 def run(
     work_dir: WorkDir,
@@ -199,8 +302,10 @@ def run(
     retry_errors: Annotated[bool, typer.Option("--retry-errors", help="Tenta de novo entradas com erro técnico.")] = False,
     skip_quality_gate: Annotated[bool, typer.Option("--skip-quality-gate", help="Executa sem a aprovação do piloto.")] = False,
     stage: Annotated[list[str] | None, typer.Option("--stage", help="primary e/ou review (padrão: ambas).")] = None,
+    pool: Annotated[Path | None, typer.Option("--pool", help="pool.parquet de `select`: rotula só esses documentos (o alcance fica gravado).")] = None,
+    pool_size: Annotated[int | None, typer.Option("--pool-size", min=1, help="Primeiros N documentos do pool (padrão: todos).")] = None,
 ) -> None:
-    """Rotula (ou retoma) as linhas de train; pode ser interrompido e retomado."""
+    """Rotula (ou retoma) as linhas de train, ou só o pool de seleção; pode ser interrompido e retomado."""
 
     from dataset_task_labeler.engine import StopFlag, run_labeling
     from dataset_task_labeler.pilot import quality_gate
@@ -210,6 +315,8 @@ def run(
     if not passed and not skip_quality_gate:
         console.print(f"[red]{reason}.[/] Avalie com `pilot --gold` ou `pilot --auto-reference`, ou use --skip-quality-gate conscientemente.")
         raise typer.Exit(2)
+    if pool_size is not None and pool is None:
+        raise typer.BadParameter("--pool-size requer --pool")
     stages = tuple(stage) if stage else ("primary", "review")
     unknown = set(stages) - {"primary", "review"}
     if unknown:
@@ -217,7 +324,13 @@ def run(
     stop = StopFlag()
     with _ui(work_dir) as ui:
         ui.log(reason if passed else "executando sem a aprovação do piloto (--skip-quality-gate)")
-        outcome = run_labeling(work_dir, config, max_rows=max_rows, retry_errors=retry_errors, ui=ui, stop=stop, stages=stages)
+        try:
+            outcome = run_labeling(
+                work_dir, config, max_rows=max_rows, retry_errors=retry_errors, ui=ui, stop=stop, stages=stages,
+                pool_path=pool, pool_size=pool_size,
+            )
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from None
     counts = outcome.counts
     console.print(
         f"Estado: [bold]{outcome.status}[/] · finalizadas {counts['finalized_rows']:,}/{counts['target_rows']:,} · "

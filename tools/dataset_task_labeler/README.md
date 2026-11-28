@@ -203,6 +203,49 @@ A barra mostra a etapa, linhas finalizadas, docs/s, ETA, casos em revisão e
 falhas. `status --watch` lê o mesmo progresso do SQLite em modo somente leitura
 e mostra também docs/s, uso de KV e acerto do cache de prefixo por réplica.
 
+### 4b. Alternativa: rotular só um pool diverso de documentos base
+
+Para gerar um número fixo de instruções (por exemplo 4,2 milhões, cerca de 217
+mil documentos com o rótulo atual), não é preciso rotular o `train` inteiro. O
+`select` escolhe um pool ordenado que evita repetir o mesmo assunto e equilibra
+formatos e temas:
+
+```bash
+.venv/bin/dataset-task-labeler select --work-dir runs/carolina-task-labels-v1
+```
+
+| Fase | O que faz | Artefato em `selection/` |
+|---|---|---|
+| `catalog` | fonte, estilo de reescrita, gênero e URL de proveniência (cabeçalho TEI da Carolina), tamanho e hash do texto de cada entrada | `catalog.parquet` |
+| `upstream` | liga cada reescrita da Wikipedia ao artigo de origem, pelo hash do texto em `br-llm-data/wikipedia_rephrase_pt` (revisão fixada; o `id` lá é o do artigo, comum aos 9 estilos) | `upstream_links.parquet` |
+| `families` | agrupa as versões de cada artigo; estima quanto uma amostra aleatória repetiria | `families.parquet` |
+| `embed` | `Qwen3-Embedding-0.6B` nos 512 tokens iniciais de um representante por família, uma réplica por GPU | `embeddings/` |
+| `topics` | k-means esférico (4.096 temas) e união de quase duplicatas dentro de cada tema, com similaridade de cosseno ≥ 0,92 (`--threshold`). Nesse limiar, 70% das páginas da pt.wikipedia.org dentro da Carolina se unem à sua cópia na parte Wikipedia (mediana 0,973), contra 0,35% dos pares de artigos distintos. Reescritas do mesmo artigo não servem de calibração: uma versão em tabela ou em matemática fica tão longe quanto um artigo diferente do mesmo assunto, e elas já estão ligadas de forma exata pela origem | `topics.parquet` |
+| `pool` | uma versão por unidade, cotas por tema proporcionais à raiz do tamanho, formatos equilibrados, ordem intercalada (todo prefixo é balanceado) | `pool.parquet` |
+
+Depois, rotule só o pool (ou um prefixo dele):
+
+```bash
+.venv/bin/dataset-task-labeler run --work-dir runs/carolina-task-labels-v1 \
+  --pool runs/carolina-task-labels-v1/selection/pool.parquet --pool-size 300000
+```
+
+O alcance fica gravado no `run.db`: execuções seguintes e `export` o usam. Ele
+pode crescer ao longo do mesmo pool (`--pool-size` maior), mas não trocar de
+pool nem encolher. O pool é processado em ondas na ordem do pool, então uma
+execução interrompida deixa um prefixo rotulado. Na exportação, as linhas de
+`train` fora do pool ficam `null` (não avaliadas), e o card e o manifest
+registram o pool.
+
+**Muse Glimmer.** O perfil `muse-glimmer-30b-fp8/named` precisa de vLLM 0.28;
+suas réplicas rodam com o interpretador de `.venv-muse-glimmer` (campo
+`python` do engine), enquanto o resto do pipeline segue no vLLM 0.20:
+
+```bash
+uv venv .venv-muse-glimmer --python 3.12
+VIRTUAL_ENV=$PWD/.venv-muse-glimmer uv pip install "vllm==0.28.0" -e tools/dataset_task_labeler
+```
+
 ### 5. Publicação
 
 ```bash
@@ -248,7 +291,10 @@ O token vem da variável indicada em `publish.token_env` (no perfil:
 - Cada réplica lidera um grupo de processos. Ao parar ou reiniciar uma
   réplica, o grupo inteiro é encerrado (SIGTERM e depois SIGKILL), inclusive
   os workers de tensor parallel do vLLM que continuem vivos depois do líder.
-- Réplicas com mais de uma GPU (Gemma) rodam com `NCCL_P2P_DISABLE=1` e
+- Cada réplica escreve numa fila de resultados própria. Uma réplica que morre
+  no meio de uma escrita não bloqueia as outras; o que ela deixou completo na
+  fila é lido com limite de tempo antes de a fila ser descartada.
+- Réplicas com mais de uma GPU (Gemma, Muse) rodam com `NCCL_P2P_DISABLE=1` e
   `disable_custom_all_reduce=True` (campos `env` e `engine_args` do engine).
   Nesta máquina, com IOMMU ativo, o CUDA anuncia acesso P2P entre as GPUs, mas
   as transferências nunca chegam: com TP=2, o primeiro all-reduce do NCCL fica
