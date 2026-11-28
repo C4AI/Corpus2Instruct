@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dataset-task-labeler"
+version = "0.1.0"
+description = "Label every row of a Hugging Face dataset with the SFT tasks it supports, then publish the column as a dataset revision."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.10,<3",
+    "typer>=0.15,<1",
+    "rich>=13.9,<16",
+    "pyarrow>=18,<24",
+    "numpy>=1.26",
+    "huggingface_hub>=0.30,<2",
+    "datasets>=3,<5",
+    "python-dotenv>=1,<2",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+api = ["openai>=2,<3"]
+# Tested with vLLM 0.20.0: the worker uses LLM.enqueue and the engine step loop.
+gpu = ["vllm>=0.20.0,<0.21"]
+dev = ["pytest>=8,<10"]
+
+[project.scripts]
+dataset-task-labeler = "dataset_task_labeler.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dataset_task_labeler*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["gpu: needs local GPUs and model downloads"]
