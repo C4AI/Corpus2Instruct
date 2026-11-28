@@ -488,14 +488,25 @@ def _n(value: int) -> str:
     return f"{int(value):,}".replace(",", ".")
 
 
+def _replica_layout(engine: dict[str, Any]) -> str:
+    groups = engine["replicas"]
+    replicas = len(groups)
+    return (
+        f"{replicas} {'réplica' if replicas == 1 else 'réplicas'} "
+        f"(TP={len(groups[0])}; {sum(map(len, groups))} GPUs no total)"
+    )
+
+
 def render_card(config: LabelerConfig, manifest: dict[str, Any], source_readme: Path) -> str:
     import yaml
 
     header: dict[str, Any] = {}
+    source_body = ""
     if source_readme.exists():
         text = source_readme.read_text(encoding="utf-8")
+        source_body = text
         if text.startswith("---"):
-            _, raw, _rest = text.split("---", 2)
+            _, raw, source_body = text.split("---", 2)
             header = yaml.safe_load(raw) or {}
     header = _card_features(header, manifest, config.output_column)
     coverage = manifest["coverage"]
@@ -518,21 +529,31 @@ def render_card(config: LabelerConfig, manifest: dict[str, Any], source_readme: 
         "em ordem canônica e sem duplicatas, das tarefas de SFT que cada documento comporta. As colunas originais, "
         "a ordem das linhas e os splits não mudam.",
         "",
-        f"- `train`: {_n(coverage['labeled_rows'])} linhas rotuladas; `[]` significa que a avaliação terminou sem "
-        f"tarefas aplicáveis ({_n(coverage['empty_lists'])} linhas)."
-        + (
-            f" Só o pool de seleção ({_n(coverage['scope']['size'])} documentos escolhidos por diversidade de tema e formato) "
-            f"foi avaliado: as outras {_n(coverage.get('out_of_scope_rows', 0))} linhas de `train` ficam `null` (não avaliadas)."
-            if coverage.get("scope") else ""
-        ),
-        "- `validation`: a coluna é `null` em todas as linhas.",
+    ]
+    for split_name, split in manifest["splits"].items():
+        if not split["labeled"]:
+            lines.append(f"- `{split_name}`: a coluna é `null` em todas as linhas.")
+            continue
+        labeled_rows = split["rows"] - split.get("out_of_scope_rows", 0)
+        line = (
+            f"- `{split_name}`: {_n(labeled_rows)} linhas rotuladas; `[]` significa que a avaliação terminou sem tarefas aplicáveis."
+        )
+        if coverage.get("scope"):
+            line += (
+                f" Só o pool de seleção ({_n(coverage['scope']['size'])} documentos escolhidos por diversidade de tema e formato) "
+                f"foi avaliado: as outras {_n(split.get('out_of_scope_rows', 0))} linhas de `{split_name}` ficam `null` (não avaliadas)."
+            )
+        lines.append(line)
+    lines += [
+        "",
+        f"Linhas rotuladas sem tarefas aplicáveis: {_n(coverage['empty_lists'])}.",
         "",
         "## Como foi rotulado",
         "",
-        f"1. **Primeira passagem:** `{primary['model']}` (revisão `{primary.get('revision')}`), uma réplica por GPU, "
+        f"1. **Primeira passagem:** `{primary['model']}` (revisão `{primary.get('revision')}`), {_replica_layout(primary)}, "
         f"saída restrita a {output_format} "
         "(0 = inaplicável, 1 = aplicável, 2 = incerta), decodificação gulosa e raciocínio desativado.",
-        f"2. **Revisão e contexto longo:** `{review['model']}` (revisão `{review.get('revision')}`) decide as tarefas "
+        f"2. **Revisão e contexto longo:** `{review['model']}` (revisão `{review.get('revision')}`), {_replica_layout(review)}, decide as tarefas "
         "marcadas como incertas e avalia os documentos que excedem o contexto da primeira passagem. Tarefas que "
         "continuam incertas após a revisão ficam fora da lista e são registradas para auditoria.",
         "3. Entradas idênticas do classificador (título + texto) foram avaliadas uma vez; cada reformulação foi avaliada "
@@ -607,4 +628,15 @@ def render_card(config: LabelerConfig, manifest: dict[str, Any], source_readme: 
         f"a taxonomia completa estão em `{MANIFEST_NAME}`.",
         "",
     ]
+    if source_body.strip():
+        lines += [
+            "## Documentação da revisão de origem",
+            "",
+            f"O conteúdo abaixo foi preservado de `{config.dataset.repo_id}@{config.dataset.revision}`. "
+            "Ele documenta a seleção, as colunas e as condições de uso da revisão de origem; "
+            "eventuais próximos passos referem-se ao estado anterior à rotulação desta revisão.",
+            "",
+            source_body.strip(),
+            "",
+        ]
     return "\n".join(lines)

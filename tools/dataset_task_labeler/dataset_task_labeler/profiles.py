@@ -20,6 +20,8 @@ MUSE_GLIMMER_30B_FP8_REVISION = "024ba7df2e23285cdb72616eb624c5b514ebceb1"
 # run with this interpreter: `uv venv .venv-muse-glimmer --python 3.12` and
 # `uv pip install vllm==0.28.0 -e tools/dataset_task_labeler` in it.
 MUSE_GLIMMER_PYTHON = Path(".venv-muse-glimmer/bin/python")
+CUTIA_SFT_BASE_POOL_V1 = "br-llm-data/cutia-sft-base-pool-v1"
+CUTIA_SFT_BASE_POOL_V1_REVISION = "c493037939378c2f232b344e1c6b510f44b84aa1"
 
 FOUR_SINGLE_GPU_REPLICAS = ((0,), (1,), (2,), (3,))
 # Measured with Qwen3-8B: mask 26 tokens, ids ~50 (up to ~75), named 141.
@@ -166,8 +168,39 @@ def carolina_wikipedia26tf_high() -> LabelerConfig:
     )
 
 
+def cutia_sft_base_pool_v1() -> LabelerConfig:
+    """Label the published pool itself, so export and publication keep its rows.
+
+    The selection pool's input ids refer to the Carolina run's SQLite index;
+    they must not be used as a scope for this independent dataset. Its train
+    split is already the ordered 300,000-document scope.
+    """
+
+    base = carolina_wikipedia26tf_high()
+    return base.model_copy(
+        update={
+            "profile": "cutia-sft-base-pool-v1",
+            "dataset": DatasetConfig(
+                repo_id=CUTIA_SFT_BASE_POOL_V1,
+                revision=CUTIA_SFT_BASE_POOL_V1_REVISION,
+                splits=("train", "reserve"),
+                label_splits=("train",),
+                expected_rows={"train": 300_000, "reserve": 300_000},
+            ),
+            "primary": muse_glimmer_30b_fp8("named"),
+            "review": gemma4_31b_review("tp2x2"),
+            "publish": PublishConfig(
+                staging_branch="task-labels-v2-staging",
+                tag="task-labels-v2",
+                token_env="HF_ORG_TOKEN",
+            ),
+        }
+    )
+
+
 PROFILES: dict[str, Callable[[], LabelerConfig]] = {
     "carolina-wikipedia26tf-high": carolina_wikipedia26tf_high,
+    "cutia-sft-base-pool-v1": cutia_sft_base_pool_v1,
 }
 
 

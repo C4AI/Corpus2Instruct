@@ -14,6 +14,27 @@ O perfil `carolina-wikipedia26tf-high` fixa o dataset
 `br-llm-data/Carolina_Wikipedia26TF_HIGH@795a07d1dbe6c80ce91000aef59577b878aff2aa`
 (5.908.040 linhas de `train`, 310.784 de `validation`) e as revisões dos modelos.
 
+O perfil `cutia-sft-base-pool-v1` fixa o pool publicado em
+`br-llm-data/cutia-sft-base-pool-v1@c493037939378c2f232b344e1c6b510f44b84aa1`:
+300.000 linhas de `train` para rotular e 300.000 de `reserve` preservadas com
+`null`. Usa Muse Glimmer TP=4 e Gemma 2×TP=2. O
+[guia de execução e acompanhamento](../../docs/rotulagem-muse.txt) traz os
+comandos completos e a ressalva sobre a avaliação de qualidade da taxonomia v2.
+
+Para esse pool, use um novo diretório de execução, sem `--pool`:
+
+```bash
+.venv/bin/dataset-task-labeler doctor --profile cutia-sft-base-pool-v1 \
+  --work-dir runs/cutia-sft-base-pool-v1-labels-v2
+.venv/bin/dataset-task-labeler run \
+  --work-dir runs/cutia-sft-base-pool-v1-labels-v2 --skip-quality-gate
+```
+
+O segundo comando dispensa explicitamente a aprovação atual: o piloto anterior
+avaliou `task-labels-v1`, não a v2. A exportação não apresenta essa execução
+como aprovada. O perfil publica os rótulos no próprio pool, com tag
+`task-labels-v2` e branch `task-labels-v2-staging`.
+
 ## Como funciona
 
 1. **Primeira passagem:** `Qwen/Qwen3-8B-FP8`, uma réplica por GPU (TP=1), vLLM
@@ -254,6 +275,11 @@ pool nem encolher. O pool é processado em ondas na ordem do pool, então uma
 execução interrompida deixa um prefixo rotulado. Na exportação, as linhas de
 `train` fora do pool ficam `null` (não avaliadas), e o card e o manifest
 registram o pool.
+
+Esse comando com `--pool` continua exportando e publicando no repositório de
+origem configurado no diretório de execução. Para acrescentar rótulos ao
+`cutia-sft-base-pool-v1` já publicado, use o perfil e o novo diretório descritos
+no início deste documento: o próprio `train` já é o escopo selecionado.
 
 **Muse Glimmer.** O perfil `muse-glimmer-30b-fp8/named` precisa de vLLM 0.28;
 suas réplicas rodam com o interpretador de `.venv-muse-glimmer` (campo

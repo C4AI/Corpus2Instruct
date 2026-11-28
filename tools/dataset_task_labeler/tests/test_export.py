@@ -72,6 +72,52 @@ def test_card_declares_the_new_feature(tmp_path: Path, config: LabelerConfig) ->
     assert metadata["info"]["features"][config.output_column]["_type"] == "Sequence"
 
 
+def test_pool_card_preserves_source_documentation_and_reports_reserve_and_tp_layouts(
+    tmp_path: Path, config: LabelerConfig, dataset_root: Path,
+) -> None:
+    original = dataset_root / "data" / "validation-00000-of-00001.parquet"
+    original.rename(original.with_name("reserve-00000-of-00001.parquet"))
+    readme_path = dataset_root / "README.md"
+    readme = readme_path.read_text(encoding="utf-8").replace("validation", "reserve")
+    body = (
+        "# Pool de documentos\n\n"
+        "## Seleção\nUma versão por artigo, com temas e formatos equilibrados.\n\n"
+        "## Colunas\n`pool_rank` registra a prioridade do documento.\n\n"
+        "## Licenças\nWikipedia: CC BY-SA. Carolina: licença no TEI de `meta`.\n\n"
+        "## Próximos passos\nO pool ainda será rotulado.\n"
+    )
+    readme_path.write_text(readme + body, encoding="utf-8")
+    config = config.model_copy(update={
+        "dataset": config.dataset.model_copy(update={
+            "repo_id": "test-org/pool",
+            "splits": ("train", "reserve"),
+            "expected_rows": {"train": 48, "reserve": 9},
+        }),
+        "primary": config.primary.model_copy(update={"replicas": ((0, 1, 2, 3),)}),
+        "review": config.review.model_copy(update={"replicas": ((0, 1), (2, 3))}),
+    })
+    work_dir = tmp_path / "pool-labels"
+    assert run_labeling(work_dir, config).status == "completed"
+    manifest = export_dataset(work_dir, config, workers=1, log=lambda _message: None)
+    assert manifest["coverage"]["labeled_rows"] == 48
+    assert set(manifest["splits"]) == {"train", "reserve"}
+    reserve = _rows(work_dir / "export" / "data" / "reserve-00000-of-00001.parquet")
+    assert all(row[config.output_column] is None for row in reserve)
+
+    card = (work_dir / "export" / "README.md").read_text(encoding="utf-8")
+    assert "- `reserve`: a coluna é `null` em todas as linhas." in card
+    assert "`validation`" not in card
+    assert "1 réplica (TP=4; 4 GPUs no total)" in card
+    assert "2 réplicas (TP=2; 4 GPUs no total)" in card
+    assert "uma réplica por GPU" not in card
+    assert "## Documentação da revisão de origem" in card
+    assert f"test-org/pool@{config.dataset.revision}" in card
+    assert "estado anterior à rotulação desta revisão" in card
+    assert body.strip() in card
+    header = yaml.safe_load(card.split("---", 2)[1])
+    assert {split["name"] for split in header["dataset_info"]["splits"]} == {"train", "reserve"}
+
+
 def test_export_refuses_incomplete_labels(tmp_path: Path, config: LabelerConfig) -> None:
     work_dir = tmp_path / "work"
     run_labeling(work_dir, config, max_rows=10)
