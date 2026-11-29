@@ -155,6 +155,8 @@ def status_renderable(work_dir: Path) -> Group:
     header.add_column()
     header.add_row("Diretório", str(work_dir))
     header.add_row("Estado", str(state_label))
+    if snapshot.get("stop_reason"):
+        header.add_row("Motivo da parada", str(snapshot["stop_reason"]))
     header.add_row("Etapa", f"{snapshot.get('stage_label') or snapshot.get('stage')} · {snapshot.get('engine', '')}")
     total = int(snapshot.get("stage_total") or 0)
     done = int(snapshot.get("stage_done") or 0)

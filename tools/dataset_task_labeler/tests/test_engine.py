@@ -10,7 +10,7 @@ from typing import Any
 
 from conftest import build_dataset, fake_config
 
-from dataset_task_labeler.config import LabelerConfig
+from dataset_task_labeler.config import LabelerConfig, save_config
 from dataset_task_labeler.engine import StopFlag, run_labeling, terminate_group
 from dataset_task_labeler.prompts import CharTokenizer, PromptRenderer
 from dataset_task_labeler.state import RunState
@@ -87,6 +87,11 @@ def test_interrupt_and_resume_without_relabeling(tmp_path: Path, dataset_root: P
     ui = StopAfter(stop, rows=10)
     interrupted = run_labeling(work_dir, config, ui=ui, stop=stop)
     assert interrupted.status == "interrupted"
+    with RunState.open(work_dir, read_only=True) as state:
+        assert state.read_progress()["stop_reason"] == "test"
+        assert state.read_progress()["stop_forced"] is stop.forced
+        assert state.events("run_finished")[-1]["stop_reason"] == "test"
+    assert any("motivo=test" in message for message in ui.messages)
     done_before = {row["input_id"] for row in _results(work_dir, config)["primary"]}
     assert 0 < len(done_before) < 47
     resumed = run_labeling(work_dir, config)
@@ -94,6 +99,73 @@ def test_interrupt_and_resume_without_relabeling(tmp_path: Path, dataset_root: P
     primary = _results(work_dir, config)["primary"]
     assert len(primary) == 47
     assert all(row["attempts"] == 1 for row in primary)
+
+
+def test_signal_shutdown_with_a_full_task_pipe_exits_and_keeps_resumable_results(tmp_path: Path) -> None:
+    root = build_dataset(
+        tmp_path / "dataset", train_shards=2, rows_per_shard=300,
+        validation_rows=3, duplicates={}, markers={index: "x" * 2048 for index in range(600)},
+    )
+    config = fake_config(
+        root, tmp_path, train_rows=600, validation_rows=3,
+        primary_replicas=((0,),), delay=0.03, block_rows=300,
+    )
+    config_dir = tmp_path / "config"
+    save_config(config, config_dir)
+    work_dir = tmp_path / "work"
+    runner = tmp_path / "interrupt.py"
+    runner.write_text(
+        """import os
+import signal
+import sys
+from pathlib import Path
+from dataset_task_labeler.config import load_config
+from dataset_task_labeler.engine import NullUI, run_labeling
+
+class Interrupt(NullUI):
+    sent = False
+    def log(self, message):
+        print(message, flush=True)
+    def update(self, snapshot):
+        if not self.sent and snapshot.get('stage') == 'primary' and snapshot.get('stage_done', 0) >= 4:
+            self.sent = True
+            os.kill(os.getpid(), signal.SIGTERM)
+            os.kill(os.getpid(), signal.SIGTERM)
+
+if __name__ == '__main__':
+    result = run_labeling(Path(sys.argv[2]), load_config(Path(sys.argv[1])), ui=Interrupt())
+    assert result.status == 'interrupted'
+    print('INTERRUPTED_AND_SAVED', flush=True)
+""",
+        encoding="utf-8",
+    )
+    # With no queue cleanup, the CLI prints its result but hangs joining the
+    # feeder: a second 300-document block is larger than the unread task pipe.
+    child = subprocess.run(
+        [sys.executable, str(runner), str(config_dir), str(work_dir)],
+        capture_output=True, text=True, timeout=45,
+    )
+    assert child.returncode == 0, child.stdout + child.stderr
+    assert "INTERRUPTED_AND_SAVED" in child.stdout
+    assert "motivo=SIGTERM" in child.stdout
+    before = _results(work_dir, config)["primary"]
+    assert 0 < len(before) < 600
+    with RunState.open(work_dir, read_only=True) as state:
+        progress = state.read_progress()
+        event = state.events("run_finished")[-1]
+        assert progress["stop_reason"] == event["stop_reason"] == "SIGTERM"
+        assert progress["stop_forced"] is event["stop_forced"] is True
+        assert state.events("stop_requested")[-1]["stop_reason"] == "SIGTERM"
+    # Replica count is an operational setting, so the faster resumed run
+    # must retain the same label identity and reuse the persisted decisions.
+    resumed_config = config.model_copy(update={"primary": config.primary.model_copy(update={"replicas": ((0,), (1,), (2,), (3,))})})
+    assert resumed_config.fingerprints() == config.fingerprints()
+    resumed = run_labeling(work_dir, resumed_config)
+    assert resumed.status == "completed"
+    after = _results(work_dir, resumed_config)["primary"]
+    assert len(after) == 600 and all(row["attempts"] == 1 for row in after)
+    after_by_id = {row["input_id"]: row for row in after}
+    assert all(after_by_id[row["input_id"]]["updated_at"] == row["updated_at"] for row in before)
 
 
 def test_worker_crash_is_retried_on_a_new_replica(tmp_path: Path) -> None:

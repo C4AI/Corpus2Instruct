@@ -136,6 +136,19 @@ def terminate_group(process: Any, *, grace: float = 20.0) -> None:
         process.join(timeout=10)
 
 
+def _discard_queue(channel: Any) -> None:
+    """Release a dead replica's channel without waiting for unsent work.
+
+    A task feeder can be blocked on a full pipe after the replica stops
+    reading. Joining it at interpreter exit would keep the coordinator alive
+    forever. Unsent tasks are recovered from SQLite on the next run.
+    """
+
+    if channel is not None:
+        channel.cancel_join_thread()
+        channel.close()
+
+
 class StopFlag:
     """Set by signal handlers; a second signal asks for an immediate stop."""
 
@@ -365,6 +378,13 @@ class Coordinator:
             while True:
                 if self.stop.requested:
                     interrupted = True
+                    reason = self.stop.reason or "unknown"
+                    self.ui.log(f"parada solicitada: motivo={reason}; parada forçada={self.stop.forced}")
+                    if self.persist:
+                        self.state.add_event("stop_requested", {
+                            "stage": self.stage, "pid": os.getpid(),
+                            "stop_reason": reason, "stop_forced": self.stop.forced,
+                        })
                     self._shutdown(graceful=not self.stop.forced)
                     break
                 self._check_workers()
@@ -382,8 +402,12 @@ class Coordinator:
         finally:
             self.producer_stop.set()
             self._write(force=True)
-            self._kill_all()
-            self._report(force=True, final=True)
+            try:
+                self._kill_all()
+            finally:
+                # Killing/draining a replica may recover one last batch.
+                self._write(force=True)
+                self._report(force=True, final=True)
         return self._summary(interrupted=interrupted)
 
     def _spawn(self, slot: _Slot) -> None:
@@ -568,6 +592,7 @@ class Coordinator:
         reader = threading.Thread(target=read, name=f"drain-{slot.worker_id}", daemon=True)
         reader.start()
         reader.join(timeout=5.0)
+        _discard_queue(source)
         handled = 0
         while True:
             try:
@@ -766,6 +791,10 @@ class Coordinator:
     def _terminate(self, slot: _Slot) -> None:
         if slot.process is not None:
             terminate_group(slot.process)
+            if slot.result_queue is not None:
+                self._drain_dead(slot)
+        _discard_queue(slot.task_queue)
+        slot.task_queue = None
 
     def _shutdown(self, graceful: bool) -> None:
         for slot in self.slots:
@@ -842,6 +871,7 @@ class Coordinator:
             "started_at": self.started_wall,
             "updated_at": time.time(),
             "pid": os.getpid(),
+            **({"stop_reason": self.stop.reason, "stop_forced": self.stop.forced} if self.stop.requested else {}),
             "workers": [
                 {
                     "worker": slot.worker_id,
@@ -1106,6 +1136,7 @@ def run_labeling(
         review_open = state.pending_review(primary_fp, review_fp, limit_global=limit, max_attempts=config.max_attempts, scoped=scoped)
         if stop.requested:
             status = "interrupted"
+            ui.log(f"execução interrompida: motivo={stop.reason or 'unknown'}; parada forçada={stop.forced}")
         elif counts["error_rows"]:
             status = "completed_with_errors"
         elif primary_open or review_open or counts["finalized_rows"] < counts["target_rows"]:
@@ -1124,8 +1155,12 @@ def run_labeling(
             "error_rows": counts["error_rows"],
             "updated_at": time.time(),
             "pid": os.getpid(),
+            **({"stop_reason": stop.reason, "stop_forced": stop.forced} if stop.requested else {}),
         }
         state.write_progress(final)
         ui.update(final)
-        state.add_event("run_finished", {"status": status, **counts})
+        state.add_event(
+            "run_finished",
+            {"status": status, **counts, **({"stop_reason": stop.reason, "stop_forced": stop.forced} if stop.requested else {})},
+        )
         return RunOutcome(status=status, limit_rows=limit, stages=summaries, counts=counts)

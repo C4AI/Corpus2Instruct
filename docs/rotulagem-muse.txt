@@ -119,6 +119,14 @@ Resultados já gravados com a identidade atual são reutilizados. Trabalho ainda
 em voo pode precisar ser refeito; parâmetros que alteram prompt/modelo/taxonomia
 mudam os fingerprints e invalidam o reaproveitamento correspondente.
 
+Interrupções passam a registrar stop_reason e stop_forced no progresso e no
+evento run_finished do SQLite, além do log. O painel status mostra o motivo
+quando ele está disponível. SIGINT, SIGTERM e SIGHUP solicitam parada limpa;
+esses registros identificam o sinal recebido, mas não seu emissor. Antes de
+retomar uma execução interrompida, preserve um backup consistente do SQLite
+e os logs para investigação. Não apague resultados nem use --retry-errors
+quando houve apenas interrupção e nenhuma falha técnica.
+
 Se o estado terminar completed_with_errors, leia os logs e resolva a causa.
 Depois libere novas tentativas:
 
