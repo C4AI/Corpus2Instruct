@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "Se utilizar este software, cite MONTEIRO, M. C. — Corpus2Instruct."
+type: software
+title: "Corpus2Instruct: geração local de datasets para instruction tuning"
+authors:
+  - family-names: Monteiro
+    given-names: Matheus Costa
+    orcid: "https://orcid.org/0009-0009-4542-6236"
+    website: "https://lattes.cnpq.br/3420386831460864"
+version: 0.3.0
+date-released: "2026-12-01"
+repository-code: "https://github.com/C4AI/Corpus2Instruct"
+url: "https://github.com/C4AI/Corpus2Instruct"
+license: MIT
+keywords:
+  - supervised fine-tuning
+  - instruction tuning
+  - synthetic datasets
+  - Portuguese

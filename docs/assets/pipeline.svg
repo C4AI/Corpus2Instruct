@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="390" viewBox="0 0 1020 390" role="img" aria-labelledby="title desc">
+  <title id="title">Corpus2Instruct — pipeline</title>
+  <desc id="desc">Corpus preparado, rotulagem, plano de pares, geração local, validação em CPU e dataset SFT. Rótulos existentes entram diretamente no plano.</desc>
+  <style>text{font-family:DejaVu Sans,Arial,sans-serif}.title{font-size:25px;font-weight:700;fill:#102d3c}.label{font-size:18px;font-weight:700;fill:#102d3c}.sub{font-size:13px;fill:#526675}.number{font-size:13px;font-weight:700;fill:#fff}.note{font-size:13px;fill:#526675}</style>
+  <rect width="1020" height="390" rx="16" fill="#f7fafb" />
+  <text x="35" y="42" class="title" text-anchor="start">Do corpus às instruções</text>
+  <rect x="35" y="70" width="280" height="116" rx="13" fill="#fff" stroke="#d5e1e6" />
+  <circle cx="61" cy="99" r="13" fill="#1d7580" />
+  <text x="61" y="104" class="number" text-anchor="middle">1</text>
+  <text x="83" y="105" class="label" text-anchor="start">Corpus preparado</text>
+  <text x="55" y="137" class="sub" text-anchor="start">Textos, IDs e proveniência</text>
+  <rect x="365" y="70" width="280" height="116" rx="13" fill="#fff" stroke="#d5e1e6" />
+  <circle cx="391" cy="99" r="13" fill="#1d7580" />
+  <text x="391" y="104" class="number" text-anchor="middle">2</text>
+  <text x="413" y="105" class="label" text-anchor="start">Rotulagem</text>
+  <text x="385" y="137" class="sub" text-anchor="start">Tarefas aplicáveis por documento</text>
+  <rect x="695" y="70" width="280" height="116" rx="13" fill="#fff" stroke="#d5e1e6" />
+  <circle cx="721" cy="99" r="13" fill="#1d7580" />
+  <text x="721" y="104" class="number" text-anchor="middle">3</text>
+  <text x="743" y="105" class="label" text-anchor="start">Plano de pares</text>
+  <text x="715" y="137" class="sub" text-anchor="start">Um slot por documento × tarefa</text>
+  <rect x="695" y="225" width="280" height="116" rx="13" fill="#fff" stroke="#d5e1e6" />
+  <circle cx="721" cy="254" r="13" fill="#117b6c" />
+  <text x="721" y="259" class="number" text-anchor="middle">4</text>
+  <text x="743" y="260" class="label" text-anchor="start">Geração local</text>
+  <text x="715" y="292" class="sub" text-anchor="start">Um modelo gerador · vLLM</text>
+  <rect x="365" y="225" width="280" height="116" rx="13" fill="#fff" stroke="#d5e1e6" />
+  <circle cx="391" cy="254" r="13" fill="#1d7580" />
+  <text x="391" y="259" class="number" text-anchor="middle">5</text>
+  <text x="413" y="260" class="label" text-anchor="start">Validação em CPU</text>
+  <text x="385" y="292" class="sub" text-anchor="start">Schema, formato e duplicatas</text>
+  <rect x="35" y="225" width="280" height="116" rx="13" fill="#fff" stroke="#d5e1e6" />
+  <circle cx="61" cy="254" r="13" fill="#117b6c" />
+  <text x="61" y="259" class="number" text-anchor="middle">6</text>
+  <text x="83" y="260" class="label" text-anchor="start">Dataset SFT</text>
+  <text x="55" y="292" class="sub" text-anchor="start">Checkpoints e exports automáticos</text>
+  <text x="35" y="372" class="note" text-anchor="start">Rótulos já existentes entram direto no plano. A geração mantém checkpoints para retomada.</text>
+  <path d="M 322 125 H 348 V 121 L 358 128 L 348 135 V 131 H 322 Z" fill="#6d8995" />
+  <path d="M 652 125 H 678 V 121 L 688 128 L 678 135 V 131 H 652 Z" fill="#6d8995" />
+  <path d="M 832 193 H 838 V 207 H 842 L 835 217 L 828 207 H 832 Z" fill="#6d8995" />
+  <path d="M 687 280 H 662 V 276 L 652 283 L 662 290 V 286 H 687 Z" fill="#6d8995" />
+  <path d="M 357 280 H 332 V 276 L 322 283 L 332 290 V 286 H 357 Z" fill="#6d8995" />
+</svg>

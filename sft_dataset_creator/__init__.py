@@ -1,6 +1,7 @@
-"""Composable synthetic SFT dataset planning and generation."""
+"""Corpus2Instruct implementation and backwards-compatible Python API."""
 
 from sft_dataset_creator.config import (
+    AssignedProjectConfig,
     BatchingConfig,
     MatrixProjectConfig,
     ProjectConfig,
@@ -14,6 +15,7 @@ from sft_dataset_creator.publisher import publish_run
 from sft_dataset_creator.tuning import tune_project
 
 __all__ = [
+    "AssignedProjectConfig",
     "BatchGenerationResult",
     "BatchingConfig",
     "MatrixProjectConfig",

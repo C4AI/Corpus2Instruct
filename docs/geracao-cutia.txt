@@ -1,6 +1,7 @@
-GERAÇÃO LOCAL DO CUTIA-SFT-V1 A PARTIR DOS RÓTULOS DO MUSE
+CORPUS2INSTRUCT — GERAÇÃO LOCAL DO CUTIA-SFT-V1
 
-Execute os comandos a partir da raiz do projeto. Este fluxo usa a receita
+Execute os comandos a partir da raiz do Corpus2Instruct. O comando antigo
+sft-dataset permanece como alias de compatibilidade. Este fluxo usa a receita
 assigned-v1, o catálogo cutia-catalog-v2 e os rótulos task-labels-v2. A geração
 processa os pares atribuídos da base completa, com checkpoints e retomada.
 A inferência principal será local, com vLLM, em uma DGX H100. O checkpoint
@@ -111,14 +112,14 @@ credenciais ficam no ambiente/.env, sem valores secretos na configuração.
 Só avance após escolher o checkpoint local e ajustar contexto e parâmetros ao
 hardware disponível. Na máquina de geração, com a configuração preparada:
 
-.venv/bin/sft-dataset doctor -c runs/cutia-generation-v1/config.json
+.venv/bin/corpus2instruct doctor -c runs/cutia-generation-v1/config.json
 
 doctor sem --smoke-models inspeciona o ambiente sem carregar o modelo nem
 iniciar inferência. Confira dependências, GPUs e armazenamento; esse comando
 não certifica que o checkpoint cabe na memória ou produz saídas válidas.
 Depois dessas conferências, crie o plano:
 
-.venv/bin/sft-dataset plan \
+.venv/bin/corpus2instruct plan \
   -c runs/cutia-generation-v1/config.json \
   --run-dir runs/cutia-generation-v1/run
 
@@ -128,7 +129,7 @@ nem etapa de geração limitada a 1.000 documentos neste procedimento.
 Se precisar de um diagnóstico separado da entrada, check-input é opcional e
 faz outra leitura completa da base sem criar uma run:
 
-.venv/bin/sft-dataset check-input -c runs/cutia-generation-v1/config.json
+.venv/bin/corpus2instruct check-input -c runs/cutia-generation-v1/config.json
 
 Cada lista sft_applicable_tasks produz um par por tarefa atribuída. [] produz
 zero pares; null é erro de entrada. O planejador não acrescenta tarefas.
@@ -138,12 +139,12 @@ O total aceito pode ser menor que planned_pairs por skips, duplicatas e erros.
 
 4. EXECUTAR A GERAÇÃO COMPLETA
 
-tmux new-session -d -s cutia-generation -c "$PWD" '.venv/bin/sft-dataset run --plan runs/cutia-generation-v1/run/plan.json'
+tmux new-session -d -s cutia-generation -c "$PWD" '.venv/bin/corpus2instruct run --plan runs/cutia-generation-v1/run/plan.json'
 tmux attach -t cutia-generation
 
 Ctrl-B, depois D, desconecta mantendo a execução. Em outro terminal na raiz:
 
-.venv/bin/sft-dataset status runs/cutia-generation-v1/run --watch
+.venv/bin/corpus2instruct status runs/cutia-generation-v1/run --watch
 
 O painel mostra aceitos, skipped, tentativas, erros, pendentes e shards de
 checkpoint. progress.json e report.json registram o progresso e os contadores.
@@ -161,7 +162,7 @@ em checkpoints/, com shards de 10.000 exemplos no template padrão. As
 retentativas pertencem ao mesmo par; um slot aceito não vira uma segunda linha.
 Use o mesmo diretório e plano para retomar, sem executar plan novamente:
 
-tmux new-session -d -s cutia-generation -c "$PWD" '.venv/bin/sft-dataset run --resume runs/cutia-generation-v1/run'
+tmux new-session -d -s cutia-generation -c "$PWD" '.venv/bin/corpus2instruct run --resume runs/cutia-generation-v1/run'
 tmux attach -t cutia-generation
 
 Use o comando de retomada depois de a execução anterior encerrar. Tentativas
@@ -184,7 +185,7 @@ essa saída antes de publicar. O comando abaixo só é necessário para regenera
 os exports a partir dos registros aceitos, por exemplo após corrigir a saída;
 ele reescreve os arquivos e não chama o gerador:
 
-.venv/bin/sft-dataset export runs/cutia-generation-v1/run
+.venv/bin/corpus2instruct export runs/cutia-generation-v1/run
 
 exports/ contém somente conversas aceitas nos formatos configurados.
 exports/generation_info.json registra os pares planejados, resultados, modelos,
@@ -204,7 +205,7 @@ ele não é usado pelo procedimento acima.
 
 Depois de confirmar status=completed e conferir os exports:
 
-.venv/bin/sft-dataset publish runs/cutia-generation-v1/run
+.venv/bin/corpus2instruct publish runs/cutia-generation-v1/run
 
 O destino configurado no template é br-llm-data/cutia-sft-v1, privado por padrão.
 Use --public somente quando a entrega pública for desejada. Publicar não é

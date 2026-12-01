@@ -46,8 +46,8 @@ load_dotenv(Path(".env"))
 
 
 app = typer.Typer(
-    name="sft-dataset",
-    help="Plan, generate, evaluate, and publish reproducible synthetic SFT datasets.",
+    name="corpus2instruct",
+    help="Corpus2Instruct: plan, generate, validate, and publish instruction datasets.",
     no_args_is_help=True,
 )
 console = Console()

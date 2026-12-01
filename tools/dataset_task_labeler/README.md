@@ -1,6 +1,6 @@
 # dataset-task-labeler
 
-Extra independente do `sft-dataset-creator`. Rotula cada linha de `train` de um
+Extra independente do Corpus2Instruct. Rotula cada linha de `train` de um
 dataset do Hugging Face com as tarefas de SFT que o documento comporta e publica
 o resultado como uma nova coluna, `sft_applicable_tasks`, em uma revisão do
 mesmo repositório.

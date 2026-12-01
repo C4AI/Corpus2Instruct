@@ -1,15 +1,15 @@
 # Formalizacao da pipeline de criacao e filtragem
 
 Este documento resume o que foi implementado e executado ate aqui no
-`sft-dataset-creator`, com foco na pipeline de filtragem das geracoes. A ideia
+Corpus2Instruct (anteriormente `sft-dataset-creator`), com foco na pipeline de filtragem das geracoes. A ideia
 e servir como base metodologica para a escrita de um artigo: primeiro uma
 descricao conceitual do fluxo, depois uma versao mais operacional, com os
 artefatos, regras e numeros observados na run `wiki-brazil-all-tasks-22596`.
 
 > **Nota de versao:** os numeros e a metodologia dessa run documentam o fluxo
 > legado v1, com composicao ponderada de tasks e chunking por slot. Eles sao
-> mantidos como registro historico e nao descrevem o planejamento matricial v3
-> usado por novas execucoes.
+> mantidos como registro historico. O fluxo atual com rotulos e tarefas atribuidas
+> esta em [Tarefas e contratos](assigned-pairs.md).
 
 ## Resumo em uma frase
 

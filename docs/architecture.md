@@ -1,8 +1,11 @@
 # Arquitetura
 
-O fluxo atual do `sft-dataset-creator` usa um plano v3 identificado por
+Este documento descreve o modo matricial do Corpus2Instruct, com plano v3 identificado por
 `planning_mode=document_task_matrix`. Planos v1/v2 continuam carregando por um
 ramo legado e não são migrados implicitamente.
+
+O fluxo atual com tarefas atribuídas pelos rótulos está em
+[Tarefas e contratos](assigned-pairs.md).
 
 ## Visão geral
 

@@ -55,7 +55,7 @@ então execute sem --skip-quality-gate.
 
 3. CONFERIR CONFIGURAÇÃO E AMBIENTE
 
-cd /home/matheuscm/sft-dataset-creator
+cd /home/matheuscm/Corpus2Instruct
 W=runs/cutia-sft-base-pool-v1-labels-v2
 
 .venv/bin/dataset-task-labeler doctor --profile cutia-sft-base-pool-v1 --work-dir "$W"
@@ -86,7 +86,7 @@ A ETA exibida se refere à etapa atual; a revisão pode vir depois dela.
 
 5. ACOMPANHAR EM OUTRO TERMINAL/SSH
 
-cd /home/matheuscm/sft-dataset-creator
+cd /home/matheuscm/Corpus2Instruct
 W=runs/cutia-sft-base-pool-v1-labels-v2
 
 .venv/bin/dataset-task-labeler status --work-dir "$W" --watch

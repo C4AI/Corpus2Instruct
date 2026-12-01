@@ -3,13 +3,13 @@ requires = ["setuptools>=75", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sft-dataset-creator"
+name = "corpus2instruct"
 version = "0.3.0"
-description = "Plan, generate, evaluate, and publish reproducible synthetic SFT datasets."
+description = "Corpus2Instruct: reproducible local instruction datasets from labeled corpora."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "sft-dataset-creator contributors" }]
+authors = [{ name = "Matheus Costa Monteiro" }]
 dependencies = [
     "pydantic>=2.10,<3",
     "typer>=0.15,<1",
@@ -19,6 +19,11 @@ dependencies = [
     "tenacity>=9,<10",
     "psutil>=6,<8",
 ]
+
+[project.urls]
+Repository = "https://github.com/C4AI/Corpus2Instruct"
+Documentation = "https://github.com/C4AI/Corpus2Instruct#readme"
+Issues = "https://github.com/C4AI/Corpus2Instruct/issues"
 
 [project.optional-dependencies]
 hf = [
@@ -45,6 +50,7 @@ all = [
 ]
 
 [project.scripts]
+corpus2instruct = "corpus2instruct.cli:app"
 sft-dataset = "sft_dataset_creator.cli:app"
 
 [project.entry-points."sft_dataset_creator.sources"]
@@ -55,7 +61,7 @@ huggingface = "sft_dataset_creator.sources:HuggingFaceSource"
 composite = "sft_dataset_creator.evaluators:CompositeEvaluator"
 
 [tool.setuptools.packages.find]
-include = ["sft_dataset_creator*"]
+include = ["corpus2instruct*", "sft_dataset_creator*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

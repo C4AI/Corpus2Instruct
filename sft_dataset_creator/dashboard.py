@@ -674,7 +674,7 @@ def create_dashboard_app(run_dir: str | Path | list[str | Path]):
     if not roots:
         raise ValueError("dashboard requires at least one run directory")
     root = roots[0]
-    app = FastAPI(title="sft-dataset dashboard")
+    app = FastAPI(title="Corpus2Instruct dashboard")
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:
