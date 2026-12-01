@@ -145,13 +145,16 @@ def _generation_jobs(
     plan: DatasetPlan,
     config: AnyProjectConfig,
     reserve_document_ids: Sequence[str],
+    *,
+    counts: dict[str, int] | None = None,
 ) -> list[GenerationJob]:
+    counts = state.counts() if counts is None else counts
     if _is_matrix_plan(plan):
-        maximum_attempts = state.slot_count() * _max_attempts(config)
-        used_attempts = state.counts()["attempted_calls"]
+        maximum_attempts = counts["target"] * _max_attempts(config)
+        used_attempts = counts["attempted_calls"]
     else:
         maximum_attempts = math.ceil(config.target.examples * config.target.max_total_attempt_multiplier)
-        used_attempts = state.counts()["attempted"]
+        used_attempts = counts["attempted"]
     remaining = maximum_attempts - used_attempts
     if remaining <= 0:
         return []
@@ -988,6 +991,7 @@ def execute_plan(
     callback: EventCallback | None = None,
     auto_export: bool = True,
 ) -> RunReport:
+    config.generation.require_ready()
     if plan.config_hash != config.config_hash:
         raise ValueError("plan and resolved configuration hashes do not match")
     target_dir = Path(run_dir) if run_dir else Path(plan.corpus_snapshot).parent
@@ -1067,13 +1071,9 @@ def _execute_locked(
                 state,
                 plan.run_id,
             )
-            # Matrix v3 plans keep the materialized slots in run.db instead of
-            # duplicating them in plan.json. Resume/reconciliation must hydrate
-            # the lookup from the database when the compact plan has no slots.
-            slots_by_id = {
-                slot.id: slot
-                for slot in (plan.slots if plan.slots else state.slots())
-            }
+            # Compact plans can contain millions of pairs. Resolve only the
+            # slots whose remote results are being reconciled.
+            slots_by_id = {slot.id: slot for slot in plan.slots}
             try:
                 for remote_batch_id, results in coordinator.reconcile(
                     stop_requested,
@@ -1085,7 +1085,12 @@ def _execute_locked(
                             "FROM attempts WHERE request_id = ?",
                             (result.request_id,),
                         ).fetchone()
-                        if row is None or row["slot_id"] not in slots_by_id:
+                        if row is None:
+                            continue
+                        slot = slots_by_id.get(str(row["slot_id"]))
+                        if slot is None:
+                            slot = state.slot(str(row["slot_id"]))
+                        if slot is None:
                             continue
                         request = (
                             GenerationRequest.model_validate_json(row["request_json"])
@@ -1096,7 +1101,7 @@ def _execute_locked(
                             state=state,
                             result=result,
                             job=GenerationJob(
-                                slot=slots_by_id[str(row["slot_id"])],
+                                slot=slot,
                                 attempt=int(row["attempt_no"]),
                                 document_id=str(row["document_id"]),
                             ),
@@ -1136,7 +1141,7 @@ def _execute_locked(
         round_number = 0
         max_attempts = _max_attempts(config)
         counts = state.progress_counts(max_attempts)
-        jobs = _generation_jobs(state, plan, config, reserve_document_ids)
+        jobs = _generation_jobs(state, plan, config, reserve_document_ids, counts=counts)
         counter = create_token_counter(config.generation) if jobs else None
 
         def execute_round(generator_process: BackendProcess | None = None) -> None:
@@ -1173,7 +1178,9 @@ def _execute_locked(
             counts = state.progress_counts(max_attempts)
             _emit(callback, "round_finished", {"round": round_number, **counts})
             progress.write(force=True)
-            jobs = [] if stop_requested.is_set() else _generation_jobs(state, plan, config, reserve_document_ids)
+            jobs = [] if stop_requested.is_set() else _generation_jobs(
+                state, plan, config, reserve_document_ids, counts=counts,
+            )
 
         if jobs:
             if api_batch:

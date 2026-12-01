@@ -4,6 +4,8 @@ import hashlib
 import json
 import math
 from collections import defaultdict
+from collections.abc import Iterable
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
@@ -80,7 +82,7 @@ def _metadata(candidate: SFTCandidate) -> dict[str, Any]:
 _CHOICE_TASKS = {"multiple_choice_exact", "causal_multiple_choice", "brazilian_cultural_choice"}
 
 
-def assigned_diagnostics(candidates: list[SFTCandidate]) -> dict[str, Any]:
+def assigned_diagnostics(candidates: Iterable[SFTCandidate]) -> dict[str, Any]:
     """Distribution checks for accepted ``assigned-v1`` conversations.
 
     These are diagnostics, never per-item filters: class support per task,
@@ -119,17 +121,20 @@ def assigned_diagnostics(candidates: list[SFTCandidate]) -> dict[str, Any]:
     }
 
 
-def _split_assignments(candidates: list[SFTCandidate], output: OutputConfig, seed: int) -> dict[str, str]:
-    by_document: dict[str, list[SFTCandidate]] = defaultdict(list)
+def _split_assignments(candidates: Iterable[SFTCandidate], output: OutputConfig, seed: int) -> dict[str, str]:
+    enabled = [name for name in ("train", "validation", "test") if getattr(output.splits, name) > 0]
+    if len(enabled) == 1:
+        return {candidate.document_id: enabled[0] for candidate in candidates}
+    # Retain only small counters per document, never the conversation text.
+    by_document: dict[str, tuple[dict[str, int], dict[str, int]]] = {}
     for candidate in candidates:
-        by_document[candidate.document_id].append(candidate)
+        task_counts, difficulty_counts = by_document.setdefault(
+            candidate.document_id, (defaultdict(int), defaultdict(int))
+        )
+        task_counts[candidate.task] += 1
+        difficulty_counts[candidate.difficulty] += 1
     strata: dict[tuple[tuple[str, ...], tuple[str, ...]], list[str]] = defaultdict(list)
-    for document_id, items in by_document.items():
-        task_counts = defaultdict(int)
-        difficulty_counts = defaultdict(int)
-        for item in items:
-            task_counts[item.task] += 1
-            difficulty_counts[item.difficulty] += 1
+    for document_id, (task_counts, difficulty_counts) in by_document.items():
         primary_task = min(task_counts, key=lambda item: (-task_counts[item], item))
         primary_difficulty = min(difficulty_counts, key=lambda item: (-difficulty_counts[item], item))
         key = ((primary_task,), (primary_difficulty,))
@@ -150,19 +155,85 @@ def _split_assignments(candidates: list[SFTCandidate], output: OutputConfig, see
     return assignments
 
 
-def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
-    with path.open("w", encoding="utf-8") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+EXPORT_BATCH_SIZE = 1_000
 
 
-def _write_parquet(path: Path, rows: list[dict[str, Any]]) -> None:
-    try:
-        import pyarrow as pa
-        import pyarrow.parquet as pq
-    except ImportError as exc:
-        raise ImportError("Parquet exports require the 'hf' extra") from exc
-    pq.write_table(pa.Table.from_pylist(rows), path)
+def _parquet_schema(row: dict[str, Any]) -> Any:
+    import pyarrow as pa
+
+    # Specify nullable and nested fields explicitly: the first batch may have
+    # only null titles or empty evidence, followed by populated values.
+    nested = {
+        "messages": pa.list_(pa.struct([("role", pa.string()), ("content", pa.string())])),
+        "source_task_ids": pa.list_(pa.string()),
+        "evidence": pa.list_(pa.struct([
+            ("document_id", pa.string()),
+            ("section_id", pa.string()),
+            ("start", pa.int64()),
+            ("end", pa.int64()),
+            ("quote", pa.string()),
+        ])),
+    }
+    return pa.schema([(name, nested.get(name, pa.string())) for name in row])
+
+
+def _export_format(
+    directory: Path,
+    format_name: str,
+    candidates: Iterable[SFTCandidate],
+    assignments: dict[str, str],
+    output: OutputConfig,
+    enabled_splits: set[str],
+) -> None:
+    """Write each format in bounded batches, preserving accepted-slot order."""
+    exporter = create("exporters", format_name, None)
+    directory.mkdir(parents=True, exist_ok=True)
+    parquet = "parquet" in output.containers
+    if parquet:
+        try:
+            import pyarrow as pa
+            import pyarrow.parquet as pq
+        except ImportError as exc:
+            raise ImportError("Parquet exports require the 'hf' extra") from exc
+    for split in ("train", "validation", "test"):
+        if split not in enabled_splits:
+            for container in output.containers:
+                (directory / f"{split}.{container}").unlink(missing_ok=True)
+    with ExitStack() as stack:
+        handles = {
+            split: stack.enter_context((directory / f"{split}.jsonl").open("w", encoding="utf-8"))
+            for split in enabled_splits
+            if "jsonl" in output.containers
+        }
+        buffers: dict[str, list[dict[str, Any]]] = {split: [] for split in enabled_splits}
+        writers: dict[str, Any] = {}
+        schemas: dict[str, Any] = {}
+
+        def flush(split: str) -> None:
+            rows = buffers[split]
+            if not rows:
+                return
+            if split not in writers:
+                schemas[split] = _parquet_schema(rows[0])
+                writers[split] = pq.ParquetWriter(directory / f"{split}.parquet", schemas[split])
+                stack.callback(writers[split].close)
+            writers[split].write_table(pa.Table.from_pylist(rows, schema=schemas[split]))
+            rows.clear()
+
+        for candidate in candidates:
+            split = assignments[candidate.document_id]
+            row = exporter.render(candidate)
+            if split in handles:
+                handles[split].write(json.dumps(row, ensure_ascii=False) + "\n")
+            if parquet:
+                buffers[split].append(row)
+                if len(buffers[split]) >= EXPORT_BATCH_SIZE:
+                    flush(split)
+        if parquet:
+            for split in enabled_splits:
+                flush(split)
+                if split not in writers:
+                    pq.write_table(pa.Table.from_pylist([]), directory / f"{split}.parquet")
 
 
 def _dataset_card(config: AnyProjectConfig, examples: int, enabled_splits: set[str]) -> str:
@@ -204,27 +275,44 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
     if config is None:
         config = load_config(root / "config.resolved.json")
     with RunState(root / "run.db") as state:
-        candidates = list(state.accepted_candidates())
-        counts = state.counts()
-        tokens = state.token_totals()
-        costs = state.cost_totals()
-        costs_by_task = state.costs_by_task()
-        remote_batches = state.remote_batches()
-        api_operations = state.api_operational_metrics()
-        attempt_outcomes = state.attempt_outcomes()
-        failure_codes = state.failure_codes()
+        # All streaming passes must observe the same accepted conversations
+        # and metrics while the generator can continue writing through WAL.
+        with state.connection:
+            state.connection.execute("BEGIN")
+            return _export_run(root, config, state)
+
+
+def _export_run(root: Path, config: AnyProjectConfig, state: RunState) -> Path:
+    counts = state.counts()
+    tokens = state.token_totals()
+    costs = state.cost_totals()
+    costs_by_task = state.costs_by_task()
+    remote_batches = state.remote_batches()
+    api_operations = state.api_operational_metrics()
+    attempt_outcomes = state.attempt_outcomes()
+    failure_codes = state.failure_codes()
     plan_payload: dict[str, Any] = {}
     plan_path = root / "plan.json"
     if plan_path.exists():
         plan_payload = json.loads(plan_path.read_text(encoding="utf-8"))
-    source_dependent = [
-        candidate.id
-        for candidate in candidates
-        if candidate_source_reference(*candidate_contract_reference_values(candidate))
-    ]
-    if source_dependent:
+    source_dependent: list[str] = []
+    source_dependent_count = 0
+    task_names: set[str] = set()
+
+    def checked_candidates() -> Iterable[SFTCandidate]:
+        nonlocal source_dependent_count
+        for candidate in state.accepted_candidates():
+            task_names.add(candidate.task)
+            if candidate_source_reference(*candidate_contract_reference_values(candidate)):
+                source_dependent_count += 1
+                if len(source_dependent) < 10:
+                    source_dependent.append(candidate.id)
+            yield candidate
+
+    assignments = _split_assignments(checked_candidates(), config.output, config_seed(config))
+    if source_dependent_count:
         preview = ", ".join(source_dependent[:10])
-        remainder = len(source_dependent) - min(len(source_dependent), 10)
+        remainder = source_dependent_count - len(source_dependent)
         suffix = f" and {remainder} more" if remainder else ""
         raise ValueError(
             "refusing to export source-dependent SFT content; "
@@ -232,7 +320,6 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
         )
     export_root = root / "exports"
     export_root.mkdir(parents=True, exist_ok=True)
-    assignments = _split_assignments(candidates, config.output, config_seed(config))
     split_ratios = {
         "train": config.output.splits.train,
         "validation": config.output.splits.validation,
@@ -240,31 +327,23 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
     }
     enabled_splits = {name for name, ratio in split_ratios.items() if ratio > 0.0}
     for format_name in config.output.formats:
-        exporter = create("exporters", format_name, None)
-        format_dir = export_root / format_name
-        format_dir.mkdir(parents=True, exist_ok=True)
-        by_split: dict[str, list[dict[str, Any]]] = {"train": [], "validation": [], "test": []}
-        for candidate in candidates:
-            by_split[assignments[candidate.document_id]].append(exporter.render(candidate))
-        for split, rows in by_split.items():
-            if split not in enabled_splits:
-                for container in config.output.containers:
-                    stale_path = format_dir / f"{split}.{container}"
-                    stale_path.unlink(missing_ok=True)
-                continue
-            if "jsonl" in config.output.containers:
-                _write_jsonl(format_dir / f"{split}.jsonl", rows)
-            if "parquet" in config.output.containers:
-                _write_parquet(format_dir / f"{split}.parquet", rows)
+        _export_format(
+            export_root / format_name,
+            format_name,
+            state.accepted_candidates(),
+            assignments,
+            config.output,
+            enabled_splits,
+        )
     info = {
         "project": config.name,
         "planning_mode": plan_payload.get("planning_mode")
         or getattr(config, "planning_mode", None),
-        "examples": len(candidates),
+        "examples": counts["accepted"],
         "task_names": list(
             plan_payload.get("task_names")
             or getattr(config, "task_names", [])
-            or sorted({item.task for item in candidates})
+            or sorted(task_names)
         ),
         "planned_pairs": counts["target"],
         "initial_requests": plan_payload.get("initial_requests"),
@@ -295,13 +374,13 @@ def export_run(run_dir: str | Path, *, config: AnyProjectConfig | None = None) -
                 # counted apart from format rejections.
                 "attempt_outcomes": attempt_outcomes,
                 "failure_codes": failure_codes,
-                "diagnostics": assigned_diagnostics(candidates),
+                "diagnostics": assigned_diagnostics(state.accepted_candidates()),
             }
         )
     (export_root / "dataset_info.json").unlink(missing_ok=True)
     (export_root / "generation_info.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     (export_root / "README.md").write_text(
-        _dataset_card(config, len(candidates), enabled_splits),
+        _dataset_card(config, counts["accepted"], enabled_splits),
         encoding="utf-8",
     )
     return export_root

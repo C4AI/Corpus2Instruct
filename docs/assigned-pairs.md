@@ -65,20 +65,59 @@ em `source_task_ids`. As tarefas novas (`numerical_reasoning`,
 Para o pool CutIA rotulado com o Muse, use o
 [procedimento de geração](geracao-cutia.txt). O helper
 `tools/prepare_cutia_generation.py` substitui a fonte de exemplo pela revisão
-rotulada publicada, fixada por SHA, e mantém os parâmetros do gerador do
-template escolhido. O exemplo abaixo descreve a estrutura genérica da receita.
+rotulada publicada, fixada por SHA. Sem `--template`, ele usa
+`configs/cutia-sft-v1.local.example.json`: a inferência principal do
+`cutia-sft-v1` será local, com vLLM em uma DGX H100. O checkpoint gerador ainda
+será escolhido, e o acesso à máquina não é presumido.
+
+Fluxo principal: rótulos publicados -> configuração local -> `plan` -> `run` ->
+exports automáticos -> conferência/publicação. A execução CutIA usa o train
+completo, com 300.000 documentos e 5.863.803 pares atribuídos.
+
+Prepare a configuração sem iniciar inferência. O ambiente precisa do projeto
+e do pacote separado `dataset_task_labeler`, importado pelo helper:
 
 ```bash
-.venv/bin/sft-dataset check-input -c smoke/cutia-assigned-v1.example.json
-.venv/bin/sft-dataset plan -c smoke/cutia-assigned-v1.example.json --run-dir runs/cutia-assigned-v1
-.venv/bin/sft-dataset run --plan runs/cutia-assigned-v1/plan.json
-.venv/bin/sft-dataset run --resume runs/cutia-assigned-v1
+.venv/bin/python -m pip install -e '.[hf,local]' -e tools/dataset_task_labeler
+.venv/bin/python tools/prepare_cutia_generation.py \
+  --labeler-work-dir runs/cutia-sft-base-pool-v1-labels-v2 \
+  --output runs/cutia-generation-v1/config.json
 ```
 
-O modelo gerador é lido de `generation` na configuração. O exemplo usa o
-vencedor da avaliação (`gpt-5.6-terra`, em `runs/openai-bakeoff-20260724-report.json`).
-Fake, online, Batch, retomada e `revalidate` passam pelo mesmo parser, renderer
-e revisor, com o mesmo resultado.
+O placeholder `/CAMINHO/LOCAL/DO/MODELO` deixa essa configuração em rascunho;
+`plan`/`run` exigem sua substituição pelo checkpoint local escolhido. Se a
+escolha já tiver sido feita, passe `--local-model /caminho/checkpoint` na
+preparação. O modelo gerador é lido de `generation` na configuração. O exemplo
+traz paralelismo tensorial 8 e limites provisórios de 32.768 tokens de contexto,
+28.672 de entrada e 4.096 de saída: ajuste esses valores à memória, ao contexto
+e à compatibilidade do checkpoint no hardware real antes de planejar.
+
+Depois da escolha e dos ajustes, na máquina de geração:
+
+```bash
+.venv/bin/sft-dataset doctor -c runs/cutia-generation-v1/config.json
+.venv/bin/sft-dataset plan -c runs/cutia-generation-v1/config.json --run-dir runs/cutia-generation-v1/run
+.venv/bin/sft-dataset run --plan runs/cutia-generation-v1/run/plan.json
+```
+
+`doctor` sem `--smoke-models` inspeciona o ambiente sem carregar o modelo.
+`plan` já valida a entrada completa; o comando
+`check-input -c runs/cutia-generation-v1/config.json` é opcional para um
+diagnóstico separado.
+Ao terminar com `completed`, `run` gera os exports automaticamente. O comando
+`export` serve para regenerar essa saída a partir dos aceitos, sem inferência.
+Se precisar retomar após encerrar a execução anterior, use
+`sft-dataset run --resume runs/cutia-generation-v1/run` no mesmo ambiente.
+A inferência local não usa `OPENAI_API_KEY` nem orçamento de API em dólares;
+Hugging Face é usado na
+preparação da base fixada por SHA e na publicação, com `HF_ORG_TOKEN`.
+O template local identifica a entrega como `cutia-sft-v1` e configura o destino
+privado `br-llm-data/cutia-sft-v1`.
+
+`smoke/cutia-assigned-v1.example.json` é um smoke histórico explícito de OpenAI,
+nomeado `cutia-assigned-v1-api-smoke`, sem destino de entrega final. Ele não
+seleciona o gerador da execução principal. Os backends disponíveis, a retomada
+e `revalidate` usam o mesmo parser, renderer e revisor da receita.
 
 `plan.json` (plano v4, `planning_mode=assigned_pairs`, `recipe=assigned-v1`)
 fixa em `contract` o contrato de entrada, o catálogo, os aliases, o gerador e o
@@ -154,6 +193,12 @@ A revisão olha só o payload e o contrato. Ela dispensa o documento de origem,
 offsets, citações, buscas de suporte, regex semântica e juiz LLM. O status
 registrado expressa conformidade de formato: um payload bem formado pode conter
 erro factual.
+
+A revisão de formato e a deduplicação rodam em CPU, com um único modelo gerador.
+Os campos `evaluation.llm` e `evaluation.routing` permanecem na configuração
+por compatibilidade com execuções antigas e são ignorados por `assigned-v1`.
+Eles não carregam um segundo modelo nem ativam juiz factual. `student.checkpoint`
+registra a proveniência do aluno; também não aciona outra inferência.
 
 Ela verifica:
 

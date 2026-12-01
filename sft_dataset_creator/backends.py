@@ -53,6 +53,7 @@ class ApproximateTokenCounter:
 
 class HuggingFaceTokenCounter:
     def __init__(self, config: GenerationConfig) -> None:
+        config.require_ready()
         try:
             from transformers import AutoTokenizer
         except ImportError as exc:
@@ -79,6 +80,7 @@ class HuggingFaceTokenCounter:
 
 
 def create_token_counter(config: GenerationConfig) -> ApproximateTokenCounter | HuggingFaceTokenCounter:
+    config.require_ready()
     if config.plugin == "vllm_local":
         return HuggingFaceTokenCounter(config)
     if config.plugin == "openai_api":
@@ -826,6 +828,7 @@ class OpenAICompatibleBackend:
 
 class VLLMLocalBackend:
     def __init__(self, config: GenerationConfig) -> None:
+        config.require_ready()
         try:
             from transformers import AutoTokenizer
             from vllm import LLM, SamplingParams
@@ -1128,6 +1131,7 @@ class BackendProcess:
         self._lock = threading.Lock()
 
     def __enter__(self) -> "BackendProcess":
+        self.config.require_ready()
         context = multiprocessing.get_context("spawn")
         parent, child = context.Pipe()
         self.process = context.Process(

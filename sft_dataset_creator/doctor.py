@@ -124,6 +124,10 @@ def collect_doctor_report(config: AnyProjectConfig | None = None, *, smoke_model
         if "parquet" in config.output.containers and not report["packages"]["pyarrow"]:
             report["errors"].append("Parquet output requires the 'hf' extra with pyarrow")
         for stage, model_config in (("generation", config.generation),):
+            try:
+                model_config.require_ready()
+            except ValueError as exc:
+                report["errors"].append(f"{stage}: {exc}")
             if model_config.plugin == "vllm_local":
                 if not report["packages"]["vllm"]:
                     report["errors"].append(f"{stage} requires the 'local' extra with vLLM")

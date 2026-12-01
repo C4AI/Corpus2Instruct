@@ -917,9 +917,14 @@ class RunState:
             "SUM(backend_result_received = 1) completed_calls, "
             "SUM(speculative = 1) speculative FROM attempts"
         ).fetchone()
-        llm_judged = self.connection.execute(
-            "SELECT COUNT(*) FROM attempts WHERE evaluation_json LIKE '%\"selected_for_llm\":true%'"
-        ).fetchone()[0]
+        plan = self.get_metadata("plan", {})
+        # Assigned runs never invoke a judge. Keep the historical JSON scan
+        # only for legacy runs whose recorded evaluations may include one.
+        llm_judged = 0
+        if not isinstance(plan, dict) or plan.get("recipe") != "assigned-v1":
+            llm_judged = self.connection.execute(
+                "SELECT COUNT(*) FROM attempts WHERE evaluation_json LIKE '%\"selected_for_llm\":true%'"
+            ).fetchone()[0]
         return {
             "target": int(slots["total"] or 0),
             "accepted": int(slots["accepted"] or 0),

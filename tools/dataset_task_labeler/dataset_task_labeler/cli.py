@@ -471,6 +471,74 @@ def publish(
     console.print(f"[green]Publicado:[/] {report['url']} (commit {report['sha']})")
 
 
+@app.command("publish-split")
+def publish_split_command(
+    work_dir: WorkDir,
+    split: Annotated[str, typer.Option("--split", help="Único split completo a atualizar no Hub.")],
+    branch: Annotated[str | None, typer.Option("--branch", help="Branch de destino; padrão: publish.staging_branch.")] = None,
+    repo_ids: Annotated[list[str] | None, typer.Option("--repo-id", help="Repositório de destino; repita para publicar em mais de um.")] = None,
+    token_env: Annotated[str | None, typer.Option("--token-env", help="Variável com o token de escrita do Hub.")] = None,
+    skip_export: Annotated[bool, typer.Option("--skip-export", help="Verifica e usa a exportação existente.")] = False,
+    workers: Annotated[int, typer.Option("--workers", min=1)] = 6,
+) -> None:
+    """Atualiza apenas um split em um commit, preservando os demais arquivos remotos."""
+
+    from dataset_task_labeler.export import ExportError, export_dataset
+    from dataset_task_labeler.publish import PublishError, read_token
+    from dataset_task_labeler.split_publish import publish_split
+    from dataset_task_labeler.state import RunLock
+
+    config = load_config(work_dir)
+    token = read_token(token_env or config.publish.token_env)
+    if not token:
+        console.print(f"[red]Token de escrita não encontrado em {token_env or config.publish.token_env}.[/]")
+        raise typer.Exit(2)
+    if tuple(config.dataset.label_splits) != (split,):
+        raise typer.BadParameter("--split deve ser o único split configurado em dataset.label_splits")
+    try:
+        with RunLock(work_dir):
+            if not skip_export:
+                export_dataset(work_dir, config, workers=workers, log=console.print)
+            reports = [
+                publish_split(work_dir, config, split=split, token=token, branch=branch, repo_id=repo, log=console.print)
+                for repo in dict.fromkeys(repo_ids or [config.dataset.repo_id])
+            ]
+    except (ExportError, PublishError, RuntimeError) as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(3) from exc
+    for report in reports:
+        console.print(f"[green]Split {split} publicado:[/] {report['url']} (commit {report['sha']})")
+
+
+@app.command("watch-publish")
+def watch_publish_command(
+    work_dir: WorkDir,
+    split: Annotated[str, typer.Option("--split", help="Split completo a publicar ao terminar a rotulagem.")],
+    branch: Annotated[str | None, typer.Option("--branch", help="Branch de destino; padrão: publish.staging_branch.")] = None,
+    repo_ids: Annotated[list[str] | None, typer.Option("--repo-id", help="Repositório de destino; repita para aguardar a publicação em todos.")] = None,
+    interval: Annotated[float, typer.Option("--interval", min=1)] = 60.0,
+    workers: Annotated[int, typer.Option("--workers", min=1)] = 6,
+    once: Annotated[bool, typer.Option("--once", help="Verifica uma vez; publica somente se a execução já estiver completa.")] = False,
+) -> None:
+    """Aguarda o split inteiro, exporta e publica em um commit sem alterar os demais splits."""
+
+    from dataset_task_labeler.auto_publish import AutoPublishError, watch_and_publish
+    from dataset_task_labeler.export import ExportError
+    from dataset_task_labeler.publish import PublishError
+
+    try:
+        report = watch_and_publish(
+            work_dir, split=split, branch=branch, repo_ids=tuple(repo_ids) if repo_ids else None,
+            interval=interval, workers=workers, once=once, log=console.print,
+        )
+    except (AutoPublishError, ExportError, PublishError, RuntimeError) as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(3) from exc
+    if report is not None:
+        for publication in report.get("publications", [report]):
+            console.print(f"[green]Split {split} publicado:[/] {publication['url']} (commit {publication['sha']})")
+
+
 @app.command()
 def doctor(work_dir: WorkDir, profile: Profile = None) -> None:
     """Confere GPUs, vLLM, modelos em cache, espaço em disco e tmux."""

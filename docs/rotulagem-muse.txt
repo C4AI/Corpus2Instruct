@@ -1,6 +1,11 @@
 ROTULAGEM DO POOL CUTIA COM MUSE — GUIA OPERACIONAL
 
-Revisão: 28/11/2026. Execute os comandos a partir da raiz do projeto.
+Revisão: 01/12/2026. Execute os comandos a partir da raiz do projeto.
+
+O train desta execução já terminou com completed, 300.000/300.000 finalizados,
+sem falhas ou revisão pendente, e foi publicado nos dois destinos com
+status=published. Os comandos de iniciar/retomar abaixo documentam reprodução
+e recuperação; não precisam ser repetidos para preparar a geração atual.
 
 1. QUAL EXECUÇÃO USAR
 
@@ -14,8 +19,10 @@ O perfil cutia-sft-base-pool-v1 fixa:
   interpretador .venv-muse-glimmer/bin/python, vLLM 0.28.0.
 - Revisor: Gemma 4 31B QAT, duas réplicas TP=2 (0,1 e 2,3),
   interpretador do coordenador .venv, vLLM 0.20.0.
-- Publicação futura: mesmo repositório do pool, branch task-labels-v2-staging,
-  tag task-labels-v2; token de escrita HF_ORG_TOKEN no ambiente ou .env.
+- Publicação atual por split: main de br-llm-data/cutia-sft-base-pool-v1 e de
+  costadev00/cutia-sft-base-pool-v1, sem tag; token HF_ORG_TOKEN no ambiente/.env.
+- Compatibilidade do publish integral histórico: branch task-labels-v2-staging
+  e tag task-labels-v2, para uma execução que controla todos os arquivos.
 
 Use runs/cutia-sft-base-pool-v1-labels-v2. O diretório antigo
 runs/carolina-task-labels-v1 guarda o piloto e a seleção do corpus completo.
@@ -132,7 +139,31 @@ Depois libere novas tentativas:
 
 .venv/bin/dataset-task-labeler run --work-dir "$W" --retry-errors --skip-quality-gate
 
-7. EXPORTAR E PUBLICAR QUANDO ESTIVER COMPLETO
+7. PUBLICAÇÃO POR SPLIT E REPRODUÇÃO DO FLUXO INTEGRAL
+
+Se train e reserve estiverem sendo rotulados em máquinas diferentes, use o
+publicador por split. O publish integral abaixo envia os dois splits e não
+deve ser usado para combinar essas execuções independentes.
+
+Para aguardar o train completo e publicar somente seus arquivos:
+
+.venv/bin/dataset-task-labeler watch-publish --work-dir "$W" --split train --branch main --repo-id br-llm-data/cutia-sft-base-pool-v1 --repo-id costadev00/cutia-sft-base-pool-v1
+
+Este fluxo atualiza a main nos dois repositórios. Na outra máquina, use o
+diretório da reserve e --split reserve, com os mesmos destinos.
+O observador exige cobertura completa (não aceita apenas um smoke concluído),
+sem falhas ou revisão pendente, exporta e atualiza somente os Parquets do split
+e task_labels_manifests/<split>.json em um commit. Preserva os demais arquivos.
+O token de escrita continua sendo HF_ORG_TOKEN, no ambiente ou .env.
+Não cria tag. O SHA e a validação de cada destino ficam em
+publications/<namespace>/<repo>/<split>.json, e o recibo da origem também fica
+em publish-split-<split>.json. auto-publish.json informa o estado do observador
+e as publicações já concluídas, sem anunciar sucesso antes dos dois destinos.
+O helper tools/prepare_cutia_generation.py aceita o recibo por split da origem,
+confere task_labels_manifests/train.json no SHA publicado e prepara a geração
+sem exigir uma publicação integral de train e reserve.
+
+O procedimento integral, para uma execução que controla todos os arquivos, é:
 
 .venv/bin/dataset-task-labeler export --work-dir "$W"
 
@@ -148,25 +179,36 @@ Para publicar após a conferência:
 A CLI mostra o destino para confirmação. HF_ORG_TOKEN deve ter escrita no repo.
 Ela envia para task-labels-v2-staging, valida o commit remoto e cria a tag
 task-labels-v2. Isso não troca a main do dataset. O SHA publicado fica em
-"$W/publish.json"; use esse SHA na geração, não a main original sem rótulos.
+"$W/publish.json"; no fluxo integral, use esse SHA na geração para fixar a
+entrada. A publicação atual por split tem os recibos descritos acima.
 
 8. PREPARAR A GERAÇÃO DAS INSTRUÇÕES
 
-A rotulação torna a base apta a planejar pares assigned-v1, mas não fixa o
-número nem o mix das instruções finais. O gerador agenda todas as tarefas
-presentes em cada linha; ele não limita sozinho a 4 milhões de aceites.
+A rotulação tornou a base apta a planejar pares assigned-v1. Esta execução
+gerará o train completo, com 300.000 documentos e 5.863.803 pares atribuídos,
+sem novo recorte ou seleção. O total de aceitos depende de skips, duplicatas
+e erros.
+
+Fluxo principal: rótulos publicados -> configuração local -> plan -> run ->
+exports automáticos -> conferência/publicação do cutia-sft-v1.
 
 - Confira que o train publicado tem 300 mil listas completas e IDs únicos.
-- Meça o número de pares e a distribuição real das tarefas v2.
-- Escolha/materialize o subconjunto de pares e o mix desejados; caso use um
-  prefixo de documentos, preserve a ordem de pool_rank para manter a diversidade.
+- Confira no plano o total de 5.863.803 pares e a distribuição das tarefas v2.
 - Monte a configuração assigned_pairs / assigned-v1 com taxonomy_version
-  task-labels-v2 e o train da revisão rotulada fixada pelo SHA de publish.json.
-  Use smoke/cutia-assigned-v1.example.json como estrutura, adaptando a fonte,
-  o gerador, os limites de orçamento e o destino à execução real.
+  task-labels-v2 e o train da revisão rotulada fixada pelo SHA do recibo por
+  split da origem, ou pelo publish.json no fluxo integral.
+  Use configs/cutia-sft-v1.local.example.json como estrutura para inferência
+  100% local, adaptando o checkpoint escolhido, a janela de contexto, o
+  paralelismo e o armazenamento à DGX H100. A API fica restrita aos smokes.
 - O comando plan valida todas as linhas, IDs e listas e informa os pares
   planejados antes de qualquer chamada ao gerador. check-input está disponível
   para conferir a entrada separadamente, se necessário.
+- run exporta automaticamente quando termina com completed. O comando export
+  só é necessário para regenerar os arquivos a partir dos registros aceitos.
+
+Na geração assigned-v1, revisão de formato e deduplicação rodam em CPU.
+evaluation.llm e evaluation.routing são campos legados de compatibilidade,
+ignorados nessa receita; não há segundo modelo nem etapa de juiz factual.
 
 Os 20,5 rótulos por documento e 94,2% de aceite citados no report.tex vêm das
 medições anteriores. A receita assigned-v1 passou nos testes de contrato, mas
@@ -174,7 +216,10 @@ seu aceite em produção ainda precisa ser medido; a revisão nova verifica
 formato, não garante veracidade factual. Uma contagem de pares não garante a
 mesma contagem de instruções aceitas.
 
-O procedimento pronto para preparar a configuração a partir de publish.json,
-fixar o SHA publicado e iniciar a geração completa está em docs/geracao-cutia.txt.
+O procedimento pronto para preparar a configuração a partir do recibo por split
+ou de publish.json, fixar o SHA publicado e iniciar a geração completa está em
+docs/geracao-cutia.txt. O template identifica a entrega como cutia-sft-v1 e
+configura o destino privado br-llm-data/cutia-sft-v1. A seleção do gerador local
+continua pendente; o exemplo não escolhe automaticamente um checkpoint.
 A configuração só pode ser preparada depois da rotulagem, exportação e publicação
 concluídas; ela não lê os rótulos parciais de uma execução em andamento.

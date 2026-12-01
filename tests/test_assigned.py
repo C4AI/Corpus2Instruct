@@ -733,6 +733,30 @@ def test_acceptance_three_documents_make_five_calls_and_five_conversations(
     assert info["contract"]["generator"] == {"plugin": "fake", "model": "fake-generator", "model_revision": None}
 
 
+def test_assigned_scheduler_reuses_counts_when_scheduling_and_resuming(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = _config(tmp_path, FIXTURES / "acceptance_base.jsonl")
+    run_dir = tmp_path / "run"
+    plan = build_plan(config, run_dir)
+    with RunState(run_dir / "run.db") as state:
+        pending = state.pending_slots(3)
+        first, _attempt = pending[0]
+        assert state.reserve_attempt(
+            slot_id=first.id, attempt=1, document_id=first.document_id,
+            request_id=f"{first.id}-a1", backend="fake", model="fake",
+        )
+        assert state.mark_attempt_inflight(f"{first.id}-a1")
+        assert state.recover_inflight_attempts() == 1
+        counts = state.progress_counts(3)
+        monkeypatch.setattr(state, "counts", _forbidden)
+        monkeypatch.setattr(state, "slot_count", _forbidden)
+        jobs = engine_module._generation_jobs(state, plan, config, [], counts=counts)
+        assert len(jobs) == 5
+        assert jobs[0].slot.id == first.id and jobs[0].attempt == 2
+        assert all(job.attempt == 1 for job in jobs[1:])
+
+
 def test_malformed_response_retries_the_same_pair_with_a_field_hint(tmp_path: Path) -> None:
     log = tmp_path / "requests.jsonl"
     config = _config(
@@ -1019,6 +1043,7 @@ def test_batch_mode_matches_the_fake_run_and_retries_in_the_same_pair(
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.setattr("openai.OpenAI", lambda **_kwargs: service.client())
     monkeypatch.setattr(engine_module, "create_token_counter", lambda _config: ApproximateTokenCounter())
+    monkeypatch.setattr(RunState, "slots", _forbidden)
     config = _config(tmp_path, FIXTURES / "acceptance_base.jsonl", generation=_openai_generation("batch"))
     run_dir = tmp_path / "batch"
     report = execute_plan(build_plan(config, run_dir), config, run_dir=run_dir)
@@ -1033,6 +1058,32 @@ def test_batch_mode_matches_the_fake_run_and_retries_in_the_same_pair(
     assert {row["task"]: row["messages"] for row in rows} == reference
     assert all("evidence" not in _keys(row) for row in rows)
     assert report.metrics["attempt_outcomes"]["format_invalid"] == 1
+
+
+def test_batch_resume_reconciles_only_received_slots_without_reloading_the_plan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = _AssignedBatchService(malformed_once=set())
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setattr("openai.OpenAI", lambda **_kwargs: service.client())
+    monkeypatch.setattr(engine_module, "create_token_counter", lambda _config: ApproximateTokenCounter())
+    monkeypatch.setattr(RunState, "slots", _forbidden)
+    original = engine_module._record_backend_result
+
+    def interrupt_result(**_kwargs):
+        raise RuntimeError("simulated interruption after remote Batch completion")
+
+    monkeypatch.setattr(engine_module, "_record_backend_result", interrupt_result)
+    config = _config(tmp_path, FIXTURES / "acceptance_base.jsonl", generation=_openai_generation("batch"))
+    run_dir = tmp_path / "batch-resume"
+    plan = build_plan(config, run_dir)
+    first = execute_plan(plan, config, run_dir=run_dir)
+    assert first.status == "interrupted" and first.accepted_examples == 0
+    monkeypatch.setattr(engine_module, "_record_backend_result", original)
+    second = execute_plan(load_plan(run_dir / "plan.json"), config, run_dir=run_dir)
+    assert second.status == "completed" and second.accepted_examples == 5
+    assert len(service.calls) == len({request_id for request_id, _task in service.calls}) == 5
 
 
 # --- prompt exports (A/B reference and regression) --------------------------------

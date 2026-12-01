@@ -316,6 +316,59 @@ O token vem da variável indicada em `publish.token_env` (no perfil:
 `HF_ORG_TOKEN`, procurada no ambiente e depois só essa chave no `.env`), ou de
 `--token-env`. O comando pede confirmação; `--yes` dispensa.
 
+## Publicação independente de cada split
+
+Quando `train` e `reserve` são rotulados em máquinas diferentes, use
+`publish-split`, em vez de `publish`. A exportação local contém os dois splits,
+mas a publicação por split envia somente os Parquets do split solicitado e o
+manifesto `task_labels_manifests/<split>.json`. Os demais arquivos do Hub,
+incluindo os rótulos produzidos pela outra máquina, são preservados.
+
+Para publicar automaticamente assim que **todo** o split estiver concluído:
+
+```bash
+.venv/bin/dataset-task-labeler watch-publish \
+  --work-dir runs/cutia-sft-base-pool-v1-labels-v2 \
+  --split train --branch main \
+  --repo-id br-llm-data/cutia-sft-base-pool-v1 \
+  --repo-id costadev00/cutia-sft-base-pool-v1
+```
+
+Na máquina de `reserve`, use seu diretório e `--split reserve`, indicando os
+mesmos destinos. Sem `--repo-id`, vale o repositório do dataset de origem;
+sem `--branch`, vale `publish.staging_branch` do diretório.
+O token de escrita vem de `publish.token_env`, procurado no ambiente e no
+`.env`; no perfil CutIA, é `HF_ORG_TOKEN`.
+
+O observador verifica o estado a cada 60 segundos, sem usar GPUs. Um teste
+concluído com `--max-rows 1000` não libera a publicação: são exigidos o split
+completo, os fingerprints atuais e ausência de erros e revisões pendentes.
+Depois, adquire a trava da execução, exporta, confere os arquivos e cria um
+commit condicionado ao SHA remoto mais recente. Se a outra máquina publicar
+durante o envio, o publicador atualiza a referência e tenta novamente sem
+sobrescrever o outro split. Repetir uma publicação idêntica não cria outro
+commit. O espelho pessoal é conferido pelos hashes dos arquivos da origem,
+sem exigir que os repositórios compartilhem o mesmo histórico Git. Não há
+criação de tag nesse fluxo.
+
+O acompanhamento fica em `<work-dir>/auto-publish.json`; após sucesso, o SHA e
+a validação de cada destino ficam em
+`<work-dir>/publications/<namespace>/<repo>/<split>.json`. O recibo
+`<work-dir>/publish-split-<split>.json` também é gravado para o repositório de
+origem. O observador só registra sucesso quando todos os destinos estiverem
+validados; se o segundo falhar, preserva o recibo do primeiro. Uma retomada
+confere o destino já publicado e não cria um commit duplicado.
+Falhas de conexão, timeout, limitação de taxa ou indisponibilidade do Hub
+geram novas tentativas a cada minuto. Erros de permissão ou de validação
+encerram o observador com estado `error`, preservando os recibos concluídos.
+Para publicar uma execução já completa sem esperar, use `publish-split` com os mesmos argumentos.
+`watch-publish --once` verifica uma vez e também publica se já estiver completa.
+
+O helper `tools/prepare_cutia_generation.py` aceita o recibo do `train` da
+origem ou o `publish.json` integral. No fluxo por split, confere o manifesto
+`task_labels_manifests/train.json` no SHA publicado e prepara a geração local
+sem exigir uma publicação integral ou a rotulagem da `reserve`.
+
 ## Retomada e falhas
 
 - O estado fica em `run.db` (SQLite WAL): linhas identificadas por arquivo e

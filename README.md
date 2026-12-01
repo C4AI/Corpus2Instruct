@@ -3,7 +3,8 @@
 `sft-dataset-creator` planeja, gera, valida e exporta datasets sintéticos de
 SFT com rastreabilidade por documento e tarefa. O fluxo CutIA parte do pool
 selecionado, rotula as tarefas aplicáveis com o Muse e gera os pares atribuídos
-com a receita `assigned-v1`. O
+com a receita `assigned-v1`. A geração principal do `cutia-sft-v1` será local,
+com vLLM em uma DGX H100; o checkpoint gerador ainda será escolhido. O
 [guia de geração do CutIA](docs/geracao-cutia.txt) reúne preparação, execução,
 checkpoints e retomada.
 
@@ -24,16 +25,17 @@ O fluxo atual inclui:
 - exatamente as roles `system`, `user` e `assistant` nos candidatos aceitos;
 - validação Pydantic estrita depois da resposta do backend;
 - documento completo no prompt, limitado apenas pelo orçamento real de tokens;
-- Gemma 4 31B QAT local em quatro GPUs, com janela de 262.144 tokens;
-- OpenAI Responses API oficial, online ou Batch, com orçamento e retomada;
+- inferência local com vLLM e parâmetros ajustáveis ao checkpoint e às GPUs;
+- suporte opcional à OpenAI Responses API para smokes e reprodução dos testes
+  históricos, online ou Batch, com orçamento e retomada;
 - aprovação automática por regras de formato e qualidade, com checkpoints e
   retomada idempotente;
 - exports `messages`, `prompt_completion` e `alpaca` somente de candidatos
   aceitos.
 
-Nas novas execuções, a verificação de suporte factual fica reservada para uma
-futura etapa de LLM-as-a-Judge. Tarefas que usam passagem, premissa ou contexto
-continuam incluindo esse texto na mensagem do usuário.
+O aceite atual verifica formato e duplicatas; ele não certifica veracidade
+factual. Tarefas que usam passagem, premissa ou contexto continuam incluindo
+esse texto na mensagem do usuário.
 
 ## Instalação
 
@@ -66,27 +68,54 @@ cuja linha traz `id`, `text` e a lista de tarefas atribuídas
 (`sft_applicable_tasks`), use `planning_mode=assigned_pairs`. A run gera um
 candidato por par recebido, sem seleção nem expansão para todas as tarefas.
 Ela usa o catálogo revisado de 25 tarefas, sem `evidence` no schema e na
-saída, com revisão apenas de formato:
+saída, com revisão apenas de formato.
+
+Para o pool CutIA rotulado, prepare a configuração local a partir da publicação
+concluída, com o SHA fixado, sem iniciar geração:
 
 ```bash
-.venv/bin/sft-dataset check-input -c smoke/cutia-assigned-v1.example.json
-.venv/bin/sft-dataset plan -c smoke/cutia-assigned-v1.example.json --run-dir runs/cutia-assigned-v1
-.venv/bin/sft-dataset run --plan runs/cutia-assigned-v1/plan.json
-.venv/bin/sft-dataset export-prompts --recipe assigned-v1 --output docs/prompts-assigned-v1.json
-```
-
-Para o pool rotulado, o comando abaixo prepara a configuração a partir da
-publicação concluída, com o SHA fixado, sem iniciar geração:
-
-```bash
+.venv/bin/python -m pip install -e '.[hf,local]' -e tools/dataset_task_labeler
 .venv/bin/python tools/prepare_cutia_generation.py \
   --labeler-work-dir runs/cutia-sft-base-pool-v1-labels-v2 \
-  --template smoke/cutia-assigned-v1.example.json \
   --output runs/cutia-generation-v1/config.json
 ```
 
-O template conserva o gerador e o limite de orçamento configurados. O helper
-recusa exportações incompletas e não sobrescreve uma configuração existente.
+Sem `--template`, o helper usa
+[configs/cutia-sft-v1.local.example.json](configs/cutia-sft-v1.local.example.json).
+O placeholder `/CAMINHO/LOCAL/DO/MODELO` permite preparar um rascunho e impede
+`plan`/`run` até a escolha do checkpoint. Se já houver um modelo escolhido,
+inclua `--local-model /caminho/checkpoint` na preparação. Os parâmetros para
+oito GPUs e os limites de contexto do exemplo são provisórios e devem ser
+ajustados ao modelo e ao host real. O acesso à DGX não é presumido.
+
+Após essa escolha e os ajustes, execute na máquina de geração:
+
+```bash
+.venv/bin/sft-dataset doctor -c runs/cutia-generation-v1/config.json
+.venv/bin/sft-dataset plan -c runs/cutia-generation-v1/config.json --run-dir runs/cutia-generation-v1/run
+.venv/bin/sft-dataset run --plan runs/cutia-generation-v1/run/plan.json
+```
+
+`doctor` sem `--smoke-models` não carrega o modelo. `plan` já valida toda a
+entrada; `check-input -c runs/cutia-generation-v1/config.json` é opcional para
+um diagnóstico separado. Ao terminar com `completed`, `run` exporta os aceitos
+automaticamente; o comando `export` serve para regenerar essa saída.
+A inferência principal é local, sem `OPENAI_API_KEY` nem orçamento de API em
+dólares. O Hugging Face
+continua sendo usado para preparar a entrada rotulada fixada por SHA e para
+publicar a entrega privada `br-llm-data/cutia-sft-v1`, usando `HF_ORG_TOKEN`.
+O helper aceita a publicação por split ou integral, recusa exportações
+incompletas e não sobrescreve uma configuração existente.
+
+Fluxo principal: rótulos publicados -> configuração local -> `plan` -> `run` ->
+exports automáticos -> conferência/publicação. A geração usa o train completo:
+300.000 documentos e 5.863.803 pares atribuídos. Em `assigned-v1`, a revisão
+de formato e a deduplicação rodam em CPU; `evaluation.llm` e
+`evaluation.routing` permanecem por compatibilidade e são ignorados, sem
+carregar segundo modelo ou executar juiz factual.
+
+`smoke/cutia-assigned-v1.example.json` permanece como smoke histórico explícito
+de OpenAI (`cutia-assigned-v1-api-smoke`), sem destino final configurado.
 O fluxo completo está em [docs/geracao-cutia.txt](docs/geracao-cutia.txt).
 
 Contrato de entrada, catálogo, variantes, formatos, retentativas e contadores
@@ -195,7 +224,7 @@ MAX_REQUESTS
 Os mesmos filtros `--task NAME` aceitos por `run` também são aceitos pelo
 preflight.
 
-## Gemma 4 em quatro GPUs
+## Gemma 4 em quatro GPUs (baseline local)
 
 O modelo local padrão é:
 
@@ -222,7 +251,7 @@ O contexto não é reduzido silenciosamente. Se todas as seções couberem no
 orçamento real, `source_excerpt` contém o documento completo e
 `context_truncated=false`.
 
-## OpenAI API em paralelo
+## OpenAI API para smokes e reprodução histórica
 
 `openai_api` usa exclusivamente a Responses API oficial em
 `https://api.openai.com/v1`, mesmo se `OPENAI_BASE_URL` estiver definido.
@@ -242,11 +271,11 @@ Cada run fixa um único modelo e permanece isolada da run Gemma:
   --run-dir runs/openai-terra-batch-10docs
 ```
 
-O modo `online` é apropriado para pilotos; `batch` tem desconto de 50% e pode
-levar até 24 horas. `gpt-5.6-luna` é o default inicial sensível a custo, mas o
-bake-off real Brasil × 25 de 24 de julho de 2026 qualificou somente
-`gpt-5.6-terra` (96% na primeira tentativa), portanto Terra é o modelo escolhido
-para a produção deste corpus. As opções específicas ficam em
+O modo `online` foi usado nos pilotos; o exemplo `batch` mantém o orçamento e
+o snapshot de preços dos testes de API. O bake-off Brasil × 25 de 24 de julho
+de 2026 qualificou somente `gpt-5.6-terra` (96% na primeira tentativa) entre os
+modelos avaliados naquele experimento. Esse registro histórico não escolhe o
+checkpoint da geração local do `cutia-sft-v1`. As opções específicas ficam em
 `generation.params`, junto com um snapshot datado de preços. Antes de cada
 despacho, a run reserva o custo máximo estimado e não ultrapassa o stop interno.
 Usage real substitui a reserva após cada resultado.

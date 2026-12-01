@@ -1,7 +1,7 @@
 {
   "planning_mode": "assigned_pairs",
   "recipe": "assigned-v1",
-  "name": "cutia-assigned-v1",
+  "name": "cutia-assigned-v1-api-smoke",
   "language": "pt-BR",
   "seed": 42,
   "source": {

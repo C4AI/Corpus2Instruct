@@ -160,6 +160,7 @@ def _configure_cache_environment(cache_dir: Path) -> None:
     values = {
         "HF_HOME": huggingface,
         "HF_HUB_CACHE": huggingface / "hub",
+        "HF_DATASETS_CACHE": huggingface / "datasets",
         "HF_XET_CACHE": huggingface / "xet",
         "TRANSFORMERS_CACHE": huggingface / "transformers",
     }

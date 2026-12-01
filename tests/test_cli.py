@@ -113,9 +113,11 @@ def test_explicit_gemma_vllm_batch_size_wins(tmp_path) -> None:
 
 def test_cli_cache_overrides_stale_huggingface_environment(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("HF_HOME", "/stale/unwritable/cache")
+    monkeypatch.setenv("HF_DATASETS_CACHE", "/stale/unwritable/datasets")
     _configure_cache_environment(tmp_path)
     assert os.environ["HF_HOME"] == str((tmp_path / "huggingface").resolve())
     assert os.environ["HF_HUB_CACHE"] == str((tmp_path / "huggingface" / "hub").resolve())
+    assert os.environ["HF_DATASETS_CACHE"] == str((tmp_path / "huggingface" / "datasets").resolve())
     assert os.environ["HF_XET_CACHE"] == str((tmp_path / "huggingface" / "xet").resolve())
     assert os.environ["TRANSFORMERS_CACHE"] == str(
         (tmp_path / "huggingface" / "transformers").resolve()

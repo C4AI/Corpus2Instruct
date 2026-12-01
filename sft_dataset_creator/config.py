@@ -28,6 +28,7 @@ from sft_dataset_creator.prompts import CANONICAL_TASKS as _PROMPT_CANONICAL_TAS
 
 CANONICAL_TASKS = tuple(_PROMPT_CANONICAL_TASKS)
 DOCUMENT_TASK_MATRIX = "document_task_matrix"
+LOCAL_MODEL_PLACEHOLDER = "/CAMINHO/LOCAL/DO/MODELO"
 
 
 class ConfigModel(BaseModel):
@@ -143,6 +144,15 @@ class GenerationConfig(ComponentConfig):
     max_output_tokens: int = Field(default=4_096, gt=0)
     temperature: float = Field(default=0.1, ge=0.0)
     batching: BatchingConfig = Field(default_factory=BatchingConfig)
+
+    def require_ready(self) -> None:
+        """Keep local templates preparable without making them executable."""
+        if self.plugin == "vllm_local" and self.model == LOCAL_MODEL_PLACEHOLDER:
+            raise ValueError(
+                "generation.model ainda está pendente: substitua "
+                f"{LOCAL_MODEL_PLACEHOLDER} pelo caminho do modelo escolhido "
+                "antes de planejar ou executar a geração local."
+            )
 
     @model_validator(mode="after")
     def validate_context_budget(self) -> "GenerationConfig":
@@ -401,6 +411,8 @@ class AssignedProjectConfig(ConfigModel):
     student: StudentConfig = Field(default_factory=StudentConfig)
     target: MatrixTargetConfig = Field(default_factory=MatrixTargetConfig)
     generation: GenerationConfig
+    # Retained for resolved-config compatibility. assigned-v1 ignores these
+    # legacy judge/routing/score settings and validates format + duplicates only.
     evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
     output: OutputConfig = Field(default_factory=OutputConfig)
     runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)

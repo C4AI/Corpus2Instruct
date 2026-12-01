@@ -187,3 +187,38 @@ def test_attempt_reservation_is_durable_and_recovery_never_replays_request_id(
         assert state.pending_slots(2) == []
         assert state.counts()["attempted"] == 2
         assert state.counts()["attempted_calls"] == 1
+
+
+def test_assigned_counts_skip_legacy_judge_scan_after_resume(tmp_path) -> None:
+    database = tmp_path / "run.db"
+    with RunState(database) as state:
+        state.insert_slots([_slot("slot-1", "closed_qa", 1)])
+        state.record_attempt(
+            None, slot_id="slot-1", attempt=1, document_id="doc-1",
+            backend="fake", model="fake", error="test",
+        )
+        state.set_metadata("plan", {"recipe": "assigned-v1"})
+    with RunState(database, read_only=True) as resumed:
+        statements = []
+        resumed.connection.set_trace_callback(statements.append)
+        counts = resumed.progress_counts(3)
+        assert counts["target"] == counts["attempted"] == counts["errors"] == 1
+        assert counts["llm_judged"] == 0
+        assert not any("selected_for_llm" in statement for statement in statements)
+
+
+def test_legacy_counts_preserve_recorded_judge_coverage(tmp_path) -> None:
+    with RunState(tmp_path / "legacy.db") as state:
+        state.insert_slots([_slot("slot-1", "closed_qa", 1)])
+        state.record_attempt(
+            None, slot_id="slot-1", attempt=1, document_id="doc-1",
+            backend="fake", model="fake", error="test",
+        )
+        with state.connection:
+            state.connection.execute(
+                "UPDATE attempts SET evaluation_json = ?",
+                ('{"selected_for_llm":true}',),
+            )
+        for legacy_plan in ({}, {"recipe": "legacy-v3"}):
+            state.set_metadata("plan", legacy_plan)
+            assert state.counts()["llm_judged"] == 1

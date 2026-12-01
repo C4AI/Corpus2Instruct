@@ -569,6 +569,7 @@ def build_plan(
     config: AnyProjectConfig,
     run_dir: str | Path | None = None,
 ) -> DatasetPlan:
+    config.generation.require_ready()
     if isinstance(config, AssignedProjectConfig):
         from sft_dataset_creator.assigned.planner import build_assigned_plan
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from sft_dataset_creator.registry import create
 from sft_dataset_creator.config import SourceConfig
 
@@ -72,3 +74,48 @@ def test_huggingface_source_uses_field_mapping(monkeypatch) -> None:
     assert document.id == "7"
     assert document.title == "Title"
     assert calls[0][1]["revision"] == "abc123"
+    assert "token" not in calls[0][1]
+
+
+def test_huggingface_source_reads_configured_token_from_environment(monkeypatch) -> None:
+    import datasets
+
+    calls = []
+
+    def load_dataset(*args, **kwargs):
+        calls.append((args, kwargs))
+        return [{"id": "doc", "text": "Authenticated document."}]
+
+    monkeypatch.setattr(datasets, "load_dataset", load_dataset)
+    monkeypatch.setenv("TEST_HF_SOURCE_TOKEN", "test-secret-from-environment")
+    config = SourceConfig(
+        plugin="huggingface",
+        params={"dataset": "owner/private", "token_env": "TEST_HF_SOURCE_TOKEN"},
+    )
+    source = create("sources", "huggingface", config)
+
+    assert next(source.iter_documents()).id == "doc"
+    assert calls[0][1]["token"] == "test-secret-from-environment"
+    assert "test-secret-from-environment" not in config.model_dump_json()
+    assert "test-secret-from-environment" not in repr(source.__dict__)
+
+
+@pytest.mark.parametrize("token", [None, "", "   "])
+def test_huggingface_source_rejects_missing_configured_token(monkeypatch, token) -> None:
+    import datasets
+
+    def load_dataset(*args, **kwargs):
+        pytest.fail("must reject the missing token before reading the dataset")
+
+    monkeypatch.setattr(datasets, "load_dataset", load_dataset)
+    if token is None:
+        monkeypatch.delenv("TEST_HF_SOURCE_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("TEST_HF_SOURCE_TOKEN", token)
+    config = SourceConfig(
+        plugin="huggingface",
+        params={"dataset": "owner/private", "token_env": "TEST_HF_SOURCE_TOKEN"},
+    )
+
+    with pytest.raises(ValueError, match="non-empty environment variable 'TEST_HF_SOURCE_TOKEN'"):
+        next(create("sources", "huggingface", config).iter_documents())

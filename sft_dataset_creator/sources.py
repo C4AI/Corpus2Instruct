@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -139,12 +140,21 @@ class HuggingFaceSource(MappedSource):
         self.streaming = bool(config.params.get("streaming", True))
         self.cache_dir = config.params.get("cache_dir")
         self.revision = config.params.get("revision")
+        self.token_env = config.params.get("token_env")
+        if self.token_env is not None and (not isinstance(self.token_env, str) or not self.token_env.strip()):
+            raise ValueError("huggingface params.token_env must name an environment variable")
 
     def iter_records(self) -> Iterator[dict[str, Any]]:
         try:
             from datasets import load_dataset
         except ImportError as exc:
             raise ImportError("Hugging Face sources require the 'hf' extra") from exc
+        auth: dict[str, Any] = {}
+        if self.token_env is not None:
+            token = os.environ.get(self.token_env)
+            if not token or not token.strip():
+                raise ValueError(f"huggingface source requires a non-empty environment variable {self.token_env!r}")
+            auth["token"] = token
         dataset = load_dataset(
             self.dataset,
             self.subset,
@@ -152,6 +162,7 @@ class HuggingFaceSource(MappedSource):
             streaming=self.streaming,
             cache_dir=self.cache_dir,
             revision=self.revision,
+            **auth,
         )
         for record in dataset:
             yield dict(record)
