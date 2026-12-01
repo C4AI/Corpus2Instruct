@@ -11,7 +11,18 @@ from __future__ import annotations
 
 import json
 
-from sft_dataset_creator.assigned.contracts import TECHNICAL_MARKERS, _THINK_TAG
+from pydantic import ValidationError
+
+from sft_dataset_creator.assigned.contracts import (
+    REASONING_TASKS,
+    TECHNICAL_MARKERS,
+    FormatError,
+    NumericalOperation,
+    _THINK_TAG,
+    compute_numerical_answer,
+    compute_numerical_reasoning,
+    reasoning_output_parts,
+)
 from sft_dataset_creator.models import EvaluationResult, SFTCandidate
 from sft_dataset_creator.quality import source_reference
 
@@ -36,9 +47,37 @@ def format_issues(candidate: SFTCandidate) -> list[tuple[str, str | None]]:
         issues.append(("unexpected_system_message", "system"))
     if assistant.content != candidate.output:
         issues.append(("assistant_output_mismatch", "assistant"))
-    for message in (user, assistant):
+    reasoning_style = contract.get("reasoning_style") or candidate.metadata.get("student_reasoning_style", "direct")
+    recorded_style = candidate.metadata.get("student_reasoning_style")
+    if candidate.task in REASONING_TASKS and recorded_style is not None and recorded_style != reasoning_style:
+        issues.append(("reasoning_style_mismatch", "metadata"))
+    expects_reasoning = candidate.task in REASONING_TASKS and reasoning_style == "think"
+    for message in (system, user):
         if _THINK_TAG.search(message.content):
             issues.append(("reasoning_tags_in_conversation", message.role))
+    if expects_reasoning:
+        try:
+            reasoning, final = reasoning_output_parts(assistant.content)
+        except FormatError as exc:
+            issues.append((exc.code, exc.field))
+        else:
+            if final != contract.get("canonical_answer"):
+                issues.append(("reasoning_final_answer_mismatch", "assistant"))
+            if candidate.task == "numerical_reasoning":
+                try:
+                    operation = NumericalOperation.model_validate(contract.get("operation"))
+                    expected_answer, _instruction = compute_numerical_answer(operation)
+                    expected_reasoning = compute_numerical_reasoning(operation)
+                except (ValidationError, FormatError, ArithmeticError):
+                    issues.append(("invalid_numerical_reasoning_contract", "metadata"))
+                else:
+                    if final != expected_answer:
+                        issues.append(("reasoning_final_answer_mismatch", "assistant"))
+                    if reasoning != expected_reasoning:
+                        issues.append(("numerical_reasoning_trace_mismatch", "assistant"))
+    elif _THINK_TAG.search(assistant.content):
+        issues.append(("reasoning_tags_in_conversation", "assistant"))
+    for message in (user, assistant):
         if TECHNICAL_MARKERS.search(message.content):
             issues.append(("technical_marker_in_conversation", message.role))
     allowed = contract.get("allowed_outputs") or []

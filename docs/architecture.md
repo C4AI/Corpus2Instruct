@@ -112,6 +112,14 @@ Os validadores cobrem:
 - bloco `<think>` e resposta final em `reasoning`;
 - ausência de referência à fonte oculta.
 
+Essas regras de uma única tarefa com tags descrevem o baseline legado. No
+perfil atual `assigned-v1` com `student.reasoning_style=think`, tanto
+`reasoning` quanto `numerical_reasoning` exigem um bloco `<think>...</think>`
+não vazio seguido de resposta final. O código acrescenta os delimitadores e,
+na tarefa numérica, constrói e confere a derivação e o gabarito. As outras 23
+tarefas rejeitam as tags. Configurações antigas com estilo `direct` mantêm a
+apresentação anterior.
+
 As falsas hipóteses controladas de entailment/fact verification aparecem como
 estímulos do user, não como afirmações factuais do assistant.
 

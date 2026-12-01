@@ -68,7 +68,9 @@ cuja linha traz `id`, `text` e a lista de tarefas atribuídas
 (`sft_applicable_tasks`), use `planning_mode=assigned_pairs`. A run gera um
 candidato por par recebido, sem seleção nem expansão para todas as tarefas.
 Ela usa o catálogo revisado de 25 tarefas, sem `evidence` no schema e na
-saída, com revisão apenas de formato.
+saída, com revisão apenas de formato. No perfil atual `reasoning_style=think`,
+`reasoning` e `numerical_reasoning` exigem um bloco `<think>...</think>` seguido
+da resposta final. As outras 23 tarefas mantêm seus formatos sem essas tags.
 
 Para o pool CutIA rotulado, prepare a configuração local a partir da publicação
 concluída, com o SHA fixado, sem iniciar geração:
@@ -153,7 +155,8 @@ Na ordem canônica:
 24. `sentiment_exact`
 25. `intent_classification`
 
-`reasoning` é a única task que permite um bloco `<think>...</think>`, seguido
+No baseline matricial legado descrito abaixo, `reasoning` é a única task que
+permite um bloco `<think>...</think>`, seguido
 da resposta final. As outras 24 rejeitam essas tags. Tasks de resposta exata
 aceitam somente o label contratado, sem prefixo, pontuação ou explicação.
 

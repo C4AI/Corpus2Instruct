@@ -194,7 +194,15 @@ def fake_assigned_envelope(task: str, payload: dict[str, Any]) -> dict[str, Any]
             "context": passage,
             "question": f"Que conclusão se tira sobre {subject}?",
             "conclusion": first,
-            "justification": "A conclusão retoma o fato apresentado.",
+            "justification": (
+                f"1. A premissa relevante informa: {first}\n"
+                f"2. A pergunta pede uma conclusão sobre {subject}; a informação da premissa "
+                "se aplica diretamente a esse assunto.\n"
+                "3. A conclusão conserva a relação afirmada na premissa e seus qualificadores, "
+                "sem introduzir causas, datas ou condições que o contexto não informa.\n"
+                "4. Ao confrontar a conclusão com a premissa, a afirmação relevante permanece "
+                "a mesma; portanto a conclusão está sustentada pelo dado apresentado."
+            ),
         }
     if task == "multiple_choice_exact":
         options = _options(words, int(params["opcoes"]))

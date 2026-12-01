@@ -122,7 +122,8 @@ e `revalidate` usam o mesmo parser, renderer e revisor da receita.
 `plan.json` (plano v4, `planning_mode=assigned_pairs`, `recipe=assigned-v1`)
 fixa em `contract` o contrato de entrada, o catálogo, os aliases, o gerador e o
 aluno: checkpoint (`Qwen/Qwen3-4B-Instruct-2507`), revisão, sha256 do chat
-template e `reasoning_style=direct`.
+template e `reasoning_style=think`. Configurações antigas que fixam
+`reasoning_style=direct` preservam sua apresentação anterior.
 
 ## Catálogo revisado
 
@@ -140,7 +141,7 @@ template e `reasoning_style=direct`.
 | 11 | `fact_checking` | verdadeira ou falsa | veredito e justificativa curta |
 | 12 | `taxonomy` | — | `categoria: itens` por linha |
 | 14 | `didactic_explanation` | — | explicação adaptada ao público nomeado |
-| 15 | `reasoning` | com ou sem justificativa | conclusão em texto normal |
+| 15 | `reasoning` | IDs históricos com/sem justificativa | raciocínio detalhado em `<think>`, seguido da conclusão |
 | 16 | `multiple_choice_exact` | 4 ou 5 opções × `C` ou `C.` | letra calculada após a permutação |
 | 17 | `binary_qa_exact` | Sim ou Não | `Sim` / `Não` |
 | 18 | `textual_entailment` | binária ou ternária × classe | `Sim`/`Não` ou `Implicação`/`Contradição`/`Nenhuma` |
@@ -151,12 +152,22 @@ template e `reasoning_style=direct`.
 | 23 | `fact_verification_exact` | estado × `Sim/Não/Nenhuma` ou `Verdadeiro/Falso/Nenhum` | rótulo do perfil |
 | 24 | `sentiment_exact` | binária ou ternária | `positiva` / `neutra` / `negativa` |
 | 25 | `intent_classification` | — | um dos 18 cenários do registro MASSIVE |
-| nova | `numerical_reasoning` | diferença, proporção, variação percentual | valor calculado pelo código |
+| nova | `numerical_reasoning` | diferença, proporção, variação percentual | derivação verificável em `<think>`, seguida do valor calculado pelo código |
 | nova | `procedural_qa` | — | etapas em ordem |
 
 O planejador percorre cada tarefa por uma permutação semeada do seu espaço de
 variantes, o que equilibra classes, aridades e formatos entre documentos. As
 retentativas reutilizam a variante e a permutação do mesmo par.
+
+No perfil atual `reasoning_style=think`, as duas tarefas de raciocínio exigem
+exatamente um bloco `<think>...</think>` não vazio, seguido da resposta final.
+Isso vale inclusive para o ID histórico `reasoning/justificativa=nao`: ele não
+dispensa mais o bloco no perfil atual. As outras 23 tarefas continuam sem tags.
+O gerador recebe instruções para desenvolver todas as premissas e inferências
+necessárias, sem o antigo limite de justificativa breve e sem alongar a solução
+com repetições ou informações não sustentadas. Em `numerical_reasoning`, a
+derivação é construída pelo código com os mesmos operandos, fórmula, denominador
+e arredondamento usados para calcular o gabarito.
 
 ## Requisição ao gerador
 
@@ -185,7 +196,9 @@ com `correct_option_id`, embaralha com semente estável, calcula a letra e
 escreve `C` ou `C.` conforme o pedido visível. `is_correct`, IDs e metadados
 das opções não entram no treino. Na tarefa numérica, o gabarito é calculado em
 código, com denominador e arredondamento definidos (meio para cima). Os dois
-exemplos de `tests/fixtures/assigned/` são reproduzidos exatamente.
+exemplos de `tests/fixtures/assigned/` são reproduzidos exatamente no estilo
+histórico `direct`; o perfil atual acrescenta o bloco exigido nas tarefas de
+raciocínio.
 
 ## Revisão de formato e retentativas
 
@@ -204,8 +217,9 @@ Ela verifica:
 
 - envelope, tipos, campos obrigatórios e enums;
 - ordem das roles e system do aluno;
-- ausência de marcadores técnicos, campos privados, opções marcadas e tags de
-  pensamento;
+- ausência de marcadores técnicos, campos privados e opções marcadas;
+- bloco de raciocínio único e não vazio, seguido de resposta final, nas duas
+  tarefas de raciocínio do perfil `think`; tags são rejeitadas nas outras tarefas;
 - quantidade e unicidade de opções e remapeamento após a permutação;
 - span contíguo na passagem renderizada;
 - JSON interno parseável, com as chaves pedidas;

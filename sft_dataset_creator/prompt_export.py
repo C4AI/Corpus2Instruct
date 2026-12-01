@@ -194,6 +194,7 @@ def assigned_export(*, seed: int = 42) -> dict[str, Any]:
         ),
         "generator_system_prompt": GENERATOR_SYSTEM_PROMPT,
         "student_system_prompt": DEFAULT_STUDENT_SYSTEM_PROMPT,
+        "student_reasoning_style": "think",
         "source_document": FICTITIOUS_DOCUMENT.model_dump(mode="json"),
         "tasks": [_assigned_entry(task, seed=seed) for task in ACTIVE_TASKS],
     }
@@ -214,6 +215,7 @@ def assigned_text(export: dict[str, Any]) -> str:
         export["generator_system_prompt"],
         "",
         f"System do aluno (exportado no treino): {export['student_system_prompt']}",
+        f"Formato de raciocínio do aluno: {export['student_reasoning_style']}",
         "",
     ]
     for entry in export["tasks"]:

@@ -16,6 +16,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from fractions import Fraction
 from functools import lru_cache
 from typing import Annotated, Any, Literal
 
@@ -415,7 +416,35 @@ def sentence_count(value: str) -> int:
     return len([part for part in _SENTENCE_BREAK.split(text) if part.strip()])
 
 
-_THINK_TAG = re.compile(r"</?think>", re.IGNORECASE)
+_THINK_TAG = re.compile(r"<\s*/?\s*think\b[^>]*>", re.IGNORECASE)
+REASONING_TASKS = frozenset({"reasoning", "numerical_reasoning"})
+_THINK_BLOCK = re.compile(
+    r"\A<think>\n(?P<reasoning>\S(?:[\s\S]*?\S)?)\n</think>\n\n"
+    r"(?P<answer>\S(?:[\s\S]*\S)?)\Z"
+)
+
+
+def reasoning_output_parts(output: str) -> tuple[str, str]:
+    """Read exactly one non-empty reasoning block followed by a final answer."""
+
+    if _THINK_TAG.findall(output) != ["<think>", "</think>"]:
+        raise FormatError("invalid_reasoning_format", "assistant")
+    match = _THINK_BLOCK.fullmatch(output)
+    if match is None:
+        raise FormatError("invalid_reasoning_format", "assistant")
+    return match["reasoning"], match["answer"]
+
+
+def _reasoning_output(reasoning: str, answer: str) -> str:
+    # The renderer owns delimiters; generators supply only the explanation
+    # and final answer as separate fields.
+    if _THINK_TAG.search(reasoning) or _THINK_TAG.search(answer):
+        raise FormatError("reasoning_tags_in_payload", "justification")
+    output = f"<think>\n{reasoning}\n</think>\n\n{answer}"
+    reasoning_output_parts(output)
+    return output
+
+
 TECHNICAL_MARKERS = re.compile(
     r"(?:\[\s*section_id\s*=|\bsource_excerpt\b|\bcontext_truncated\b|\bdocument_id\b|"
     r"\bis_correct\b|\bcorrect_option_id\b|\binsufficient_source_support\b|\"applicable\"|"
@@ -512,9 +541,12 @@ def _render_choices(
 
 def _decimal(value: float) -> Decimal:
     try:
-        return Decimal(str(value))
+        number = Decimal(str(value))
     except InvalidOperation as exc:
         raise FormatError("invalid_number", "operation") from exc
+    if not number.is_finite():
+        raise FormatError("invalid_number", "operation")
+    return number
 
 
 def _statement_numbers(statement: str) -> set[Decimal]:
@@ -584,6 +616,71 @@ def compute_numerical_answer(operation: NumericalOperation) -> tuple[str, str]:
     return answer, instruction
 
 
+def _plain_decimal(value: Decimal) -> str:
+    text = format(value, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
+def _fraction_text(value: Fraction) -> str:
+    return str(value.numerator) if value.denominator == 1 else f"({value.numerator}/{value.denominator})"
+
+
+def compute_numerical_reasoning(operation: NumericalOperation) -> str:
+    """Produce a complete, arithmetically checked explanation from the operation.
+
+    Fractions express intermediate values exactly, including repeating
+    decimals. The final answer follows the same Decimal/ROUND_HALF_UP rule
+    as the canonical numerical renderer.
+    """
+
+    answer, _instruction = compute_numerical_answer(operation)
+    a, b = _decimal(operation.valor_a), _decimal(operation.valor_b)
+    a_text, b_text = _plain_decimal(a), _plain_decimal(b)
+    a_fraction, b_fraction = Fraction(a), Fraction(b)
+    if operation.operacao == "diferenca":
+        result = b_fraction - a_fraction
+        result_text = _fraction_text(result)
+        steps = [
+            f"1. Identifico o valor de referência a = {a_text} e o valor comparado b = {b_text}.",
+            "2. A diferença solicitada é b − a; a ordem dos valores determina o sinal do resultado.",
+            f"3. Substituindo os valores: {b_text} − ({a_text}) = {result_text}.",
+            f"4. Confiro pela operação inversa: {a_text} + {result_text} = {b_text}.",
+        ]
+    elif operation.operacao == "proporcao":
+        result = a_fraction / b_fraction * 100
+        result_text = _fraction_text(result)
+        steps = [
+            f"1. Identifico a parte a = {a_text} e o total b = {b_text}.",
+            f"2. Uso b = {b_text} como denominador. Ele é diferente de zero, portanto a divisão está definida.",
+            "3. Para converter a razão em porcentagem, uso P = (a / b) × 100.",
+            f"4. Substituindo: P = ({a_text} / {b_text}) × 100 = {result_text}, antes do arredondamento.",
+            f"5. Confiro pela operação inversa: {b_text} × {result_text} / 100 = {a_text}.",
+        ]
+    else:
+        difference = b_fraction - a_fraction
+        difference_text = _fraction_text(difference)
+        result = difference / a_fraction * 100
+        result_text = _fraction_text(result)
+        steps = [
+            f"1. Identifico o valor inicial a = {a_text} e o valor final b = {b_text}.",
+            f"2. A mudança absoluta é b − a = {b_text} − ({a_text}) = {difference_text}.",
+            f"3. A base da comparação é o valor inicial a = {a_text}. Ele é diferente de zero, portanto pode ser o denominador.",
+            "4. Uso a fórmula de variação percentual P = ((b − a) / a) × 100.",
+            f"5. Substituindo: P = ({difference_text} / {a_text}) × 100 = {result_text}, antes do arredondamento.",
+            f"6. Confiro pela operação inversa: {a_text} × (1 + {result_text} / 100) = {b_text}.",
+        ]
+    step = len(steps) + 1
+    steps.append(
+        f"{step}. Arredondo somente o resultado final para {operation.casas_decimais} "
+        "casa(s) decimal(is), para o valor mais próximo: em caso de empate, "
+        "o arredondamento ocorre para longe de zero."
+    )
+    steps.append(f"{step + 1}. Com a unidade e a precisão solicitadas, a resposta final é {answer}.")
+    return "\n".join(steps)
+
+
 def _check_visible_numbers(statement: str, operation: NumericalOperation) -> None:
     numbers = _statement_numbers(statement)
     for name in ("valor_a", "valor_b"):
@@ -625,6 +722,7 @@ def render_payload(
     value: Envelope,
     *,
     permutation_seed: int,
+    reasoning_style: str = "think",
 ) -> RenderedExample:
     """Build the student conversation for an applicable envelope."""
 
@@ -822,6 +920,22 @@ def render_payload(
             item_order=shown,
         )
     if task == "reasoning":
+        if reasoning_style == "think":
+            request = _request(
+                value.question,
+                "Explique passo a passo todas as etapas necessárias para chegar à conclusão, "
+                "conferindo as premissas e apresentando a resposta final após o bloco de raciocínio.",
+            )
+            return _rendered(
+                _join(value.context, request),
+                _reasoning_output(value.justification, value.conclusion),
+                visible=bool(value.context),
+                hidden=(value.question, value.conclusion, value.justification),
+                canonical=value.conclusion,
+                justification_shown=True,
+                reasoning_style="think",
+                reasoning_expected=True,
+            )
         with_justification = params.get("justificativa") == "sim"
         request = _request(value.question, "Justifique brevemente." if with_justification else "")
         output = f"{value.conclusion} {value.justification}" if with_justification else value.conclusion
@@ -977,6 +1091,23 @@ def render_payload(
         answer, instruction = compute_numerical_answer(operation)
         if answer in value.statement:
             raise FormatError("answer_in_statement", "statement")
+        if reasoning_style == "think":
+            final_instruction = instruction.replace("Responda apenas com", "Na resposta final, apresente apenas")
+            return _rendered(
+                _request(
+                    value.statement,
+                    "Explique passo a passo a operação, a substituição dos valores, a conferência "
+                    "e o arredondamento no bloco de raciocínio.",
+                    final_instruction,
+                ),
+                _reasoning_output(compute_numerical_reasoning(operation), answer),
+                visible=True,
+                canonical=answer,
+                operation=operation.model_dump(mode="json"),
+                reasoning_style="think",
+                reasoning_expected=True,
+                numerical_reasoning_source="deterministic",
+            )
         return _rendered(
             _request(value.statement, instruction),
             answer,
@@ -988,10 +1119,14 @@ def render_payload(
 
 
 def check_conversation_text(rendered: RenderedExample) -> None:
-    """Reject markers, private fields and thinking tags in the conversation."""
+    """Reject leaked fields and enforce the task's reasoning presentation."""
 
     for role, content in (("user", rendered.user), ("assistant", rendered.assistant)):
-        if _THINK_TAG.search(content):
+        if role == "assistant" and rendered.details.get("reasoning_expected"):
+            _reasoning, answer = reasoning_output_parts(content)
+            if answer != rendered.canonical_answer:
+                raise FormatError("reasoning_final_answer_mismatch", "assistant")
+        elif _THINK_TAG.search(content):
             raise FormatError("reasoning_tags_in_conversation", role)
         if TECHNICAL_MARKERS.search(content):
             raise FormatError("technical_marker_in_conversation", role)
@@ -1011,11 +1146,14 @@ def render_response(
     *,
     seed: int,
     document_id: str,
+    reasoning_style: str = "think",
 ) -> tuple[Envelope, RenderedExample] | InapplicableResponse:
     """Parse, check and render one payload; the permutation is stable per pair."""
 
     if task not in ACTIVE_TASKS:
         raise ValueError(f"unknown assigned task: {task}")
+    if reasoning_style not in {"think", "direct"}:
+        raise ValueError(f"unknown reasoning style: {reasoning_style}")
     value = parse_envelope(task, params, payload)
     if isinstance(value, InapplicableResponse):
         return value
@@ -1024,6 +1162,7 @@ def render_response(
         params,
         value,
         permutation_seed=stable_int(seed, document_id, task, "permutation"),
+        reasoning_style=reasoning_style,
     )
     check_conversation_text(rendered)
     return value, rendered

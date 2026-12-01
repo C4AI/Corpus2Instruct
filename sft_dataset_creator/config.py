@@ -381,8 +381,9 @@ class StudentConfig(ConfigModel):
     checkpoint_revision: str | None = None
     chat_template_sha256: str | None = None
     chat_template_source: str | None = None
-    # Instruct lineage: direct answers in plain text, no thinking tags.
-    reasoning_style: Literal["direct"] = "direct"
+    # Only reasoning/numerical_reasoning use think blocks. Explicit direct
+    # preserves the presentation of previously resolved assigned-v1 runs.
+    reasoning_style: Literal["direct", "think"] = "think"
     system_prompt: str = DEFAULT_STUDENT_SYSTEM_PROMPT
 
     @field_validator("system_prompt")

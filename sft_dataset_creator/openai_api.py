@@ -248,8 +248,8 @@ def _reasoning_transport_schema(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def _uses_reasoning_tags(request: GenerationRequest) -> bool:
-    # Only the legacy reasoning contract serializes <think> blocks; assigned-v1
-    # answers in plain text for the Instruct student.
+    # The legacy adapter restores blocks inside its output field. assigned-v1
+    # receives structured explanation fields and adds any blocks in its renderer.
     return request.task == "reasoning" and request.metadata.get("recipe") != "assigned-v1"
 
 

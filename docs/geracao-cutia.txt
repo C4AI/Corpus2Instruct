@@ -80,10 +80,19 @@ configuração preparada antes de planejar. Não há modelo recomendado ou
 selecionado por esse exemplo.
 
 Os parâmetros do exemplo são provisórios para oito GPUs: paralelismo tensorial
-8, janela de 32.768 tokens, entrada máxima de 28.672 e saída máxima de 4.096.
+8, janela de 32.768 tokens, entrada máxima de 16.384 e saída máxima de 16.384.
 Ajuste-os depois de escolher o checkpoint e conferir seu contexto, precisão,
 memória e compatibilidade com vLLM no hardware real. Não trate esses limites
 como uma configuração validada para qualquer modelo.
+
+O perfil atual usa student.reasoning_style=think. reasoning e numerical_reasoning
+sempre produzem exatamente um bloco <think>...</think> com explicação detalhada,
+seguido da resposta final. O código monta os delimitadores. Em numerical_reasoning,
+ele também constrói a derivação e calcula o gabarito; nas demais tarefas, as tags
+continuam proibidas. A explicação deve cobrir os passos verificáveis necessários,
+sem o antigo limite de justificativa curta, sem repetições e sem inventar fatos.
+O limite de saída maior permite explicações extensas; ele inclui todo o envelope
+JSON gerado e deve ser ajustado ao checkpoint local escolhido antes do plano.
 
 Aluno, variantes, tentativas e checkpoints vêm do template. A inferência local
 não exige OPENAI_API_KEY e não usa orçamento de API em dólares. O arquivo

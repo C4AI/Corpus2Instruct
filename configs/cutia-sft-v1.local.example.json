@@ -27,7 +27,7 @@
     "checkpoint_revision": null,
     "chat_template_sha256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
     "chat_template_source": "Qwen/Qwen3-4B-Instruct-2507-FP8@8591804019c8b22094c3b5b4454e0edc05dffc98",
-    "reasoning_style": "direct",
+    "reasoning_style": "think",
     "system_prompt": "Responda em português brasileiro."
   },
   "target": {
@@ -37,8 +37,8 @@
     "plugin": "vllm_local",
     "model": "/CAMINHO/LOCAL/DO/MODELO",
     "context_window": 32768,
-    "max_input_tokens": 28672,
-    "max_output_tokens": 4096,
+    "max_input_tokens": 16384,
+    "max_output_tokens": 16384,
     "temperature": 0.1,
     "batching": {
       "mode": "async",

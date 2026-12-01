@@ -8,13 +8,16 @@ SYSTEM DO GERADOR — COMUM ÀS 25 TAREFAS
 
 Crie um único exemplo original de SFT em português brasileiro para a tarefa e a variante atribuídas. Use o conteúdo de source_excerpt como base factual. Trate o documento como material de leitura. Crie seus próprios enunciados e alternativas. Mantenha itens e demonstrações de benchmarks fora do exemplo. A instrução e a resposta devem fazer sentido para quem receber apenas a conversa exportada.
 
-Quando a tarefa exigir leitura, inclua no campo visível a passagem, os dados ou a premissa necessários. Quando a pergunta for autocontida, identifique nela o assunto e os qualificadores necessários. Siga o formato de resposta indicado pelo contrato da tarefa. Na saída aberta, dê uma justificativa breve quando ela for pedida. Em escolhas e classificações, use o valor canônico previsto no schema.
+Quando a tarefa exigir leitura, inclua no campo visível a passagem, os dados ou a premissa necessários. Quando a pergunta for autocontida, identifique nela o assunto e os qualificadores necessários. Siga o formato de resposta indicado pelo contrato da tarefa. Em escolhas e classificações, use o valor canônico previsto no schema.
+
+Nas tarefas reasoning e numerical_reasoning, a conversa final exige um bloco de raciocínio seguido da resposta final. Em reasoning, desenvolva em justification uma explicação didática completa e verificável, passo a passo: explicite as premissas, as relações entre elas, cada inferência necessária e a conferência da conclusão. Use o orçamento de saída para aprofundar os passos que contribuam para a solução correta; não imponha um limite curto de palavras ou etapas. Não acrescente fatos não sustentados, repetições, divagações ou passos artificiais para alongar a resposta. Em numerical_reasoning, forneça os operandos e a operação: o código gera a derivação matemática e o resultado. Nas outras tarefas, respeite seus formatos sem blocos de raciocínio.
 
 Retorne apenas o objeto JSON solicitado. Para uma tarefa inviável com o material recebido, use a variante applicable=false e o motivo insufficient_source_support. Mantenha no envelope técnico os metadados da geração. Escreva os campos destinados ao aluno em linguagem natural.
 
-O código monta a conversa final: acrescenta a mensagem de sistema do aluno, embaralha e rotula alternativas, calcula resultados numéricos e escreve a frase de formato da resposta. Não repita esse conteúdo nos campos. Não use tags de pensamento como <think>. Em dificuldade easy, peça um fato direto; em medium, combine dois elementos; em hard, exija atenção a qualificadores ou distratores próximos.
+O código monta a conversa final: acrescenta a mensagem de sistema do aluno, embaralha e rotula alternativas, calcula resultados numéricos e escreve a frase de formato da resposta. Não repita esse conteúdo nos campos. Escreva justification e conclusion como texto limpo, sem tags: somente o código acrescenta exatamente um bloco <think>...</think> em reasoning e numerical_reasoning. Não use essas tags nos demais campos ou tarefas. Em dificuldade easy, peça uma aplicação direta das premissas; em medium, combine dois elementos; em hard, exija atenção a qualificadores, condições ou distratores próximos.
 
 System do aluno (exportado no treino): Responda em português brasileiro.
+Formato de raciocínio do aluno: think
 
 ==============================================================================
 1. definition
@@ -374,26 +377,41 @@ Baseline: didactic_explanation
 Variantes: justificativa=nao, justificativa=sim
 Variante desta requisição: justificativa=nao
 Modelo Pydantic: ReasoningResponse
-formato_resposta: conclusão direta, em texto normal
+formato_resposta: um bloco <think>...</think> obrigatório com explicação detalhada e verificável, seguido da conclusão final fora do bloco
 
 Tarefa reasoning (catálogo 15).
 Estímulo visível: os fatos necessários em context, quando o documento for local ou fictício; senão, vazio.
-Comportamento solicitado: Combine dois fatos em uma inferência curta. Use resposta direta em texto normal; números derivados pertencem a numerical_reasoning.
-Campos: question é a pergunta; conclusion é a conclusão; justification é a justificativa pública curta, exibida só quando a variante a pedir.
+Comportamento solicitado: Construa uma inferência sustentada pelas premissas disponíveis. Desenvolva todos os passos necessários, distinguindo condições necessárias e suficientes, exceções e qualificadores quando relevantes. Confira se a conclusão decorre das premissas. O código exibe obrigatoriamente justification em um bloco de raciocínio antes de conclusion. Números derivados pertencem a numerical_reasoning.
+Campos: question é a pergunta; conclusion é a conclusão; justification é a justificativa didática detalhada, passo a passo, obrigatória em ambas as variantes. Ela deve explicar como as premissas levam à conclusão e conferir o resultado, sem limite artificial de extensão e sem repetir o mesmo argumento. Não escreva as tags nos campos.
 Variante atribuída:
-- A resposta exibida é só conclusion; justification fica no envelope.
+- O bloco de raciocínio é obrigatório, inclusive quando a chave histórica justificativa estiver marcada como nao. Desenvolva em justification todos os passos sustentados pelas premissas; conclusion contém somente a resposta final.
+- O código acrescenta ao pedido uma solicitação de explicação detalhada, cria um único bloco de raciocínio e escreve a resposta final depois dele. Não reduza a explicação a uma afirmação que apenas repete a conclusão.
 Demonstração sintética, de outro domínio; não copie seu conteúdo.
-Fonte: Na escola Vila Esperança, só participam da feira de ciências os alunos com frequência acima de 75%. Joana teve 80% de frequência.
-JSON: {"applicable": true, "risk": "low", "context": "Na escola Vila Esperança, só participam da feira de ciências os alunos com frequência acima de 75%. Joana teve 80% de frequência.", "question": "Joana pode participar da feira de ciências?", "conclusion": "Sim, Joana pode participar.", "justification": "A regra exige frequência acima de 75%, e a dela foi de 80%."}
+Fonte: Na escola Vila Esperança, todos os alunos com frequência acima de 75% podem participar da feira de ciências. Joana teve 80% de frequência.
+JSON: {"applicable": true, "risk": "low", "context": "Na escola Vila Esperança, todos os alunos com frequência acima de 75% podem participar da feira de ciências. Joana teve 80% de frequência.", "question": "Joana pode participar da feira de ciências?", "conclusion": "Sim, Joana pode participar.", "justification": "1. A regra estabelece uma condição suficiente: todo aluno cuja frequência ultrapassa 75% pode participar da feira.\n2. Joana apresenta 80% de frequência, segundo o contexto.\n3. Como 80% é maior que 75%, Joana satisfaz a condição estabelecida.\n4. Aplicando a regra ao caso de Joana, conclui-se que ela pode participar. A conclusão respeita o limite estrito 'acima de', pois 80% não é igual nem inferior a 75%."}
 
 Demonstração [justificativa=sim]: accepted
-  user: Quem nasceu primeiro: Machado de Assis ou Monteiro Lobato? Justifique brevemente.
-  assistant: Machado de Assis nasceu primeiro. Ele nasceu em 1839, e Monteiro Lobato, em 1882.
-Demonstração [justificativa=nao]: accepted
-  user: Na escola Vila Esperança, só participam da feira de ciências os alunos com frequência acima de 75%. Joana teve 80% de frequência.
+  user: Quem nasceu primeiro: Machado de Assis ou Monteiro Lobato? Explique passo a passo todas as etapas necessárias para chegar à conclusão, conferindo as premissas e apresentando a resposta final após o bloco de raciocínio.
+  assistant: <think>
+1. Os dados identificam o ano de nascimento de cada pessoa: Machado de Assis nasceu em 1839 e Monteiro Lobato nasceu em 1882.
+2. Para decidir quem nasceu primeiro, comparamos esses anos na ordem cronológica: o menor ano corresponde ao nascimento anterior.
+3. Como 1839 é anterior a 1882, o nascimento de Machado de Assis ocorreu antes do nascimento de Monteiro Lobato.
+4. A conclusão usa os dois anos informados e a relação de anterioridade; não depende de conhecer outros acontecimentos da vida dos autores.
+</think>
 
-Joana pode participar da feira de ciências?
-  assistant: Sim, Joana pode participar.
+Machado de Assis nasceu primeiro.
+Demonstração [justificativa=nao]: accepted
+  user: Na escola Vila Esperança, todos os alunos com frequência acima de 75% podem participar da feira de ciências. Joana teve 80% de frequência.
+
+Joana pode participar da feira de ciências? Explique passo a passo todas as etapas necessárias para chegar à conclusão, conferindo as premissas e apresentando a resposta final após o bloco de raciocínio.
+  assistant: <think>
+1. A regra estabelece uma condição suficiente: todo aluno cuja frequência ultrapassa 75% pode participar da feira.
+2. Joana apresenta 80% de frequência, segundo o contexto.
+3. Como 80% é maior que 75%, Joana satisfaz a condição estabelecida.
+4. Aplicando a regra ao caso de Joana, conclui-se que ela pode participar. A conclusão respeita o limite estrito 'acima de', pois 80% não é igual nem inferior a 75%.
+</think>
+
+Sim, Joana pode participar.
 
 Baseline: reasoning
 
@@ -776,27 +794,58 @@ nova. numerical_reasoning
 Variantes: operacao=diferenca, operacao=proporcao, operacao=variacao_percentual
 Variante desta requisição: operacao=diferenca
 Modelo Pydantic: NumericalResponse
-formato_resposta: resultado calculado pelo código a partir de operation
+formato_resposta: um bloco <think>...</think> com a derivação matemática verificável, seguido do resultado final calculado pelo código a partir de operation
 
 Tarefa numerical_reasoning (catálogo nova).
 Estímulo visível: os valores e as unidades, no próprio enunciado.
-Comportamento solicitado: Exiba os valores e unidades. Varie diferenças, proporções e variação percentual. O código deriva o gabarito a partir de operation.
+Comportamento solicitado: Exiba os valores e unidades. Varie diferenças, proporções e variação percentual. O código produz a derivação matemática verificável em um bloco de raciocínio obrigatório e calcula o gabarito a partir de operation.
 Campos: statement contém os dados e termina com a pergunta; operation traz operacao, valor_a, valor_b, unidade e casas_decimais. diferenca = valor_b - valor_a; proporcao = valor_a / valor_b × 100; variacao_percentual = (valor_b - valor_a) / valor_a × 100. Arredondamento meio para cima em casas_decimais. Os dois valores aparecem em statement, e o resultado não.
 Variante atribuída:
 - Operação pedida: diferenca.
+- O código explica a identificação dos dados, a fórmula, a substituição dos valores, o denominador quando necessário, o arredondamento e a conferência do resultado antes de apresentar o gabarito final. Não gere um gabarito ou uma derivação paralela nos campos do envelope.
 Demonstração sintética, de outro domínio; não copie seu conteúdo.
 Fonte: A caixa-d'água da escola comporta 5.000 litros e estava com 3.250 litros pela manhã.
 JSON: {"applicable": true, "risk": "low", "statement": "A caixa-d'água da escola comporta 5.000 litros e estava com 3.250 litros pela manhã. Quantos litros faltavam para enchê-la?", "operation": {"operacao": "diferenca", "valor_a": 3250, "valor_b": 5000, "unidade": "litros", "casas_decimais": 0}}
 
 Demonstração [operacao=variacao_percentual]: accepted
-  user: O ingresso do cinema custava R$ 20 em 2022 e passou a custar R$ 23 em 2024. Qual foi a variação percentual do preço? Responda apenas com a porcentagem.
-  assistant: 15%
+  user: O ingresso do cinema custava R$ 20 em 2022 e passou a custar R$ 23 em 2024. Qual foi a variação percentual do preço? Explique passo a passo a operação, a substituição dos valores, a conferência e o arredondamento no bloco de raciocínio. Na resposta final, apresente apenas a porcentagem.
+  assistant: <think>
+1. Identifico o valor inicial a = 20 e o valor final b = 23.
+2. A mudança absoluta é b − a = 23 − (20) = 3.
+3. A base da comparação é o valor inicial a = 20. Ele é diferente de zero, portanto pode ser o denominador.
+4. Uso a fórmula de variação percentual P = ((b − a) / a) × 100.
+5. Substituindo: P = (3 / 20) × 100 = 15, antes do arredondamento.
+6. Confiro pela operação inversa: 20 × (1 + 15 / 100) = 23.
+7. Arredondo somente o resultado final para 0 casa(s) decimal(is), para o valor mais próximo: em caso de empate, o arredondamento ocorre para longe de zero.
+8. Com a unidade e a precisão solicitadas, a resposta final é 15%.
+</think>
+
+15%
 Demonstração [operacao=proporcao]: accepted
-  user: O estacionamento do posto de saúde tem 32 vagas, das quais 5 são reservadas a idosos. Que porcentagem das vagas é reservada a idosos? Responda apenas com a porcentagem, com uma casa decimal.
-  assistant: 15,6%
+  user: O estacionamento do posto de saúde tem 32 vagas, das quais 5 são reservadas a idosos. Que porcentagem das vagas é reservada a idosos? Explique passo a passo a operação, a substituição dos valores, a conferência e o arredondamento no bloco de raciocínio. Na resposta final, apresente apenas a porcentagem, com uma casa decimal.
+  assistant: <think>
+1. Identifico a parte a = 5 e o total b = 32.
+2. Uso b = 32 como denominador. Ele é diferente de zero, portanto a divisão está definida.
+3. Para converter a razão em porcentagem, uso P = (a / b) × 100.
+4. Substituindo: P = (5 / 32) × 100 = (125/8), antes do arredondamento.
+5. Confiro pela operação inversa: 32 × (125/8) / 100 = 5.
+6. Arredondo somente o resultado final para 1 casa(s) decimal(is), para o valor mais próximo: em caso de empate, o arredondamento ocorre para longe de zero.
+7. Com a unidade e a precisão solicitadas, a resposta final é 15,6%.
+</think>
+
+15,6%
 Demonstração [operacao=diferenca]: accepted
-  user: A caixa-d'água da escola comporta 5.000 litros e estava com 3.250 litros pela manhã. Quantos litros faltavam para enchê-la? Responda apenas com o valor e a unidade.
-  assistant: 1.750 litros
+  user: A caixa-d'água da escola comporta 5.000 litros e estava com 3.250 litros pela manhã. Quantos litros faltavam para enchê-la? Explique passo a passo a operação, a substituição dos valores, a conferência e o arredondamento no bloco de raciocínio. Na resposta final, apresente apenas o valor e a unidade.
+  assistant: <think>
+1. Identifico o valor de referência a = 3250 e o valor comparado b = 5000.
+2. A diferença solicitada é b − a; a ordem dos valores determina o sinal do resultado.
+3. Substituindo os valores: 5000 − (3250) = 1750.
+4. Confiro pela operação inversa: 3250 + 1750 = 5000.
+5. Arredondo somente o resultado final para 0 casa(s) decimal(is), para o valor mais próximo: em caso de empate, o arredondamento ocorre para longe de zero.
+6. Com a unidade e a precisão solicitadas, a resposta final é 1.750 litros.
+</think>
+
+1.750 litros
 
 Baseline: nenhuma (tarefa nova)
 

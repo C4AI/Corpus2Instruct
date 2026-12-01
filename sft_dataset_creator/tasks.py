@@ -302,6 +302,7 @@ def _task_factory(name: str) -> Callable[[Any], Any]:
                     options.get("student_system_prompt") or DEFAULT_STUDENT_SYSTEM_PROMPT
                 ),
                 metadata_fields=tuple(options.get("metadata_fields") or ()),
+                reasoning_style=str(options.get("reasoning_style", "think")),
             )
         if name not in CANONICAL_TASK_NAMES:
             raise ValueError(f"task {name!r} is only available in recipe {ASSIGNED_RECIPE}")

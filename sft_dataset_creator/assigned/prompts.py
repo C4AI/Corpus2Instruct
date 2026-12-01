@@ -23,7 +23,7 @@ from sft_dataset_creator.assigned.catalog import (
 )
 
 
-GENERATOR_SYSTEM_PROMPT = """
+DIRECT_GENERATOR_SYSTEM_PROMPT = """
 Crie um único exemplo original de SFT em português brasileiro para a tarefa e a variante atribuídas. Use o conteúdo de source_excerpt como base factual. Trate o documento como material de leitura. Crie seus próprios enunciados e alternativas. Mantenha itens e demonstrações de benchmarks fora do exemplo. A instrução e a resposta devem fazer sentido para quem receber apenas a conversa exportada.
 
 Quando a tarefa exigir leitura, inclua no campo visível a passagem, os dados ou a premissa necessários. Quando a pergunta for autocontida, identifique nela o assunto e os qualificadores necessários. Siga o formato de resposta indicado pelo contrato da tarefa. Na saída aberta, dê uma justificativa breve quando ela for pedida. Em escolhas e classificações, use o valor canônico previsto no schema.
@@ -31,6 +31,18 @@ Quando a tarefa exigir leitura, inclua no campo visível a passagem, os dados ou
 Retorne apenas o objeto JSON solicitado. Para uma tarefa inviável com o material recebido, use a variante applicable=false e o motivo insufficient_source_support. Mantenha no envelope técnico os metadados da geração. Escreva os campos destinados ao aluno em linguagem natural.
 
 O código monta a conversa final: acrescenta a mensagem de sistema do aluno, embaralha e rotula alternativas, calcula resultados numéricos e escreve a frase de formato da resposta. Não repita esse conteúdo nos campos. Não use tags de pensamento como <think>. Em dificuldade easy, peça um fato direto; em medium, combine dois elementos; em hard, exija atenção a qualificadores ou distratores próximos.
+""".strip()
+
+GENERATOR_SYSTEM_PROMPT = """
+Crie um único exemplo original de SFT em português brasileiro para a tarefa e a variante atribuídas. Use o conteúdo de source_excerpt como base factual. Trate o documento como material de leitura. Crie seus próprios enunciados e alternativas. Mantenha itens e demonstrações de benchmarks fora do exemplo. A instrução e a resposta devem fazer sentido para quem receber apenas a conversa exportada.
+
+Quando a tarefa exigir leitura, inclua no campo visível a passagem, os dados ou a premissa necessários. Quando a pergunta for autocontida, identifique nela o assunto e os qualificadores necessários. Siga o formato de resposta indicado pelo contrato da tarefa. Em escolhas e classificações, use o valor canônico previsto no schema.
+
+Nas tarefas reasoning e numerical_reasoning, a conversa final exige um bloco de raciocínio seguido da resposta final. Em reasoning, desenvolva em justification uma explicação didática completa e verificável, passo a passo: explicite as premissas, as relações entre elas, cada inferência necessária e a conferência da conclusão. Use o orçamento de saída para aprofundar os passos que contribuam para a solução correta; não imponha um limite curto de palavras ou etapas. Não acrescente fatos não sustentados, repetições, divagações ou passos artificiais para alongar a resposta. Em numerical_reasoning, forneça os operandos e a operação: o código gera a derivação matemática e o resultado. Nas outras tarefas, respeite seus formatos sem blocos de raciocínio.
+
+Retorne apenas o objeto JSON solicitado. Para uma tarefa inviável com o material recebido, use a variante applicable=false e o motivo insufficient_source_support. Mantenha no envelope técnico os metadados da geração. Escreva os campos destinados ao aluno em linguagem natural.
+
+O código monta a conversa final: acrescenta a mensagem de sistema do aluno, embaralha e rotula alternativas, calcula resultados numéricos e escreve a frase de formato da resposta. Não repita esse conteúdo nos campos. Escreva justification e conclusion como texto limpo, sem tags: somente o código acrescenta exatamente um bloco <think>...</think> em reasoning e numerical_reasoning. Não use essas tags nos demais campos ou tarefas. Em dificuldade easy, peça uma aplicação direta das premissas; em medium, combine dois elementos; em hard, exija atenção a qualificadores, condições ou distratores próximos.
 """.strip()
 
 DEFAULT_STUDENT_SYSTEM_PROMPT = "Responda em português brasileiro."
@@ -177,12 +189,17 @@ TASK_BLOCKS: dict[str, TaskBlock] = {
             "vazio."
         ),
         behavior=(
-            "Combine dois fatos em uma inferência curta. Use resposta direta em texto normal; "
-            "números derivados pertencem a numerical_reasoning."
+            "Construa uma inferência sustentada pelas premissas disponíveis. Desenvolva todos os "
+            "passos necessários, distinguindo condições necessárias e suficientes, exceções e "
+            "qualificadores quando relevantes. Confira se a conclusão decorre das premissas. "
+            "O código exibe obrigatoriamente justification em um bloco de raciocínio antes de "
+            "conclusion. Números derivados pertencem a numerical_reasoning."
         ),
         fields=(
             "question é a pergunta; conclusion é a conclusão; justification é a justificativa "
-            "pública curta, exibida só quando a variante a pedir."
+            "didática detalhada, passo a passo, obrigatória em ambas as variantes. Ela deve "
+            "explicar como as premissas levam à conclusão e conferir o resultado, sem limite "
+            "artificial de extensão e sem repetir o mesmo argumento. Não escreva as tags nos campos."
         ),
     ),
     "multiple_choice_exact": TaskBlock(
@@ -288,7 +305,8 @@ TASK_BLOCKS: dict[str, TaskBlock] = {
         stimulus="os valores e as unidades, no próprio enunciado.",
         behavior=(
             "Exiba os valores e unidades. Varie diferenças, proporções e variação percentual. "
-            "O código deriva o gabarito a partir de operation."
+            "O código produz a derivação matemática verificável em um bloco de raciocínio "
+            "obrigatório e calcula o gabarito a partir de operation."
         ),
         fields=(
             "statement contém os dados e termina com a pergunta; operation traz operacao, "
@@ -695,21 +713,38 @@ DEMONSTRATIONS: dict[str, tuple[Demonstration, ...]] = {
                 context="",
                 question="Quem nasceu primeiro: Machado de Assis ou Monteiro Lobato?",
                 conclusion="Machado de Assis nasceu primeiro.",
-                justification="Ele nasceu em 1839, e Monteiro Lobato, em 1882.",
+                justification=(
+                    "1. Os dados identificam o ano de nascimento de cada pessoa: Machado de "
+                    "Assis nasceu em 1839 e Monteiro Lobato nasceu em 1882.\n"
+                    "2. Para decidir quem nasceu primeiro, comparamos esses anos na ordem "
+                    "cronológica: o menor ano corresponde ao nascimento anterior.\n"
+                    "3. Como 1839 é anterior a 1882, o nascimento de Machado de Assis ocorreu "
+                    "antes do nascimento de Monteiro Lobato.\n"
+                    "4. A conclusão usa os dois anos informados e a relação de anterioridade; "
+                    "não depende de conhecer outros acontecimentos da vida dos autores."
+                ),
             ),
             {"justificativa": "sim"},
         ),
         Demonstration(
-            "Na escola Vila Esperança, só participam da feira de ciências os alunos com frequência "
-            "acima de 75%. Joana teve 80% de frequência.",
+            "Na escola Vila Esperança, todos os alunos com frequência acima de 75% podem "
+            "participar da feira de ciências. Joana teve 80% de frequência.",
             _payload(
                 context=(
-                    "Na escola Vila Esperança, só participam da feira de ciências os alunos com "
-                    "frequência acima de 75%. Joana teve 80% de frequência."
+                    "Na escola Vila Esperança, todos os alunos com frequência acima de 75% "
+                    "podem participar da feira de ciências. Joana teve 80% de frequência."
                 ),
                 question="Joana pode participar da feira de ciências?",
                 conclusion="Sim, Joana pode participar.",
-                justification="A regra exige frequência acima de 75%, e a dela foi de 80%.",
+                justification=(
+                    "1. A regra estabelece uma condição suficiente: todo aluno cuja "
+                    "frequência ultrapassa 75% pode participar da feira.\n"
+                    "2. Joana apresenta 80% de frequência, segundo o contexto.\n"
+                    "3. Como 80% é maior que 75%, Joana satisfaz a condição estabelecida.\n"
+                    "4. Aplicando a regra ao caso de Joana, conclui-se que ela pode "
+                    "participar. A conclusão respeita o limite estrito 'acima de', pois "
+                    "80% não é igual nem inferior a 75%."
+                ),
             ),
             {"justificativa": "nao"},
         ),
@@ -1084,8 +1119,32 @@ DEMONSTRATIONS: dict[str, tuple[Demonstration, ...]] = {
 }
 assert tuple(DEMONSTRATIONS) == tuple(VARIANT_SPACES)
 
+DIRECT_TASK_BLOCKS = {
+    "reasoning": TaskBlock(
+        stimulus=TASK_BLOCKS["reasoning"].stimulus,
+        behavior=(
+            "Combine dois fatos em uma inferência curta. Use resposta direta em texto normal; "
+            "números derivados pertencem a numerical_reasoning."
+        ),
+        fields=(
+            "question é a pergunta; conclusion é a conclusão; justification é a justificativa "
+            "pública curta, exibida só quando a variante a pedir."
+        ),
+    ),
+    "numerical_reasoning": TaskBlock(
+        stimulus=TASK_BLOCKS["numerical_reasoning"].stimulus,
+        behavior=(
+            "Exiba os valores e unidades. Varie diferenças, proporções e variação percentual. "
+            "O código deriva o gabarito a partir de operation."
+        ),
+        fields=TASK_BLOCKS["numerical_reasoning"].fields,
+    ),
+}
 
-def variant_guidance(task: str, params: dict[str, Any]) -> list[str]:
+
+def variant_guidance(
+    task: str, params: dict[str, Any], *, reasoning_style: str = "think",
+) -> list[str]:
     """Lines that tell the generator how the assigned variant shapes the item."""
 
     if task == "closed_qa":
@@ -1132,6 +1191,15 @@ def variant_guidance(task: str, params: dict[str, Any]) -> list[str]:
             f"verdict=\"{verdict}\". Varie entre afirmações confirmadas e refutadas."
         ]
     if task == "reasoning":
+        if reasoning_style == "think":
+            return [
+                "O bloco de raciocínio é obrigatório, inclusive quando a chave histórica "
+                "justificativa estiver marcada como nao. Desenvolva em justification todos os "
+                "passos sustentados pelas premissas; conclusion contém somente a resposta final.",
+                "O código acrescenta ao pedido uma solicitação de explicação detalhada, cria "
+                "um único bloco de raciocínio e escreve a resposta final depois dele. Não "
+                "reduza a explicação a uma afirmação que apenas repete a conclusão.",
+            ]
         if params.get("justificativa") == "sim":
             return [
                 "O código acrescenta 'Justifique brevemente.' ao pedido; a resposta exibida é "
@@ -1168,11 +1236,21 @@ def variant_guidance(task: str, params: dict[str, Any]) -> list[str]:
             ]
         return ["Classificação ternária: positiva, neutra ou negativa."]
     if task == "numerical_reasoning":
+        if reasoning_style == "think":
+            return [
+                f"Operação pedida: {params['operacao']}.",
+                "O código explica a identificação dos dados, a fórmula, a substituição dos "
+                "valores, o denominador quando necessário, o arredondamento e a conferência "
+                "do resultado antes de apresentar o gabarito final. Não gere um gabarito ou "
+                "uma derivação paralela nos campos do envelope.",
+            ]
         return [f"Operação pedida: {params['operacao']}."]
     return []
 
 
-def answer_format(task: str, params: dict[str, Any]) -> str:
+def answer_format(
+    task: str, params: dict[str, Any], *, reasoning_style: str = "think",
+) -> str:
     """Short description of the student's answer, as rendered by the code."""
 
     if task in {"multiple_choice_exact", "causal_multiple_choice", "brazilian_cultural_choice"}:
@@ -1200,6 +1278,11 @@ def answer_format(task: str, params: dict[str, Any]) -> str:
             return "objeto JSON serializado pelo código a partir de fields, sem cerca Markdown"
         return "linha 'campo = valor; campo = valor' montada pelo código a partir de fields"
     if task == "numerical_reasoning":
+        if reasoning_style == "think":
+            return (
+                "um bloco <think>...</think> com a derivação matemática verificável, seguido "
+                "do resultado final calculado pelo código a partir de operation"
+            )
         return "resultado calculado pelo código a partir de operation"
     if task == "timeline":
         return "uma linha 'data — evento' por evento, montada pelo código"
@@ -1208,6 +1291,11 @@ def answer_format(task: str, params: dict[str, Any]) -> str:
     if task == "fact_checking":
         return "veredito (Verdadeira ou Falsa) seguido da justificativa curta"
     if task == "reasoning":
+        if reasoning_style == "think":
+            return (
+                "um bloco <think>...</think> obrigatório com explicação detalhada e verificável, "
+                "seguido da conclusão final fora do bloco"
+            )
         if params.get("justificativa") == "sim":
             return "conclusão seguida de justificativa pública curta, em texto normal"
         return "conclusão direta, em texto normal"
@@ -1233,15 +1321,18 @@ def choose_demonstration(
     return compatible[stable_int(seed, document_id, task, "demonstration") % len(compatible)]
 
 
-def render_task_block(task: str, params: dict[str, Any], demonstration: Demonstration) -> str:
-    block = TASK_BLOCKS[task]
+def render_task_block(
+    task: str, params: dict[str, Any], demonstration: Demonstration,
+    *, reasoning_style: str = "think",
+) -> str:
+    block = DIRECT_TASK_BLOCKS.get(task, TASK_BLOCKS[task]) if reasoning_style == "direct" else TASK_BLOCKS[task]
     lines = [
         f"Tarefa {task} (catálogo {CATALOG_NUMBERS[task]}).",
         f"Estímulo visível: {block.stimulus}",
         f"Comportamento solicitado: {block.behavior}",
         f"Campos: {block.fields}",
     ]
-    guidance = variant_guidance(task, params)
+    guidance = variant_guidance(task, params, reasoning_style=reasoning_style)
     if guidance:
         lines.append("Variante atribuída:")
         lines.extend(f"- {line}" for line in guidance)

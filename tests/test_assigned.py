@@ -47,6 +47,7 @@ from sft_dataset_creator.config import (
     MatrixTargetConfig,
     RuntimeConfig,
     SourceConfig,
+    StudentConfig,
     load_config,
     save_config,
 )
@@ -100,6 +101,8 @@ def _config(
         name="cutia-assigned-test",
         source=SourceConfig(plugin="local", params={"path": str(base), "format": "jsonl"}),
         input_contract=input_contract,
+        # Historical fixtures and replay contracts use their original style.
+        student=StudentConfig(reasoning_style="direct"),
         target=MatrixTargetConfig(max_attempts_per_slot=max_attempts),
         generation=generation
         or GenerationConfig(plugin="fake", model="fake-generator", params=params or {}),
@@ -173,7 +176,7 @@ DOCUMENT = Document(
 
 
 def _candidate(task: str, params: dict[str, Any], payload: dict[str, Any], *, document: Document = DOCUMENT):
-    recipe = AssignedTaskRecipe(task, seed=42)
+    recipe = AssignedTaskRecipe(task, seed=42, reasoning_style="direct")
     return recipe.candidate_from_response(
         BackendResponse(payload=payload, backend="test", model="test"),
         document=document,
@@ -503,7 +506,7 @@ def test_binary_sentiment_schema_rejects_neutral_and_ternary_accepts_it() -> Non
     assert error.value.field == "polarity"
 
 
-def test_reasoning_answers_in_plain_text_and_rejects_thinking_tags() -> None:
+def test_legacy_direct_reasoning_answers_in_plain_text_and_rejects_thinking_tags() -> None:
     payload = DEMONSTRATIONS["reasoning"][0].payload
     shown = _candidate("reasoning", {"justificativa": "sim"}, payload)
     assert shown.output == f"{payload['conclusion']} {payload['justification']}"

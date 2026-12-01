@@ -20,6 +20,7 @@ from sft_dataset_creator.assigned.contracts import (
 )
 from sft_dataset_creator.assigned.prompts import (
     DEFAULT_STUDENT_SYSTEM_PROMPT,
+    DIRECT_GENERATOR_SYSTEM_PROMPT,
     GENERATOR_SYSTEM_PROMPT,
     answer_format,
     choose_demonstration,
@@ -87,14 +88,21 @@ class AssignedTaskRecipe:
         seed: int = 42,
         student_system_prompt: str = DEFAULT_STUDENT_SYSTEM_PROMPT,
         metadata_fields: Sequence[str] = (),
+        reasoning_style: str = "think",
     ) -> None:
         if name not in ACTIVE_TASKS:
             raise ValueError(f"unknown assigned task: {name}")
+        if reasoning_style not in {"direct", "think"}:
+            raise ValueError(f"unknown student reasoning style: {reasoning_style}")
         self.name = name
         self.language = language
         self.seed = seed
         self.student_system_prompt = student_system_prompt
         self.metadata_fields = tuple(metadata_fields)
+        self.reasoning_style = reasoning_style
+        self.generator_system_prompt = (
+            DIRECT_GENERATOR_SYSTEM_PROMPT if reasoning_style == "direct" else GENERATOR_SYSTEM_PROMPT
+        )
 
     def _user_payload(self, item: SlotRequest, context: str, truncated: bool) -> dict[str, Any]:
         params = variant_params(self.name, item.slot.variant)
@@ -121,8 +129,10 @@ class AssignedTaskRecipe:
                 "task": self.name,
                 "variante": params,
                 "dificuldade": item.slot.difficulty,
-                "formato_resposta": answer_format(self.name, params),
-                "instrucoes": render_task_block(self.name, params, demonstration),
+                "formato_resposta": answer_format(self.name, params, reasoning_style=self.reasoning_style),
+                "instrucoes": render_task_block(
+                    self.name, params, demonstration, reasoning_style=self.reasoning_style,
+                ),
             }
         )
         if item.retry_feedback:
@@ -173,6 +183,7 @@ class AssignedTaskRecipe:
             max_output_tokens=4096,
             metadata={
                 "recipe": ASSIGNED_RECIPE,
+                "student_reasoning_style": self.reasoning_style,
                 "variant": variant_key(params),
                 "context_truncated": truncated,
                 "source_task_ids": list(item.slot.metadata.get("source_task_ids") or [self.name]),
@@ -197,6 +208,7 @@ class AssignedTaskRecipe:
             response.payload,
             seed=self.seed,
             document_id=document.id,
+            reasoning_style=self.reasoning_style,
         )
         if isinstance(result, InapplicableResponse):
             return InapplicableTaskResult(reason=result.reason)
@@ -232,6 +244,7 @@ class AssignedTaskRecipe:
             ],
             metadata={
                 "recipe": ASSIGNED_RECIPE,
+                "student_reasoning_style": self.reasoning_style,
                 "variant": variant_key(params),
                 "source_task_ids": list(slot.metadata.get("source_task_ids") or [self.name]),
                 # Generator-declared risk stays in the technical metadata.

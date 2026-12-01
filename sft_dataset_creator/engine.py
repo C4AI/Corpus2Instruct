@@ -92,6 +92,7 @@ def task_recipe(task: str, *, plan: DatasetPlan, config: AnyProjectConfig) -> An
                 "recipe": ASSIGNED_RECIPE,
                 "seed": plan.seed,
                 "student_system_prompt": student.system_prompt if student is not None else None,
+                "reasoning_style": student.reasoning_style if student is not None else "think",
                 "metadata_fields": list(contract.generator_metadata_fields) if contract else [],
             }
         )
