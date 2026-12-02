@@ -86,7 +86,9 @@ python3 tools/migration_checks.py identities-compare ids-antes.json ids-depois.j
   configs locais), os artefatos que devem continuar idênticos. Arquivos
   versionados mudam com o commit e são conferidos pelo Git. `.env*` entra só por
   tamanho e data. Links simbólicos entram com o destino; links de diretório são
-  percorridos e links de arquivo que saem do checkout têm o conteúdo hasheado.
+  percorridos e o mesmo diretório é inventariado por cada caminho lógico que o
+  alcança (um ciclo só é cortado quando o link volta a um diretório ancestral);
+  links de arquivo que saem do checkout têm o conteúdo hasheado.
   `data-compare` reprova artefato alterado ou removido, link alterado ou
   removido e qualquer arquivo ou link novo em `runs/` ou `outputs/`.
 - `env-compare` calcula o hash dos bytes de cada arquivo instalado (não só do

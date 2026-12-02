@@ -104,18 +104,20 @@ def _git_head(checkout: Path) -> Optional[str]:
 
 
 def data_manifest(checkout: Path, size_only: Sequence[str] = ()) -> Dict[str, Any]:
-    """Every untracked file of the checkout with size, mtime and SHA-256.
+    """Every untracked file of the checkout, by logical path, with size, mtime and SHA-256.
 
-    Symlinks are recorded with their target. Directory links are also followed
-    (each real directory once, so link loops end), and a file link that leaves
-    the checkout is hashed through the link: data kept behind a link is part of
-    the inventory too.
+    Symlinks are recorded with their target. Directory links are followed, and a
+    directory reachable through several logical paths is inventoried under each
+    of them; a walk stops only when a link leads back to one of its own ancestors
+    (a cycle). A file link that leaves the checkout is hashed through the link.
+    Each real file is hashed once, however many paths lead to it.
     """
 
     checkout = checkout.resolve()
     tracked = set(_tracked(checkout))
-    jobs, files, links = [], {}, {}
-    visited: Set[str] = set()
+    files: Dict[str, List[Any]] = {}
+    links: Dict[str, str] = {}
+    pending: Dict[str, List[str]] = {}  # real path -> logical paths to hash
 
     def record_file(path: Path, relative: str) -> None:
         stat = path.stat()
@@ -123,43 +125,51 @@ def data_manifest(checkout: Path, size_only: Sequence[str] = ()) -> Dict[str, An
         fast = fast or path.name == ".env" or path.name.startswith(".env.")  # secrets: size and mtime only
         files[relative] = [stat.st_size, stat.st_mtime_ns, None]
         if not fast:
-            jobs.append(relative)
+            pending.setdefault(os.path.realpath(path), []).append(relative)
 
-    for directory, folders, names in os.walk(checkout, followlinks=True):
+    # Depth-first walk over logical paths; each entry carries the real paths of
+    # its ancestors, so only a link back into its own ancestry is cut.
+    stack: List[Any] = [(checkout, (), frozenset())]
+    while stack:
+        directory, parts, ancestors = stack.pop()
         real = os.path.realpath(directory)
-        if real in visited:
-            folders[:] = []
+        if real in ancestors:
             continue
-        visited.add(real)
-        relative_dir = Path(directory).relative_to(checkout)
-        kept = []
-        for name in sorted(folders):
-            if _skipped_directory(name, relative_dir.parts):
-                continue
-            path = Path(directory) / name
-            relative = str(path.relative_to(checkout))
-            if path.is_symlink():
-                if relative in tracked:
+        ancestors = ancestors | {real}
+        try:
+            entries = sorted(os.scandir(directory), key=lambda entry: entry.name)
+        except OSError:
+            continue
+        children = []
+        for entry in entries:
+            path = Path(entry.path)
+            relative = "/".join((*parts, entry.name))
+            if entry.is_dir(follow_symlinks=True):
+                if _skipped_directory(entry.name, parts):
                     continue
-                links[relative] = os.readlink(path)
-            kept.append(name)
-        folders[:] = kept
-        for name in sorted(names):
-            path = Path(directory) / name
-            relative = str(path.relative_to(checkout))
+                if entry.is_symlink():
+                    if relative in tracked:
+                        continue
+                    links[relative] = os.readlink(path)
+                children.append((path, (*parts, entry.name), ancestors))
+                continue
             if relative in tracked:
                 continue
-            if path.is_symlink():
+            if entry.is_symlink():
                 links[relative] = os.readlink(path)
                 target = Path(os.path.realpath(path))
                 inside = target == checkout or checkout in target.parents
                 if target.is_file() and not inside:
                     record_file(path, relative)
                 continue
-            record_file(path, relative)
+            if entry.is_file(follow_symlinks=False):
+                record_file(path, relative)
+        stack.extend(reversed(children))
+    reals = sorted(pending)
     with cf.ThreadPoolExecutor(max_workers=12) as pool:
-        for relative, digest in zip(jobs, pool.map(lambda item: _sha256(checkout / item), jobs)):
-            files[relative][2] = digest
+        for real, digest in zip(reals, pool.map(lambda item: _sha256(Path(item)), reals)):
+            for relative in pending[real]:
+                files[relative][2] = digest
     return {
         "format": "corpus2instruct/data-manifest-v1",
         "checkout": str(checkout),

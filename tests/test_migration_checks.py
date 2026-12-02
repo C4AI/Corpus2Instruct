@@ -346,3 +346,38 @@ def test_manifest_follows_and_records_symlinks_so_linked_artifacts_are_checked(c
     (checkout / "runs" / "new-link").symlink_to(external / "single.jsonl")
     report = checks.data_compare(before, checks.data_manifest(checkout))
     assert report["symlinks_added_in_runs_or_outputs"] == ["runs/new-link"] and not report["ok"]
+
+
+def test_a_link_into_runs_does_not_hide_new_artifacts_under_runs(checkout):
+    (checkout / ".cache" / "a").symlink_to("../runs", target_is_directory=True)  # sorts before runs/
+    before = checks.data_manifest(checkout)
+    assert "runs/r1/plan.json" in before["files"] and ".cache/a/r1/plan.json" in before["files"]
+    (checkout / "runs" / "r1" / "new.json").write_text("{}", encoding="utf-8")
+    report = checks.data_compare(before, checks.data_manifest(checkout))
+    assert report["added_in_runs_or_outputs"] == ["runs/r1/new.json"] and not report["ok"]
+    assert report["added_elsewhere"] == [".cache/a/r1/new.json"]
+
+
+def test_an_alias_to_an_existing_directory_adds_paths_without_removing_any(checkout):
+    before = checks.data_manifest(checkout)
+    (checkout / ".cache" / "alias").symlink_to("models", target_is_directory=True)  # sorts before models/
+    after = checks.data_manifest(checkout)
+    assert after["files"][".cache/models/weights.bin"] == before["files"][".cache/models/weights.bin"]
+    assert after["files"][".cache/alias/weights.bin"][2] == after["files"][".cache/models/weights.bin"][2]
+    report = checks.data_compare(before, after)
+    assert report["removed"] == [] and report["changed"] == [] and report["ok"]
+    assert report["symlinks_added_elsewhere"] == [".cache/alias"] and report["added_elsewhere"] == [".cache/alias/weights.bin"]
+
+
+def test_cycles_are_cut_by_ancestry_and_every_logical_path_is_kept(checkout):
+    (checkout / "runs" / "to-outputs").symlink_to("../outputs", target_is_directory=True)
+    (checkout / "outputs" / "to-runs").symlink_to("../runs", target_is_directory=True)
+    (checkout / "runs" / "r1" / "self").symlink_to("..", target_is_directory=True)
+    manifest = checks.data_manifest(checkout)
+    files = set(manifest["files"])
+    # Both directories are inventoried under their own paths and through each other ...
+    assert {"runs/r1/plan.json", "outputs/export.jsonl", "runs/to-outputs/export.jsonl", "outputs/to-runs/r1/plan.json"} <= files
+    # ... and a walk stops where a link leads back into its own ancestry.
+    assert not any(name.startswith(("runs/to-outputs/to-runs/", "outputs/to-runs/to-outputs/", "runs/r1/self/")) for name in files)
+    assert {"runs/to-outputs", "outputs/to-runs", "runs/r1/self", "runs/to-outputs/to-runs", "outputs/to-runs/to-outputs"} <= set(manifest["symlinks"])
+    assert checks.data_compare(manifest, checks.data_manifest(checkout))["ok"]
