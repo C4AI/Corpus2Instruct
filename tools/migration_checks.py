@@ -375,7 +375,10 @@ def identities_compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[st
                        if before["databases"].get(key) != after["databases"].get(key))
     labeler_a = {key: value for key, value in before.get("labeler", {}).items() if key != "unavailable"}
     labeler_b = {key: value for key, value in after.get("labeler", {}).items() if key != "unavailable"}
-    labeler = sorted(key for key in set(labeler_a) | set(labeler_b) if labeler_a.get(key) != labeler_b.get(key))
+    # Without the labeler on one side there is nothing to compare; resumability is
+    # still checked below against the fingerprints each run database stored.
+    comparable = "unavailable" not in before.get("labeler", {}) and "unavailable" not in after.get("labeler", {})
+    labeler = sorted(key for key in set(labeler_a) | set(labeler_b) if labeler_a.get(key) != labeler_b.get(key)) if comparable else []
     resumable = {}
     for database, entry in after["databases"].items():
         stored = entry.get("labeler_fingerprints")
@@ -386,7 +389,8 @@ def identities_compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[st
         "files_compared": len(files_a), "file_differences": differences, "load_errors_after": errors,
         "plan_config_mismatches": sorted(inconsistent), "database_differences": databases,
         "labeler_differences": labeler, "labeler_meta_matches_current": resumable,
-        "labeler_checked": bool(labeler_a) and bool(labeler_b),
+        "labeler_checked": comparable and bool(labeler_a) and bool(labeler_b),
+        "labeler_unavailable": [side for side, data in (("before", before), ("after", after)) if "unavailable" in data.get("labeler", {})],
         "ok": not differences and not inconsistent and not databases and not labeler,
     }
 

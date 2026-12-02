@@ -192,6 +192,19 @@ def test_identities_are_recorded_without_leaving_sqlite_sidecars(project_config,
     assert not report["ok"] and report["file_differences"] == ["runs/r1/config.resolved.json"]
 
 
+def test_identities_compare_skips_the_labeler_when_one_side_could_not_import_it():
+    files = {"runs/r1/plan.json": {"sha256": "a", "config_hash": "h"}}
+    databases = {"runs/w/run.db": {"labeler_fingerprints": {"primary": "p", "review": "r"}}}
+    before = {"files": files, "databases": databases, "labeler": {"unavailable": "not installed"}}
+    after = {"files": files, "databases": databases, "labeler": {"runs/w": {"fingerprints": {"primary": "p", "review": "r"}}}}
+    report = checks.identities_compare(before, after)
+    assert report["ok"] and not report["labeler_checked"] and report["labeler_unavailable"] == ["before"]
+    assert report["labeler_meta_matches_current"] == {"runs/w/run.db": True}
+    changed = {**after, "labeler": {"runs/w": {"fingerprints": {"primary": "other", "review": "r"}}}}
+    assert not checks.identities_compare({**before, "labeler": after["labeler"]}, changed)["ok"]
+    assert checks.identities_compare(before, changed)["labeler_meta_matches_current"] == {"runs/w/run.db": False}
+
+
 def test_identities_import_the_project_from_the_environment_not_from_the_checkout(project_config, tmp_path):
     checkout = tmp_path / "checkout"
     save_config(project_config, checkout / "configs" / "c.json")
