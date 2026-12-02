@@ -85,16 +85,23 @@ python3 tools/migration_checks.py identities-compare ids-antes.json ids-depois.j
 - `data-manifest` registra só arquivos não versionados (runs, exports, caches,
   configs locais), os artefatos que devem continuar idênticos. Arquivos
   versionados mudam com o commit e são conferidos pelo Git. `.env*` entra só por
-  tamanho e data.
+  tamanho e data. Links simbólicos entram com o destino; links de diretório são
+  percorridos e links de arquivo que saem do checkout têm o conteúdo hasheado.
+  `data-compare` reprova artefato alterado ou removido, link alterado ou
+  removido e qualquer arquivo ou link novo em `runs/` ou `outputs/`.
 - `env-compare` calcula o hash dos bytes de cada arquivo instalado (não só do
   `RECORD`), aponta arquivos que divergem do próprio `RECORD` no ambiente antigo
   (patches locais, que precisam continuar iguais no novo) e arquivos sem dono.
   Lançadores de `bin/` regenerados aparecem à parte.
 - `identities` funciona antes da migração (com `sft_dataset_creator`) e depois
   (com `corpus2instruct`); `identities-compare` exige hashes, identidades dos
-  bancos, fingerprints e resultado do gate iguais.
+  bancos, fingerprints e resultado do gate iguais, e que as fingerprints gravadas
+  em cada banco do rotulador coincidam com a configuração atual.
 - `resume-copy` retoma uma cópia com backend falso em processo e exige que nada
-  finalizado seja refeito ou duplicado.
+  finalizado seja refeito ou duplicado. Só aceita runs com backend `fake`,
+  `vllm_local` ou `openai_compatible`; runs `openai_api` (online ou Batch) são
+  recusadas antes de copiar qualquer arquivo, e clientes remotos ficam
+  bloqueados durante a execução.
 
 ## Procedimento em um checkout existente
 

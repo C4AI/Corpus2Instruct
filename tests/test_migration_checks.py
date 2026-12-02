@@ -249,3 +249,100 @@ def test_command_line_reports_failures_with_exit_code_one(checkout, tmp_path):
     assert compared.returncode == 1 and json.loads(compared.stdout)["changed"] == ["runs/r1/plan.json"]
     isolated = subprocess.run([sys.executable, "-I", "-S", str(TOOL), "--help"], capture_output=True, text=True, timeout=60)
     assert isolated.returncode == 0 and "env-compare" in isolated.stdout
+
+
+@pytest.mark.parametrize("api_mode", ["batch", "online"])
+def test_resume_copy_refuses_openai_runs_before_touching_anything(project_config, tmp_path, monkeypatch, api_mode):
+    import openai
+
+    from test_assigned import _openai_generation
+
+    run_dir = _interrupted_run(project_config, tmp_path, monkeypatch)
+    resolved = run_dir / "config.resolved.json"
+    payload = json.loads(resolved.read_text(encoding="utf-8"))
+    payload["generation"] = _openai_generation(api_mode).model_dump(mode="json")
+    resolved.write_text(json.dumps(payload), encoding="utf-8")
+
+    def no_client(*_args, **_kwargs):
+        raise AssertionError("an OpenAI client must never be built")
+
+    monkeypatch.setattr(openai, "OpenAI", no_client)
+    before = {path: path.read_bytes() for path in run_dir.rglob("*") if path.is_file()}
+    with pytest.raises(SystemExit, match="openai_api"):
+        checks.resume_copy(run_dir, tmp_path / "copy")
+    assert not (tmp_path / "copy").exists()
+    assert {path: path.read_bytes() for path in run_dir.rglob("*") if path.is_file()} == before
+
+
+def test_resume_copy_blocks_remote_clients_during_the_run_and_restores_them(project_config, tmp_path, monkeypatch):
+    import openai
+
+    import corpus2instruct.openai_api as openai_module
+
+    originals = (openai.OpenAI, openai.AsyncOpenAI, openai_module.OpenAIBatchCoordinator, engine_module.BackendProcess)
+    seen = {}
+    real_execute = engine_module.execute_plan
+
+    def spy(*args, **kwargs):
+        for label, factory in (("OpenAI", openai.OpenAI), ("coordinator", openai_module.OpenAIBatchCoordinator)):
+            with pytest.raises(RuntimeError, match="APIs remotas"):
+                factory(api_key="x")
+            seen[label] = True
+        return real_execute(*args, **kwargs)
+
+    run_dir = _interrupted_run(project_config, tmp_path, monkeypatch)
+    monkeypatch.setattr(engine_module, "execute_plan", spy)
+    assert checks.resume_copy(run_dir, tmp_path / "copy")["ok"]
+    assert seen == {"OpenAI": True, "coordinator": True}
+    assert (openai.OpenAI, openai.AsyncOpenAI, openai_module.OpenAIBatchCoordinator, engine_module.BackendProcess) == originals
+
+
+def test_identities_compare_fails_when_stored_label_fingerprints_differ_from_the_configuration():
+    files = {"runs/w/labeler.json": {"sha256": "a"}}
+    current = {"runs/w": {"fingerprints": {"primary": "p", "review": "r"}}}
+    stale = {"runs/w/run.db": {"labeler_fingerprints": {"primary": "old", "review": "r"}}}
+    record = {"files": files, "databases": stale, "labeler": current}
+    report = checks.identities_compare(record, record)  # nothing changed, but resuming would relabel
+    assert report["labeler_meta_matches_current"] == {"runs/w/run.db": False} and not report["ok"]
+    orphan = {"files": files, "databases": {"runs/w/run.db": {"labeler_fingerprints": {"primary": "p", "review": "r"}}}, "labeler": {}}
+    report = checks.identities_compare(orphan, orphan)
+    assert report["labeler_runs_unverifiable"] == ["runs/w/run.db"] and not report["ok"]
+
+
+def test_manifest_follows_and_records_symlinks_so_linked_artifacts_are_checked(checkout, tmp_path):
+    external = tmp_path / "external"
+    (external / "data").mkdir(parents=True)
+    (external / "data" / "shard.jsonl").write_text('{"a": 1}\n', encoding="utf-8")
+    (external / "single.jsonl").write_text("x\n", encoding="utf-8")
+    (checkout / "runs" / "linked").symlink_to(external / "data", target_is_directory=True)
+    (checkout / "outputs" / "link.jsonl").symlink_to(external / "single.jsonl")
+    (checkout / "runs" / "loop").symlink_to(checkout / "runs", target_is_directory=True)
+    before = checks.data_manifest(checkout)
+    assert {"runs/linked", "outputs/link.jsonl", "runs/loop"} <= set(before["symlinks"])
+    assert before["files"]["runs/linked/shard.jsonl"][2] == hashlib.sha256(b'{"a": 1}\n').hexdigest()
+    assert before["files"]["outputs/link.jsonl"][2] == hashlib.sha256(b"x\n").hexdigest()
+    assert checks.data_compare(before, checks.data_manifest(checkout))["ok"]
+
+    (external / "data" / "shard.jsonl").write_text('{"a": 2}\n', encoding="utf-8")  # behind the link
+    report = checks.data_compare(before, checks.data_manifest(checkout))
+    assert report["changed"] == ["runs/linked/shard.jsonl"] and not report["ok"]
+    (external / "data" / "shard.jsonl").write_text('{"a": 1}\n', encoding="utf-8")
+
+    other = tmp_path / "other"
+    shutil.copytree(external / "data", other)
+    (checkout / "runs" / "linked").unlink()
+    (checkout / "runs" / "linked").symlink_to(other, target_is_directory=True)  # same bytes, other place
+    report = checks.data_compare(before, checks.data_manifest(checkout))
+    assert report["symlinks_changed"] == ["runs/linked"] and not report["ok"]
+
+    (checkout / "runs" / "linked").unlink()
+    report = checks.data_compare(before, checks.data_manifest(checkout))
+    assert report["symlinks_removed"] == ["runs/linked"] and "runs/linked/shard.jsonl" in report["removed"] and not report["ok"]
+    (checkout / "runs" / "linked").symlink_to(external / "data", target_is_directory=True)
+
+    (checkout / ".cache" / "snapshot").symlink_to(checkout / ".cache" / "models")
+    report = checks.data_compare(before, checks.data_manifest(checkout))
+    assert report["symlinks_added_elsewhere"] == [".cache/snapshot"] and report["ok"]
+    (checkout / "runs" / "new-link").symlink_to(external / "single.jsonl")
+    report = checks.data_compare(before, checks.data_manifest(checkout))
+    assert report["symlinks_added_in_runs_or_outputs"] == ["runs/new-link"] and not report["ok"]

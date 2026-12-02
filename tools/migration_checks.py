@@ -104,26 +104,59 @@ def _git_head(checkout: Path) -> Optional[str]:
 
 
 def data_manifest(checkout: Path, size_only: Sequence[str] = ()) -> Dict[str, Any]:
+    """Every untracked file of the checkout with size, mtime and SHA-256.
+
+    Symlinks are recorded with their target. Directory links are also followed
+    (each real directory once, so link loops end), and a file link that leaves
+    the checkout is hashed through the link: data kept behind a link is part of
+    the inventory too.
+    """
+
     checkout = checkout.resolve()
     tracked = set(_tracked(checkout))
     jobs, files, links = [], {}, {}
-    for directory, folders, names in os.walk(checkout):
+    visited: Set[str] = set()
+
+    def record_file(path: Path, relative: str) -> None:
+        stat = path.stat()
+        fast = any(relative == prefix or relative.startswith(prefix.rstrip("/") + "/") for prefix in size_only)
+        fast = fast or path.name == ".env" or path.name.startswith(".env.")  # secrets: size and mtime only
+        files[relative] = [stat.st_size, stat.st_mtime_ns, None]
+        if not fast:
+            jobs.append(relative)
+
+    for directory, folders, names in os.walk(checkout, followlinks=True):
+        real = os.path.realpath(directory)
+        if real in visited:
+            folders[:] = []
+            continue
+        visited.add(real)
         relative_dir = Path(directory).relative_to(checkout)
-        folders[:] = [name for name in folders if not _skipped_directory(name, relative_dir.parts)]
-        for name in names:
+        kept = []
+        for name in sorted(folders):
+            if _skipped_directory(name, relative_dir.parts):
+                continue
+            path = Path(directory) / name
+            relative = str(path.relative_to(checkout))
+            if path.is_symlink():
+                if relative in tracked:
+                    continue
+                links[relative] = os.readlink(path)
+            kept.append(name)
+        folders[:] = kept
+        for name in sorted(names):
             path = Path(directory) / name
             relative = str(path.relative_to(checkout))
             if relative in tracked:
                 continue
             if path.is_symlink():
                 links[relative] = os.readlink(path)
+                target = Path(os.path.realpath(path))
+                inside = target == checkout or checkout in target.parents
+                if target.is_file() and not inside:
+                    record_file(path, relative)
                 continue
-            stat = path.stat()
-            fast = any(relative == prefix or relative.startswith(prefix.rstrip("/") + "/") for prefix in size_only)
-            fast = fast or name == ".env" or name.startswith(".env.")  # secrets: size and mtime only
-            files[relative] = [stat.st_size, stat.st_mtime_ns, None]
-            if not fast:
-                jobs.append(relative)
+            record_file(path, relative)
     with cf.ThreadPoolExecutor(max_workers=12) as pool:
         for relative, digest in zip(jobs, pool.map(lambda item: _sha256(checkout / item), jobs)):
             files[relative][2] = digest
@@ -137,6 +170,10 @@ def data_manifest(checkout: Path, size_only: Sequence[str] = ()) -> Dict[str, An
         "files": files,
         "symlinks": links,
     }
+
+
+def _inside_runs(key: str) -> bool:
+    return key.split("/", 1)[0] in {"runs", "outputs"}
 
 
 def data_compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[str, Any]:
@@ -154,16 +191,23 @@ def data_compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[str, Any
     removed = sorted(set(old) - set(new))
     added = sorted(set(new) - set(old))
     sidecars = [key for key in added if key.endswith(("-wal", "-shm"))]
-    inside_runs = [key for key in added if key not in sidecars and key.split("/", 1)[0] in {"runs", "outputs"}]
-    links_changed = sorted(key for key in set(before.get("symlinks", {})) | set(after.get("symlinks", {}))
-                           if before.get("symlinks", {}).get(key) != after.get("symlinks", {}).get(key) and key not in tracked)
+    inside_runs = [key for key in added if key not in sidecars and _inside_runs(key)]
+    links_a = {key: value for key, value in before.get("symlinks", {}).items() if key not in tracked}
+    links_b = {key: value for key, value in after.get("symlinks", {}).items() if key not in tracked}
+    links_changed = sorted(key for key in set(links_a) & set(links_b) if links_a[key] != links_b[key])
+    links_removed = sorted(set(links_a) - set(links_b))
+    links_added = sorted(set(links_b) - set(links_a))
+    links_added_inside = [key for key in links_added if _inside_runs(key)]
     return {
         "artifacts_before": len(old), "artifacts_after": len(new),
         "changed": changed, "removed": removed,
         "added_sqlite_sidecars": sidecars, "added_in_runs_or_outputs": inside_runs,
         "added_elsewhere": [key for key in added if key not in sidecars and key not in inside_runs],
-        "symlinks_changed": links_changed,
-        "ok": not changed and not removed and not sidecars and not inside_runs,
+        "symlinks_changed": links_changed, "symlinks_removed": links_removed,
+        "symlinks_added_in_runs_or_outputs": links_added_inside,
+        "symlinks_added_elsewhere": [key for key in links_added if key not in links_added_inside],
+        "ok": (not changed and not removed and not sidecars and not inside_runs
+               and not links_changed and not links_removed and not links_added_inside),
     }
 
 
@@ -385,17 +429,29 @@ def identities_compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[st
         current = labeler_b.get(str(Path(database).parent), {}).get("fingerprints")
         if stored and current:
             resumable[database] = stored == current
+    # A labeling run whose stored fingerprints differ from its configuration
+    # would be relabeled on resume; one that cannot be checked is not approved.
+    stored_runs = [name for name, entry in after["databases"].items() if entry.get("labeler_fingerprints")]
+    unverifiable = sorted(name for name in stored_runs if name not in resumable)
     return {
         "files_compared": len(files_a), "file_differences": differences, "load_errors_after": errors,
         "plan_config_mismatches": sorted(inconsistent), "database_differences": databases,
         "labeler_differences": labeler, "labeler_meta_matches_current": resumable,
         "labeler_checked": comparable and bool(labeler_a) and bool(labeler_b),
         "labeler_unavailable": [side for side, data in (("before", before), ("after", after)) if "unavailable" in data.get("labeler", {})],
-        "ok": not differences and not inconsistent and not databases and not labeler,
+        "labeler_runs_unverifiable": unverifiable,
+        "ok": (not differences and not inconsistent and not databases and not labeler
+               and all(resumable.values()) and not unverifiable),
     }
 
 
 # -- resume a copy ---------------------------------------------------------------
+
+
+# Backends whose every model call goes through BackendProcess, which resume-copy
+# replaces in process. openai_api is refused: Batch mode reconciles and submits
+# remote batches outside BackendProcess, and both modes reach the network.
+RESUMABLE_PLUGINS = frozenset({"fake", "vllm_local", "openai_compatible"})
 
 
 def resume_copy(source: Path, copy: Path) -> Dict[str, Any]:
@@ -405,6 +461,17 @@ def resume_copy(source: Path, copy: Path) -> Dict[str, Any]:
     from corpus2instruct.config import load_config
     from corpus2instruct.models import BatchGenerationResult
     from corpus2instruct.planner import load_plan
+
+    source = source.resolve()
+    recorded = load_config(source / "config.resolved.json")
+    plugin = recorded.generation.plugin
+    if plugin not in RESUMABLE_PLUGINS:
+        mode = recorded.generation.params.get("api_mode")
+        detail = f" (api_mode={mode})" if mode else ""
+        raise SystemExit(
+            f"resume-copy recusa {source.name}: o backend {plugin!r}{detail} não passa só pelo BackendProcess; "
+            f"use uma run com {', '.join(sorted(RESUMABLE_PLUGINS))}"
+        )
 
     class InProcessFake:
         """BackendProcess interface without a subprocess, model or GPU."""
@@ -454,7 +521,6 @@ def resume_copy(source: Path, copy: Path) -> Dict[str, Any]:
         shards = {str(part.relative_to(run)): part.read_bytes() for part in sorted((run / "checkpoints").rglob("*.jsonl"))} if (run / "checkpoints").is_dir() else {}
         return {"slots": slots, "attempts": attempts, "items": items, "shards": shards}
 
-    source = source.resolve()
     if copy.exists():
         raise SystemExit(f"{copy} já existe")
     original = tree(source)
@@ -464,12 +530,28 @@ def resume_copy(source: Path, copy: Path) -> Dict[str, Any]:
     frozen = {name: _sha256(copy / name) for name in ("plan.json", "config.resolved.json")}
     plan, config = load_plan(copy / "plan.json"), load_config(copy / "config.resolved.json")
     before = snapshot(copy)
-    original_process = engine_module.BackendProcess
-    engine_module.BackendProcess = InProcessFake  # type: ignore[assignment]
+    if config.generation.plugin != plugin:
+        raise SystemExit("a cópia não tem a mesma configuração da run original")
+
+    def remote_call_refused(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("resume-copy não acessa APIs remotas")
+
+    # Defense in depth: a remote client the run might still build fails at once.
+    patches: List[Any] = [(engine_module, "BackendProcess", InProcessFake)]
+    with contextlib.suppress(ImportError):
+        import corpus2instruct.openai_api as openai_module
+        patches.append((openai_module, "OpenAIBatchCoordinator", remote_call_refused))
+    with contextlib.suppress(ImportError):
+        import openai
+        patches.extend([(openai, "OpenAI", remote_call_refused), (openai, "AsyncOpenAI", remote_call_refused)])
+    originals = [(owner, name, getattr(owner, name)) for owner, name, _value in patches]
+    for owner, name, value in patches:
+        setattr(owner, name, value)
     try:
         report = engine_module.execute_plan(plan, config, run_dir=copy)
     finally:
-        engine_module.BackendProcess = original_process  # type: ignore[assignment]
+        for owner, name, value in originals:
+            setattr(owner, name, value)
     after = snapshot(copy)
     finished = {slot: value for slot, value in before["slots"].items() if value[0] in {"accepted", "skipped"}}
     # Attempts in flight at the stop are recovered as transport errors and may be
