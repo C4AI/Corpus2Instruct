@@ -277,8 +277,10 @@ def measure(
 
 
 def load_predictions(path: str | Path) -> dict[int, dict[str, Any]]:
+    """Read a predictions file; paths recorded by a renamed checkout go through the path map."""
+
     found: dict[int, dict[str, Any]] = {}
-    with Path(path).open(encoding="utf-8") as handle:
+    with Path(resolve_path(path)).open(encoding="utf-8") as handle:
         for line in handle:
             if line.strip():
                 value = json.loads(line)

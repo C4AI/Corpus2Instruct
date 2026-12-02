@@ -20,6 +20,7 @@ from corpus2instruct.config import (
     save_config,
 )
 from corpus2instruct.models import DatasetPlan, Document, DocumentIndex, PlannedSlot, RunManifest
+from corpus2instruct.paths import resolve_path
 from corpus2instruct.profiles import document_is_eligible
 from corpus2instruct.registry import create
 from corpus2instruct.sources import get_nested
@@ -242,7 +243,7 @@ def _snapshot_documents(
 
 def _build_legacy_plan(config: ProjectConfig, run_dir: str | Path | None = None) -> DatasetPlan:
     run_id = _run_id(config.name, config.config_hash)
-    target_dir = Path(run_dir) if run_dir else config.runtime.run_root / run_id
+    target_dir = Path(run_dir) if run_dir else resolve_path(config.runtime.run_root) / run_id
     target_dir.mkdir(parents=True, exist_ok=False)
     database_path = target_dir / "run.db"
     source = create("sources", config.source.plugin, config.source)
@@ -400,7 +401,7 @@ def _build_matrix_plan(
     run_dir: str | Path | None = None,
 ) -> DatasetPlan:
     run_id = _run_id(config.name, config.config_hash)
-    target_dir = Path(run_dir) if run_dir else config.runtime.run_root / run_id
+    target_dir = Path(run_dir) if run_dir else resolve_path(config.runtime.run_root) / run_id
     target_dir.mkdir(parents=True, exist_ok=False)
     database_path = target_dir / "run.db"
     source = create("sources", config.source.plugin, config.source)

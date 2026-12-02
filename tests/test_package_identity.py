@@ -69,10 +69,14 @@ def test_legacy_namespace_and_command_are_gone():
         cwd=ROOT, capture_output=True, text=True, timeout=60,
     )
     assert process.returncode != 0 and "ModuleNotFoundError" in process.stderr
+    # The migration checker reads checkouts that are still on 0.3.0, so it may
+    # fall back to the old package by design; nothing else may import it.
+    allowed = {ROOT / "tools" / "migration_checks.py"}
     sources = [
         path
         for folder in ("corpus2instruct", "tests", "tools", "smoke")
         for path in (ROOT / folder).rglob("*.py")
+        if path not in allowed
     ]
     offenders = [str(path) for path in sources if f"import {LEGACY_PACKAGE}" in path.read_text(encoding="utf-8")
                  or f"from {LEGACY_PACKAGE}" in path.read_text(encoding="utf-8")]

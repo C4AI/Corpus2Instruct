@@ -106,3 +106,35 @@ def test_label_fingerprints_ignore_the_interpreter_location():
         pytest.skip("local CutIA labeling run not present in this checkout")
     moved = config.model_copy(update={"primary": config.primary.model_copy(update={"python": "/elsewhere/bin/python"})})
     assert moved.fingerprints() == config.fingerprints()
+
+
+def test_pilot_predictions_recorded_under_the_old_root_are_read_and_hashed_through_the_map(automatic_pilot, tmp_path, monkeypatch):  # noqa: F811
+    import hashlib
+
+    from dataset_task_labeler.pilot import load_predictions
+
+    work, config, reference = automatic_pilot
+    candidates = json.loads((work / "pilot" / "phases" / "candidates.json").read_text(encoding="utf-8"))
+    recorded = next(iter(candidates.values()))["predictions"]
+    assert recorded.startswith(str(work))
+    renamed = tmp_path / "renamed" / "work"
+    renamed.parent.mkdir()
+    os.rename(work, renamed)
+    moved_reference = renamed / reference.relative_to(work)
+    with pytest.raises(FileNotFoundError):
+        load_predictions(recorded)
+    with pytest.raises(FileNotFoundError):
+        evaluate_auto_reference(renamed, config, moved_reference)
+
+    _use_map(tmp_path, monkeypatch, work, renamed)
+    assert len(load_predictions(recorded)) == 8
+    decision = evaluate_auto_reference(renamed, config, moved_reference)
+    artifacts = decision["evaluation_artifacts"]
+    predictions = [entry for entry in artifacts if "/predictions/" in entry["path"]]
+    assert len(predictions) == len(config.pilot.candidates) + 1  # every candidate and the reviewer
+    for entry in artifacts:
+        assert entry["path"].startswith(str(renamed))
+        assert hashlib.sha256(Path(entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+    updated = apply_decision(renamed, config, decision)
+    assert quality_gate(renamed, updated)[0]
+    assert not work.exists()

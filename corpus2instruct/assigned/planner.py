@@ -377,7 +377,7 @@ def build_assigned_plan(
     max_issues: int = 20,
 ) -> DatasetPlan:
     run_id = _run_id(config.name, config.config_hash)
-    target_dir = Path(run_dir) if run_dir else config.runtime.run_root / run_id
+    target_dir = Path(run_dir) if run_dir else resolve_path(config.runtime.run_root) / run_id
     target_dir.mkdir(parents=True, exist_ok=False)
     database_path = target_dir / "run.db"
     summary = InputSummary()

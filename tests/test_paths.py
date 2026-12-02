@@ -209,3 +209,35 @@ def test_interrupted_run_resumes_from_a_renamed_checkout_without_the_old_root(
     manifest = json.loads((resumed_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["environment"]["path_map"]["mappings"] == [{"from": str(old_root), "to": str(new_root)}]
     assert PurePosixPath(manifest["plan_path"]).is_relative_to(old_root)
+
+
+@pytest.mark.parametrize("kind", ["legacy", "matrix", "assigned"])
+def test_planners_place_runs_under_the_mapped_run_root_without_recreating_the_old_root(
+    project_config, tmp_path, monkeypatch, kind,
+):
+    from test_assigned import FIXTURES, _config as assigned_config
+
+    old_root = tmp_path / "gone" / "sft-dataset-creator"
+    new_root = tmp_path / "Corpus2Instruct"
+    new_root.mkdir()
+    monkeypatch.setenv(MAP_ENVIRONMENT_VARIABLE, str(_write_map(tmp_path / "map.json", (old_root, new_root))))
+    paths.reset_active_map()
+    runtime = RuntimeConfig(run_root=old_root / "runs", cache_dir=tmp_path / "cache")
+    if kind == "legacy":
+        config = project_config.model_copy(update={"runtime": runtime})
+    elif kind == "matrix":
+        config = MatrixProjectConfig(
+            name="mapped-run-root", source=project_config.source, selection=project_config.selection,
+            task_names=["closed_qa"], generation=project_config.generation, runtime=runtime,
+        )
+    else:
+        base = assigned_config(tmp_path, FIXTURES / "acceptance_base.jsonl")
+        config = base.model_copy(update={"runtime": base.runtime.model_copy(update={"run_root": old_root / "runs"})})
+    hash_before = config.config_hash
+    plan = build_plan(config)
+    run_dir = new_root / "runs" / plan.run_id
+    assert Path(plan.database_path) == run_dir / "run.db"
+    assert (run_dir / "plan.json").is_file() and (run_dir / "config.resolved.json").is_file()
+    # The configuration keeps its recorded run_root (and hash); only its use is mapped.
+    assert config.config_hash == hash_before
+    assert not (tmp_path / "gone").exists()

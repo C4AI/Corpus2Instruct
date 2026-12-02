@@ -1,4 +1,4 @@
-"""tools/checkout_paths.py: read-only diagnosis, explicit map writing and verification."""
+"""tools/checkout_paths.py: read-only diagnosis, explicit decisions and verification."""
 
 from __future__ import annotations
 
@@ -49,34 +49,54 @@ def renamed_checkout(tmp_path: Path) -> tuple[Path, Path]:
     return checkout, old
 
 
-def _run(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(TOOL), *args], capture_output=True, text=True, timeout=120, cwd=cwd)
+def _run(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(TOOL), *args], capture_output=True, text=True, timeout=120)
 
 
-def test_diagnosis_is_read_only_and_proposes_the_old_root(renamed_checkout):
+def _report(*args: str) -> dict:
+    return json.loads(_run(*args, "--json").stdout)
+
+
+def test_diagnosis_is_read_only_reports_pending_work_and_exits_zero(renamed_checkout):
     checkout, old = renamed_checkout
     result = _run("--checkout", str(checkout), "--json")
-    assert result.returncode == 1, result.stderr
+    assert result.returncode == 0, result.stderr  # pending items are expected before a migration
     report = json.loads(result.stdout)
-    [proposed] = report["proposed"]
-    assert (proposed["from"], proposed["to"]) == (str(old), str(checkout))
-    assert proposed["evidence"]["artefatos"] == 3
-    assert report["resolved_through_map"] == 3
-    assert report["unresolved"] == []
+    [proposal] = report["proposals"]
+    assert (proposal["from"], proposal["to"]) == (str(old), str(checkout))
+    assert proposal["evidence"]["artefatos"] == 3
+    assert proposal["origin"].startswith("só registros")  # nothing local proves it is this checkout
+    assert proposal["examples"] == ["runs/labeler.json", "runs/r1/plan.json"]
+    assert report["resolved_through_map"] == 0 and report["resolved_if_proposals_accepted"] == 3
     assert report["text_mentions_under_old_roots"] == 1
-    assert [entry["path"] for entry in report["foreign_unmapped"]] == ["/scratch/other-machine/cache"]
+    assert [entry["path"] for entry in report["external_records"]] == ["/scratch/other-machine/cache"]
+    assert any("sem decisão" in problem for problem in report["problems"])
+    assert not (checkout / ".corpus2instruct").exists()
+
+
+def test_a_link_to_the_checkout_marks_the_root_as_local(renamed_checkout):
+    checkout, old = renamed_checkout
+    old.symlink_to(checkout)
+    [proposal] = _report("--checkout", str(checkout))["proposals"]
+    assert proposal["origin"] == "este checkout"
+    assert proposal["evidence"]["link para o checkout"] == 1
+
+
+def test_apply_requires_explicit_decisions(renamed_checkout):
+    checkout, _old = renamed_checkout
+    refused = _run("apply", "--checkout", str(checkout))
+    assert refused.returncode == 1 and "--old-root" in refused.stderr
     assert not (checkout / ".corpus2instruct").exists()
 
 
 def test_apply_writes_a_map_both_packages_read_and_verify_accepts_it(renamed_checkout, monkeypatch):
     checkout, old = renamed_checkout
-    applied = _run("apply", "--checkout", str(checkout))
+    applied = _run("apply", "--checkout", str(checkout), "--old-root", str(old))
     assert applied.returncode == 0, applied.stdout + applied.stderr
     map_file = checkout / ".corpus2instruct" / "path-map.json"
     payload = json.loads(map_file.read_text(encoding="utf-8"))
     assert payload["format"] == paths.MAP_FORMAT
-    assert payload["mappings"] == [{"from": str(old), "to": str(checkout)}]
-    assert "já atualizado" in _run("apply", "--checkout", str(checkout)).stdout
+    assert payload["mappings"] == [{"from": str(old), "to": str(checkout)}] and payload["ignored"] == []
 
     mapping = paths.PathMap.load(map_file)
     assert mapping.resolve(f"{old}/runs/r1/run.db") == f"{checkout}/runs/r1/run.db"
@@ -100,24 +120,46 @@ def test_apply_writes_a_map_both_packages_read_and_verify_accepts_it(renamed_che
     assert _run("verify", "--checkout", str(checkout), "--require-old-roots-absent").returncode == 0
 
 
+def test_roots_of_other_hosts_are_proposed_and_can_be_declined(renamed_checkout):
+    checkout, old = renamed_checkout
+    other = "/srv/host-b/sft-dataset-creator"
+    copied = checkout / "runs" / "copied-from-b"
+    copied.mkdir()
+    (copied / "run.db").write_bytes(b"")
+    (copied / "plan.json").write_text(json.dumps({"database_path": f"{other}/runs/copied-from-b/run.db"}), encoding="utf-8")
+    proposals = {item["from"]: item for item in _report("--checkout", str(checkout))["proposals"]}
+    assert set(proposals) == {str(old), other}
+    assert proposals[other]["origin"].startswith("só registros")
+    assert _run("apply", "--checkout", str(checkout), "--old-root", str(old), "--ignore-root", other).returncode == 0
+    report = _report("verify", "--checkout", str(checkout))
+    assert report["ok"] and report["ignored"] == [other] and report["proposals"] == []
+    assert f"{other}/runs/copied-from-b/run.db" in [entry["path"] for entry in report["external_records"]]
+    conflict = _run("apply", "--checkout", str(checkout), "--old-root", other)
+    assert conflict.returncode == 2 and "ignorada" in conflict.stderr
+
+
+@pytest.mark.parametrize("root", ["/", "PARENT", "CHILD"])
+def test_roots_that_contain_or_are_inside_the_checkout_are_refused(renamed_checkout, root):
+    checkout, _old = renamed_checkout
+    value = {"/": "/", "PARENT": str(checkout.parent), "CHILD": str(checkout / "runs")}[root]
+    result = _run("apply", "--checkout", str(checkout), "--old-root", value)
+    assert result.returncode == 2
+    assert not (checkout / ".corpus2instruct").exists()
+
+
 def test_verify_flags_environments_and_legacy_metadata_still_bound_to_the_old_root(renamed_checkout):
     checkout, old = renamed_checkout
-    assert _run("apply", "--checkout", str(checkout)).returncode == 0
+    assert _run("apply", "--checkout", str(checkout), "--old-root", str(old)).returncode == 0
     (checkout / ".python" / "bin").mkdir(parents=True)
     venv = checkout / ".venv"
     (venv / "bin").mkdir(parents=True)
     (venv / "pyvenv.cfg").write_text(f"home = {old}/.python/bin\n", encoding="utf-8")
     (venv / "bin" / "sft-dataset").write_text(f"#!{old}/.venv/bin/python\n", encoding="utf-8")
-    report = json.loads(_run("verify", "--checkout", str(checkout), "--json").stdout)
-    assert not report["ok"]
+    result = _run("verify", "--checkout", str(checkout), "--json")
+    report = json.loads(result.stdout)
+    assert result.returncode == 1 and not report["ok"]
     assert any(".venv/pyvenv.cfg" in detail for detail in report["environment"])
     assert any("sft-dataset ainda existe" in problem for problem in report["problems"])
-
-
-def test_verify_requires_the_map_once_old_roots_are_known(renamed_checkout):
-    checkout, _old = renamed_checkout
-    report = json.loads(_run("verify", "--checkout", str(checkout), "--json").stdout)
-    assert any("mapa ausente" in problem for problem in report["problems"])
 
 
 def test_tool_runs_without_third_party_packages():

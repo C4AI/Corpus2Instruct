@@ -286,7 +286,9 @@ def evaluate_auto_reference(work_dir: Path, config: LabelerConfig, reference_pat
     evaluations: dict[str, Any] = {}
     artifact_paths = {work_dir / "pilot" / "annotation" / "sample.jsonl", reference_path, reference_path.parent / "manifest.json"}
     artifact_paths.update(phase_dir / f"{name}.json" for name in phases)
-    artifact_paths.add(Path(reviewer_run["predictions"]))
+    # Phase reports record prediction files with absolute paths; hash the
+    # mapped file, so a renamed checkout records and checks its real location.
+    artifact_paths.add(Path(resolve_path(reviewer_run["predictions"])))
 
     def score(name: str, predictions: dict[int, dict[str, Any]], *, with_review: bool, cost: dict[str, Any] | None) -> None:
         predicted = {}
@@ -336,7 +338,7 @@ def evaluate_auto_reference(work_dir: Path, config: LabelerConfig, reference_pat
     for name in config.pilot.candidates:
         if name not in phases["candidates"]:
             continue
-        path = Path(phases["candidates"][name]["predictions"])
+        path = Path(resolve_path(phases["candidates"][name]["predictions"]))
         _validate_run_identity(work_dir, config, phases["candidates"][name], config.candidate_models[name])
         artifact_paths.add(path)
         predictions = load_predictions(path)
