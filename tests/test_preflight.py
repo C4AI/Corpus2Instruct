@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from sft_dataset_creator.config import SourceConfig
-from sft_dataset_creator.preflight import count_preflight
+from corpus2instruct.config import SourceConfig
+from corpus2instruct.preflight import count_preflight
 
 
 def _source(corpus_path) -> SourceConfig:

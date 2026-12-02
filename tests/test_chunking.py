@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from sft_dataset_creator.chunking import chunk_document, select_chunk, split_text
-from sft_dataset_creator.models import Document
+from corpus2instruct.chunking import chunk_document, select_chunk, split_text
+from corpus2instruct.models import Document
 
 
 def test_split_text_creates_overlapping_bounded_chunks() -> None:

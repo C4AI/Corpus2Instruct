@@ -16,11 +16,14 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from dataset_task_labeler.config import EngineConfig, LabelerConfig
+from dataset_task_labeler.paths import resolve_path, same_location
 from dataset_task_labeler.taxonomy import TASK_NAMES, taxonomy_fingerprint
 
 
 AUTOMATIC_DECISION_FILE = "automatic_decision.json"
 REFERENCE_FORMAT = "dataset-task-labeler/auto-reference-v1"
+LOCATION_KEYS = frozenset({"path", "manifest_path"})
+"""Provenance fields that only record where a file was; mapped, never checksummed."""
 MIN_REFERENCE_COVERAGE = 0.95
 
 
@@ -387,15 +390,22 @@ def validate_auto_decision(work_dir: Path, config: LabelerConfig, decision: dict
         if decision.get("primary_fingerprint") != fingerprints["primary"] or decision.get("review_fingerprint") != fingerprints["review"]:
             return False, "a configuração atual difere da escolhida na avaliação automática"
         provenance = decision.get("reference") or {}
-        reference_path = Path(provenance["path"])
+        # Recorded locations may name an old checkout root: they are compared
+        # and opened through the checkout's path map; every checksum, model and
+        # fingerprint is still compared exactly.
+        reference_path = Path(resolve_path(provenance["path"]))
         _reference, current, _samples = _load_reference(Path(work_dir), config, reference_path)
-        if any(current.get(key) != provenance.get(key) for key in current):
-            return False, "a referência automática mudou após a avaliação"
+        for key in current:
+            if key in LOCATION_KEYS:
+                if not same_location(provenance.get(key), current.get(key)):
+                    return False, "a referência automática mudou após a avaliação"
+            elif current.get(key) != provenance.get(key):
+                return False, "a referência automática mudou após a avaliação"
         artifacts = decision.get("evaluation_artifacts")
         if not artifacts:
             return False, "a decisão automática não registra os artefatos avaliados"
         for artifact in artifacts:
-            if _sha256(Path(artifact["path"])) != artifact["sha256"]:
+            if _sha256(Path(resolve_path(artifact["path"]))) != artifact["sha256"]:
                 return False, "os artefatos do piloto mudaram após a avaliação automática"
         evaluation = decision["evaluations"][decision["chosen"]]
         required_checks = {"macro_precision", "macro_recall", "coverage", "task_coverage", "complete_predictions", "positive_support"}

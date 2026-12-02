@@ -19,7 +19,7 @@ from dataset_task_labeler.export import MANIFEST_NAME
 from dataset_task_labeler.publish import read_token
 from dataset_task_labeler.split_publish import _sidecar, publication_receipt_path
 from dataset_task_labeler.taxonomy import TASK_NAMES, TAXONOMY_VERSION, taxonomy_fingerprint
-from sft_dataset_creator.config import LOCAL_MODEL_PLACEHOLDER, AssignedProjectConfig, SourceConfig, load_config
+from corpus2instruct.config import LOCAL_MODEL_PLACEHOLDER, AssignedProjectConfig, SourceConfig, load_config
 
 
 DEFAULT_TEMPLATE = Path(__file__).resolve().parents[1] / "configs/cutia-sft-v1.local.example.json"

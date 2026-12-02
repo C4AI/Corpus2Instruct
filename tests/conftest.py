@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from sft_dataset_creator.config import (
+from corpus2instruct.config import (
     CompositionConfig,
     CorpusSelection,
     DistributionConfig,

@@ -7,8 +7,8 @@ Novas execuções usam o plano matricial v3. O volume não é informado por
 
 ```bash
 source .venv/bin/activate
-.venv/bin/sft-dataset plugins
-.venv/bin/sft-dataset run --help
+.venv/bin/corpus2instruct plugins
+.venv/bin/corpus2instruct run --help
 .venv/bin/pytest -q
 ```
 
@@ -57,7 +57,7 @@ MAX_REQUESTS = PLANNED_PAIRS × MAX_ATTEMPTS
 Fonte local:
 
 ```bash
-.venv/bin/sft-dataset preflight \
+.venv/bin/corpus2instruct preflight \
   --dataset data/corpus.jsonl \
   --source local \
   --source-format jsonl \
@@ -70,7 +70,7 @@ Fonte local:
 Hugging Face:
 
 ```bash
-.venv/bin/sft-dataset preflight \
+.venv/bin/corpus2instruct preflight \
   --dataset costadev00/wikipedia-pt-br-extract \
   --dataset-revision <commit> \
   --source huggingface \
@@ -94,7 +94,7 @@ Não é necessário transformar esses valores em outro argumento da run.
 ## Perfil A: CPU/CI com backend fake
 
 ```bash
-.venv/bin/sft-dataset run \
+.venv/bin/corpus2instruct run \
   --dataset data/corpus.jsonl \
   --source local \
   --source-format jsonl \
@@ -115,7 +115,7 @@ qualidade de linguagem.
 python -m pip install -e '.[dev,hf,openai]'
 export OPENAI_API_KEY=<chave>
 
-.venv/bin/sft-dataset run \
+.venv/bin/corpus2instruct run \
   --dataset runs/wiki-brazil-full-1000/corpus-selected.jsonl \
   --source local \
   --source-format jsonl \
@@ -154,13 +154,13 @@ Brasil e stops cuja soma é US$ 4,70, abaixo do teto conjunto de US$ 5:
 ```bash
 for MODEL in gpt-5.4-mini gpt-5.6-luna gpt-5.6-terra; do
   RUN="runs/openai-bakeoff-${MODEL}-brasil-25-<sufixo-novo>"
-  .venv/bin/sft-dataset plan \
+  .venv/bin/corpus2instruct plan \
     --config "smoke/openai-pilot-${MODEL}-brasil.json" \
     --run-dir "$RUN"
-  .venv/bin/sft-dataset run --plan "$RUN/plan.json"
+  .venv/bin/corpus2instruct run --plan "$RUN/plan.json"
 done
 
-.venv/bin/sft-dataset openai-bakeoff \
+.venv/bin/corpus2instruct openai-bakeoff \
   runs/openai-bakeoff-gpt-5.4-mini-brasil-25-<sufixo> \
   runs/openai-bakeoff-gpt-5.6-luna-brasil-25-<sufixo> \
   runs/openai-bakeoff-gpt-5.6-terra-brasil-25-<sufixo> \
@@ -175,7 +175,7 @@ custo online de US$ 2,3343. Pela regra objetiva, Terra venceu.
 Produção sobre o mesmo snapshot congelado, mantendo Gemma em outro `run_dir`:
 
 ```bash
-.venv/bin/sft-dataset run \
+.venv/bin/corpus2instruct run \
   --dataset runs/wiki-brazil-full-1000/corpus-selected.jsonl \
   --source local \
   --source-format jsonl \
@@ -198,11 +198,11 @@ diagnósticos que deva compartilhar o mesmo teto financeiro global.
 ```bash
 RUN=runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-<sufixo-novo>
 
-.venv/bin/sft-dataset plan \
+.venv/bin/corpus2instruct plan \
   --config smoke/openai-smoke-gpt-5.6-terra-batch-brasil.json \
   --run-dir "$RUN"
-.venv/bin/sft-dataset run --plan "$RUN/plan.json"
-.venv/bin/sft-dataset run --resume "$RUN"
+.venv/bin/corpus2instruct run --plan "$RUN/plan.json"
+.venv/bin/corpus2instruct run --resume "$RUN"
 .venv/bin/python smoke/verify_openai_batch_run.py "$RUN"
 ```
 
@@ -222,7 +222,7 @@ python -m pip install -e '.[dev,hf,local]'
 Run:
 
 ```bash
-.venv/bin/sft-dataset run \
+.venv/bin/corpus2instruct run \
   --dataset costadev00/wiki-brazil \
   --documents 20 \
   --language pt-BR \
@@ -262,11 +262,11 @@ alterar a run de origem.
 ```bash
 SMOKE_RUN=runs/smoke-gemma4-matrix-brasil-25-<sufixo-novo>
 
-.venv/bin/sft-dataset plan \
+.venv/bin/corpus2instruct plan \
   --config smoke/gemma4-wikipedia-brasil-matrix.json \
   --run-dir "$SMOKE_RUN"
 
-.venv/bin/sft-dataset run \
+.venv/bin/corpus2instruct run \
   --plan "$SMOKE_RUN/plan.json"
 ```
 
@@ -291,16 +291,16 @@ o mesmo par até `--max-attempts`. A run:
 ## Acompanhamento e retomada
 
 ```bash
-.venv/bin/sft-dataset status runs/minha-run
-.venv/bin/sft-dataset status runs/minha-run --watch --interval 10
-.venv/bin/sft-dataset dashboard runs/minha-run --host 127.0.0.1 --port 8765
-.venv/bin/sft-dataset run --resume runs/minha-run
+.venv/bin/corpus2instruct status runs/minha-run
+.venv/bin/corpus2instruct status runs/minha-run --watch --interval 10
+.venv/bin/corpus2instruct dashboard runs/minha-run --host 127.0.0.1 --port 8765
+.venv/bin/corpus2instruct run --resume runs/minha-run
 ```
 
 Comparação de runs isoladas, por exemplo Gemma e OpenAI em paralelo:
 
 ```bash
-.venv/bin/sft-dataset dashboard \
+.venv/bin/corpus2instruct dashboard \
   runs/gemma-producao runs/openai-producao \
   --host 127.0.0.1 --port 8765
 ```
@@ -315,8 +315,8 @@ Retomar uma run Batch consulta primeiro os IDs remotos e a metadata
 explicitamente falhos, expirados ou ausentes:
 
 ```bash
-.venv/bin/sft-dataset run --resume runs/openai-producao
-.venv/bin/sft-dataset status runs/openai-producao --watch --interval 30
+.venv/bin/corpus2instruct run --resume runs/openai-producao
+.venv/bin/corpus2instruct status runs/openai-producao --watch --interval 30
 ```
 
 Slots `accepted` e `skipped` são terminais e não são chamados novamente.
@@ -326,8 +326,8 @@ Depois de uma mudança explícita de validator, respostas armazenadas de slots
 ainda pendentes podem ser reprocessadas sem nova chamada paga:
 
 ```bash
-.venv/bin/sft-dataset revalidate runs/openai-producao --task reasoning
-.venv/bin/sft-dataset run --resume runs/openai-producao
+.venv/bin/corpus2instruct revalidate runs/openai-producao --task reasoning
+.venv/bin/corpus2instruct run --resume runs/openai-producao
 ```
 
 Esse comando não altera respostas aceitas, não chama a API e registra um evento
@@ -336,9 +336,9 @@ de auditoria para cada conversão.
 ## Planejar com arquivo de configuração
 
 ```bash
-.venv/bin/sft-dataset validate --config config.json
-.venv/bin/sft-dataset plan --config config.json --run-dir runs/minha-run
-.venv/bin/sft-dataset run --plan runs/minha-run/plan.json
+.venv/bin/corpus2instruct validate --config config.json
+.venv/bin/corpus2instruct plan --config config.json --run-dir runs/minha-run
+.venv/bin/corpus2instruct run --plan runs/minha-run/plan.json
 ```
 
 O plano só executa quando seu hash corresponde à configuração resolvida.
@@ -346,9 +346,9 @@ O plano só executa quando seu hash corresponde à configuração resolvida.
 ## Conferência e exports
 
 ```bash
-.venv/bin/sft-dataset inspect runs/minha-run --limit 25
-.venv/bin/sft-dataset checkpoint runs/minha-run
-.venv/bin/sft-dataset export runs/minha-run
+.venv/bin/corpus2instruct inspect runs/minha-run --limit 25
+.venv/bin/corpus2instruct checkpoint runs/minha-run
+.venv/bin/corpus2instruct export runs/minha-run
 ```
 
 Os três formatos contêm somente candidatos aceitos:
@@ -366,7 +366,7 @@ nos exports SFT.
 
 ```bash
 export HF_TOKEN=<token>
-.venv/bin/sft-dataset publish runs/minha-run --repo-id owner/dataset
+.venv/bin/corpus2instruct publish runs/minha-run --repo-id owner/dataset
 ```
 
 Por padrão a publicação é privada. Runs `partial` não são publicadas pelo fluxo

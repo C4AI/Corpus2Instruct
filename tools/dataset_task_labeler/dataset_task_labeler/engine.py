@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from dataset_task_labeler.config import EngineConfig, LabelerConfig
+from dataset_task_labeler.paths import resolve_path
 from dataset_task_labeler.source import ShardInfo, ensure_source, read_documents, scan_shards, source_root
 from dataset_task_labeler.state import PendingItem, ResultRecord, RunLock, RunState, audit_decisions
 from dataset_task_labeler.workers import WorkerSpec, worker_main
@@ -67,6 +68,9 @@ def foreign_interpreter(python: str | None) -> Iterator[None]:
     if not python:
         yield
         return
+    # labeler.json keeps the interpreter recorded at setup; a renamed checkout
+    # maps it through the local path map (the label fingerprint ignores it).
+    python = resolve_path(python)
     import multiprocessing.spawn as spawn
 
     if python not in _INTERPRETER_PATHS:
@@ -424,7 +428,7 @@ class Coordinator:
             stage=self.stage,
             engine_json=self.engine.model_dump_json(),
             gpus=slot.gpus,
-            model_cache_dir=str(Path(self.config.model_cache_dir).expanduser().resolve()),
+            model_cache_dir=str(resolve_path(Path(self.config.model_cache_dir).expanduser()).resolve()),
             log_path=str((self.work_dir / LOG_DIR / f"{self.log_name}-r{slot.index}.log").resolve()),
             flush_rows=self.config.flush_rows,
             flush_seconds=self.config.flush_seconds,
@@ -979,7 +983,7 @@ def ensure_models(config: LabelerConfig, engines: Sequence[EngineConfig], *, ui:
 
     from huggingface_hub import snapshot_download
 
-    cache = str(Path(config.model_cache_dir).expanduser().resolve())
+    cache = str(resolve_path(Path(config.model_cache_dir).expanduser()).resolve())
     seen: set[tuple[str, str | None]] = set()
     for engine in engines:
         if engine.backend != "vllm" or (engine.model, engine.revision) in seen:

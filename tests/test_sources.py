@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from sft_dataset_creator.registry import create
-from sft_dataset_creator.config import SourceConfig
+from corpus2instruct.registry import create
+from corpus2instruct.config import SourceConfig
 
 
 def test_local_source_maps_fields(project_config) -> None:
@@ -32,7 +32,7 @@ def test_local_source_preserves_explicit_record_source(tmp_path) -> None:
 
 
 def test_registry_lists_builtin_plugins() -> None:
-    from sft_dataset_creator.registry import available_plugins
+    from corpus2instruct.registry import available_plugins
 
     plugins = available_plugins()
     assert "local" in plugins["sources"]

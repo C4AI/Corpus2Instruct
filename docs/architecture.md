@@ -272,11 +272,11 @@ runs/<run-id>/
 
 Entry points públicos:
 
-- `sft_dataset_creator.sources`;
-- `sft_dataset_creator.tasks`;
-- `sft_dataset_creator.backends`;
-- `sft_dataset_creator.evaluators`;
-- `sft_dataset_creator.exporters`.
+- `corpus2instruct.sources`;
+- `corpus2instruct.tasks`;
+- `corpus2instruct.backends`;
+- `corpus2instruct.evaluators`;
+- `corpus2instruct.exporters`.
 
 Uma extensão de task deve respeitar a interface de request, payload aplicável
 ou inaplicável e candidato com três roles. A ordem canônica das built-ins não é

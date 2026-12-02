@@ -33,6 +33,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from dataset_task_labeler.config import LabelerConfig
+from dataset_task_labeler.paths import resolve_path
 from dataset_task_labeler.selection import SELECTION_DIR
 from dataset_task_labeler.selection.catalog import catalog_path, write_json, write_table
 from dataset_task_labeler.selection.grouping import families_path
@@ -247,7 +248,7 @@ def embed_representatives(
         processes = {
             gpu: context.Process(
                 target=_worker,
-                args=(gpu, settings, str(work_dir), root, shard_paths, str(config.model_cache_dir), tasks, events),
+                args=(gpu, settings, str(work_dir), root, shard_paths, str(resolve_path(config.model_cache_dir)), tasks, events),
                 # Not a daemon: vLLM starts its engine as a child process; the group is stopped explicitly.
                 daemon=False,
             )

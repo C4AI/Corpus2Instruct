@@ -95,9 +95,9 @@ e à compatibilidade do checkpoint no hardware real antes de planejar.
 Depois da escolha e dos ajustes, na máquina de geração:
 
 ```bash
-.venv/bin/sft-dataset doctor -c runs/cutia-generation-v1/config.json
-.venv/bin/sft-dataset plan -c runs/cutia-generation-v1/config.json --run-dir runs/cutia-generation-v1/run
-.venv/bin/sft-dataset run --plan runs/cutia-generation-v1/run/plan.json
+.venv/bin/corpus2instruct doctor -c runs/cutia-generation-v1/config.json
+.venv/bin/corpus2instruct plan -c runs/cutia-generation-v1/config.json --run-dir runs/cutia-generation-v1/run
+.venv/bin/corpus2instruct run --plan runs/cutia-generation-v1/run/plan.json
 ```
 
 `doctor` sem `--smoke-models` inspeciona o ambiente sem carregar o modelo.
@@ -107,7 +107,7 @@ diagnóstico separado.
 Ao terminar com `completed`, `run` gera os exports automaticamente. O comando
 `export` serve para regenerar essa saída a partir dos aceitos, sem inferência.
 Se precisar retomar após encerrar a execução anterior, use
-`sft-dataset run --resume runs/cutia-generation-v1/run` no mesmo ambiente.
+`corpus2instruct run --resume runs/cutia-generation-v1/run` no mesmo ambiente.
 A inferência local não usa `OPENAI_API_KEY` nem orçamento de API em dólares;
 Hugging Face é usado na
 preparação da base fixada por SHA e na publicação, com `HF_ORG_TOKEN`.
@@ -256,8 +256,8 @@ item:
 ## Baseline, comparação A/B e regressão
 
 ```bash
-.venv/bin/sft-dataset export-prompts --recipe legacy-v3 --output docs/prompts-25-tarefas.json
-.venv/bin/sft-dataset export-prompts --recipe assigned-v1 --output docs/prompts-assigned-v1.json
+.venv/bin/corpus2instruct export-prompts --recipe legacy-v3 --output docs/prompts-25-tarefas.json
+.venv/bin/corpus2instruct export-prompts --recipe assigned-v1 --output docs/prompts-assigned-v1.json
 ```
 
 A primeira reproduz as requisições revisadas do baseline. A segunda renderiza

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from sft_dataset_creator.config import save_config
-from sft_dataset_creator.publisher import publish_run
+from corpus2instruct.config import save_config
+from corpus2instruct.publisher import publish_run
 
 
 def test_publish_run_uses_generic_huggingface_repo(project_config, tmp_path, monkeypatch) -> None:

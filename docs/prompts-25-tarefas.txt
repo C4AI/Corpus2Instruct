@@ -1,7 +1,7 @@
 PROMPTS ATUAIS DAS 25 TAREFAS — EXPORTAÇÃO PARA REVISÃO
 
 Data da extração: 28/11/2026.
-Origem: sft_dataset_creator/prompts.py e sft_dataset_creator/tasks.py.
+Origem: corpus2instruct/prompts.py e corpus2instruct/tasks.py.
 Modo atual de novas execuções v3: require_evidence=False.
 Os textos dos prompts e os exemplos demonstrativos abaixo foram extraídos
 diretamente das constantes carregadas pelo programa, sem reescrita.

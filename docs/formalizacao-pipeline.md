@@ -434,14 +434,14 @@ Alguns pontos merecem aparecer como limitacoes ou ameacas a validade:
 
 Pontos principais da implementacao:
 
-- Perfil de elegibilidade da Wikipedia: `sft_dataset_creator/profiles.py`.
-- Normalizacao das fontes: `sft_dataset_creator/sources.py`.
-- Chunking: `sft_dataset_creator/chunking.py`.
-- Planejamento dos slots: `sft_dataset_creator/planner.py`.
-- Prompts e instrucoes por tarefa: `sft_dataset_creator/prompts.py`.
-- Schema e construcao de candidatos: `sft_dataset_creator/tasks.py`.
-- Execucao, tentativas e retomada: `sft_dataset_creator/engine.py`.
-- Ledger SQLite: `sft_dataset_creator/state.py`.
-- Filtros deterministas: `sft_dataset_creator/evaluators.py`.
-- Deteccao de referencia a fonte oculta e fingerprints: `sft_dataset_creator/quality.py`.
-- Exportacao e trava final: `sft_dataset_creator/exporters.py`.
+- Perfil de elegibilidade da Wikipedia: `corpus2instruct/profiles.py`.
+- Normalizacao das fontes: `corpus2instruct/sources.py`.
+- Chunking: `corpus2instruct/chunking.py`.
+- Planejamento dos slots: `corpus2instruct/planner.py`.
+- Prompts e instrucoes por tarefa: `corpus2instruct/prompts.py`.
+- Schema e construcao de candidatos: `corpus2instruct/tasks.py`.
+- Execucao, tentativas e retomada: `corpus2instruct/engine.py`.
+- Ledger SQLite: `corpus2instruct/state.py`.
+- Filtros deterministas: `corpus2instruct/evaluators.py`.
+- Deteccao de referencia a fonte oculta e fingerprints: `corpus2instruct/quality.py`.
+- Exportacao e trava final: `corpus2instruct/exporters.py`.

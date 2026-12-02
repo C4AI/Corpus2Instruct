@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "corpus2instruct"
-version = "0.3.0"
+version = "0.4.0"
 description = "Corpus2Instruct: reproducible local instruction datasets from labeled corpora."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -51,17 +51,16 @@ all = [
 
 [project.scripts]
 corpus2instruct = "corpus2instruct.cli:app"
-sft-dataset = "sft_dataset_creator.cli:app"
 
-[project.entry-points."sft_dataset_creator.sources"]
-local = "sft_dataset_creator.sources:LocalFileSource"
-huggingface = "sft_dataset_creator.sources:HuggingFaceSource"
+[project.entry-points."corpus2instruct.sources"]
+local = "corpus2instruct.sources:LocalFileSource"
+huggingface = "corpus2instruct.sources:HuggingFaceSource"
 
-[project.entry-points."sft_dataset_creator.evaluators"]
-composite = "sft_dataset_creator.evaluators:CompositeEvaluator"
+[project.entry-points."corpus2instruct.evaluators"]
+composite = "corpus2instruct.evaluators:CompositeEvaluator"
 
 [tool.setuptools.packages.find]
-include = ["corpus2instruct*", "sft_dataset_creator*"]
+include = ["corpus2instruct*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

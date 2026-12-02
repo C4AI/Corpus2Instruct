@@ -14,6 +14,7 @@ from rich.console import Console
 from rich.table import Table
 
 from dataset_task_labeler.config import CONFIG_FILE, LabelerConfig, compare_identity, load_config, save_config
+from dataset_task_labeler.paths import resolve_path
 from dataset_task_labeler.profiles import PROFILES, resolve_profile
 from dataset_task_labeler.taxonomy import TASK_NAMES, TAXONOMY_VERSION
 
@@ -567,7 +568,7 @@ def doctor(work_dir: WorkDir, profile: Profile = None) -> None:
     if config is not None:
         from huggingface_hub import snapshot_download
 
-        cache = str(Path(config.model_cache_dir).expanduser().resolve())
+        cache = str(resolve_path(Path(config.model_cache_dir).expanduser()).resolve())
         engines = {engine.model: engine for engine in [config.primary, config.review, *config.candidate_models.values()]}
         for model, engine in engines.items():
             if engine.backend != "vllm":

@@ -1,7 +1,7 @@
 CORPUS2INSTRUCT — GERAÇÃO LOCAL DO CUTIA-SFT-V1
 
-Execute os comandos a partir da raiz do Corpus2Instruct. O comando antigo
-sft-dataset permanece como alias de compatibilidade. Este fluxo usa a receita
+Execute os comandos a partir da raiz do Corpus2Instruct. A partir da 0.4.0 o
+único comando é corpus2instruct (sem alias sft-dataset). Este fluxo usa a receita
 assigned-v1, o catálogo cutia-catalog-v2 e os rótulos task-labels-v2. A geração
 processa os pares atribuídos da base completa, com checkpoints e retomada.
 A inferência principal será local, com vLLM, em uma DGX H100. O checkpoint

@@ -4,14 +4,14 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from sft_dataset_creator.config import (
+from corpus2instruct.config import (
     MatrixProjectConfig,
     MatrixTargetConfig,
     PerDocumentConfig,
     SourceConfig,
 )
-from sft_dataset_creator.planner import build_plan, load_document_snapshot, load_plan
-from sft_dataset_creator.state import RunState
+from corpus2instruct.planner import build_plan, load_document_snapshot, load_plan
+from corpus2instruct.state import RunState
 
 
 def _slots(run_dir: Path):

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from sft_dataset_creator.config import EvaluationConfig, GenerationConfig
-from sft_dataset_creator.evaluators import deterministic_evaluation, should_route_to_llm
-from sft_dataset_creator.models import ChatMessage, Document, EvidenceSpan, SFTCandidate
+from corpus2instruct.config import EvaluationConfig, GenerationConfig
+from corpus2instruct.evaluators import deterministic_evaluation, should_route_to_llm
+from corpus2instruct.models import ChatMessage, Document, EvidenceSpan, SFTCandidate
 
 
 _DOCUMENT_TEXT = "A sufficiently long grounded document passage."

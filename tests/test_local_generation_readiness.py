@@ -5,16 +5,16 @@ import json
 
 import pytest
 
-from sft_dataset_creator import doctor, engine
-from sft_dataset_creator.assigned import planner as assigned_planner
-from sft_dataset_creator.assigned.planner import check_assigned_input
-from sft_dataset_creator.backends import (
+from corpus2instruct import doctor, engine
+from corpus2instruct.assigned import planner as assigned_planner
+from corpus2instruct.assigned.planner import check_assigned_input
+from corpus2instruct.backends import (
     BackendProcess,
     HuggingFaceTokenCounter,
     VLLMLocalBackend,
     create_token_counter,
 )
-from sft_dataset_creator.config import (
+from corpus2instruct.config import (
     LOCAL_MODEL_PLACEHOLDER,
     AssignedProjectConfig,
     GenerationConfig,
@@ -22,8 +22,8 @@ from sft_dataset_creator.config import (
     load_config,
     save_config,
 )
-from sft_dataset_creator.models import DatasetPlan
-from sft_dataset_creator.planner import build_plan
+from corpus2instruct.models import DatasetPlan
+from corpus2instruct.planner import build_plan
 
 
 @pytest.fixture

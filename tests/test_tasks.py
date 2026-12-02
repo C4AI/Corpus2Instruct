@@ -6,17 +6,17 @@ from copy import deepcopy
 import pytest
 from pydantic import ValidationError
 
-from sft_dataset_creator.backends import FakeBackend
-from sft_dataset_creator.config import GenerationConfig
-from sft_dataset_creator.models import BackendResponse, Document, Section
-from sft_dataset_creator.prompts import (
+from corpus2instruct.backends import FakeBackend
+from corpus2instruct.config import GenerationConfig
+from corpus2instruct.models import BackendResponse, Document, Section
+from corpus2instruct.prompts import (
     TASK_INSTRUCTIONS,
     _DEMO_SECTION_ID,
     _LEGACY_TASK_INSTRUCTION_SPECS,
     _TASK_INSTRUCTION_SPECS,
 )
-from sft_dataset_creator.registry import available_plugins
-from sft_dataset_creator.task_contracts import (
+from corpus2instruct.registry import available_plugins
+from corpus2instruct.task_contracts import (
     CANONICAL_TASK_NAMES,
     EXACT_TASK_NAMES,
     INTENT_LABELS,
@@ -24,7 +24,7 @@ from sft_dataset_creator.task_contracts import (
     response_schema_for_task,
     validate_task_response,
 )
-from sft_dataset_creator.tasks import CHAT_TEMPLATE_TOKEN_MARGIN, GenericTaskRecipe
+from corpus2instruct.tasks import CHAT_TEMPLATE_TOKEN_MARGIN, GenericTaskRecipe
 
 
 @pytest.fixture

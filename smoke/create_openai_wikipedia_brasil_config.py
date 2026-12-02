@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from sft_dataset_creator.config import (
+from corpus2instruct.config import (
     BatchingConfig,
     CANONICAL_TASKS,
     CorpusSelection,
@@ -16,7 +16,7 @@ from sft_dataset_creator.config import (
     SourceConfig,
     save_config,
 )
-from sft_dataset_creator.openai_api import MODEL_PRICES, with_openai_defaults
+from corpus2instruct.openai_api import MODEL_PRICES, with_openai_defaults
 
 
 def main() -> None:

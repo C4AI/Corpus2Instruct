@@ -7,7 +7,7 @@ authors:
     given-names: Matheus Costa
     orcid: "https://orcid.org/0009-0009-4542-6236"
     website: "https://lattes.cnpq.br/3420386831460864"
-version: 0.3.0
+version: 0.4.0
 date-released: "2026-12-01"
 repository-code: "https://github.com/C4AI/Corpus2Instruct"
 url: "https://github.com/C4AI/Corpus2Instruct"

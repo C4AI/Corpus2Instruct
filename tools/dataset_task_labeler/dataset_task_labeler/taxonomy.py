@@ -1,7 +1,7 @@
 """The 25 SFT tasks, their applicability rubrics and the label encodings.
 
 The task names and their order mirror the generator's active catalog,
-``sft_dataset_creator.assigned.catalog.ACTIVE_TASKS`` (``cutia-catalog-v2``).
+``corpus2instruct.assigned.catalog.ACTIVE_TASKS`` (``cutia-catalog-v2``).
 This package stays installable on its own, so the names are duplicated here and
 a test checks that both lists stay identical.
 

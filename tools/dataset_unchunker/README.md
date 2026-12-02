@@ -2,7 +2,7 @@
 
 Generic utility for reconstructing datasets that were split into chunk rows.
 
-The package is intentionally isolated from `sft_dataset_creator`. It can read a
+The package is intentionally isolated from `corpus2instruct`. It can read a
 local Parquet file, a Parquet file from a Hugging Face dataset repo, or regular
 Hub dataset splits, then write a dechunked dataset with reports.
 

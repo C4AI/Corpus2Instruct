@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from dataset_task_labeler.config import DatasetConfig
+from dataset_task_labeler.paths import resolve_path
 from dataset_task_labeler.prompts import document_block
 
 
@@ -84,7 +85,7 @@ def list_remote_shards(dataset: DatasetConfig, token: str | None = None) -> list
 def list_local_shards(dataset: DatasetConfig) -> list[ShardInfo]:
     if dataset.local_path is None:
         raise ValueError("dataset.local_path is not set")
-    root = dataset.local_path
+    root = resolve_path(dataset.local_path)
     names = [path.relative_to(root).as_posix() for path in root.rglob("*.parquet")]
     by_split = _split_files(dataset, names)
     entries = {
@@ -95,7 +96,7 @@ def list_local_shards(dataset: DatasetConfig) -> list[ShardInfo]:
 
 
 def source_root(dataset: DatasetConfig, work_dir: Path) -> Path:
-    return dataset.local_path if dataset.local_path is not None else work_dir / SOURCE_DIR
+    return resolve_path(dataset.local_path) if dataset.local_path is not None else work_dir / SOURCE_DIR
 
 
 def _verify_one(args: tuple[str, str | None]) -> tuple[str, str]:

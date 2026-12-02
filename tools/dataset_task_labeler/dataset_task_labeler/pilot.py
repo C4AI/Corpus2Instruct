@@ -24,6 +24,7 @@ from typing import Any
 from dataset_task_labeler.config import EngineConfig, LabelerConfig, save_config
 from dataset_task_labeler.engine import Coordinator, Item, NullUI, RunUI, SignalGuard, StopFlag, ensure_models, prepare
 from dataset_task_labeler.families import group_families, split_by_family
+from dataset_task_labeler.paths import resolve_path
 from dataset_task_labeler.metrics import empty_list_audit, macro, task_metrics
 from dataset_task_labeler.prompts import CharTokenizer
 from dataset_task_labeler.source import ShardInfo, read_documents, source_root
@@ -294,9 +295,9 @@ def _tokenizer(config: LabelerConfig) -> Any:
     from transformers import AutoTokenizer
 
     return AutoTokenizer.from_pretrained(
-        config.primary.tokenizer or config.primary.model,
+        resolve_path(config.primary.tokenizer or config.primary.model),
         revision=config.primary.revision,
-        cache_dir=str(Path(config.model_cache_dir).expanduser().resolve()),
+        cache_dir=str(resolve_path(Path(config.model_cache_dir).expanduser()).resolve()),
     )
 
 

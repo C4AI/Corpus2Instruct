@@ -1,23 +1,18 @@
-"""Public Corpus2Instruct API.
+"""Corpus2Instruct: plan, generate, validate and publish instruction datasets."""
 
-The implementation namespace remains ``sft_dataset_creator`` so existing
-plugins, imports and labeling runs retain their original identities.
-"""
-
-from sft_dataset_creator import (
+from corpus2instruct.config import (
     AssignedProjectConfig,
-    BatchGenerationResult,
     BatchingConfig,
     MatrixProjectConfig,
     ProjectConfig,
-    __version__,
-    build_plan,
-    execute_plan,
-    export_run,
     load_config,
-    publish_run,
-    tune_project,
 )
+from corpus2instruct.engine import execute_plan
+from corpus2instruct.exporters import export_run
+from corpus2instruct.models import BatchGenerationResult
+from corpus2instruct.planner import build_plan
+from corpus2instruct.publisher import publish_run
+from corpus2instruct.tuning import tune_project
 
 __all__ = [
     "AssignedProjectConfig",
@@ -32,3 +27,5 @@ __all__ = [
     "publish_run",
     "tune_project",
 ]
+
+__version__ = "0.4.0"

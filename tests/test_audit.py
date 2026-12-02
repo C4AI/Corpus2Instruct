@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 
-from sft_dataset_creator.audit import create_audit_sample, score_audit
-from sft_dataset_creator.engine import execute_plan
-from sft_dataset_creator.planner import build_plan
+from corpus2instruct.audit import create_audit_sample, score_audit
+from corpus2instruct.engine import execute_plan
+from corpus2instruct.planner import build_plan
 
 
 def test_audit_sample_and_score(project_config, tmp_path) -> None:

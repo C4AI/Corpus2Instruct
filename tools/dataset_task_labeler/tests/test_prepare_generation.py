@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("sft_dataset_creator")
+pytest.importorskip("corpus2instruct")
 
 from dataset_task_labeler.config import save_config
 from dataset_task_labeler.profiles import resolve_profile
 from dataset_task_labeler.split_publish import _sidecar, publication_receipt_path
 from dataset_task_labeler.taxonomy import TASK_NAMES, TAXONOMY_VERSION, taxonomy_fingerprint
-from sft_dataset_creator.config import load_config
+from corpus2instruct.config import load_config
 
 
 ROOT = Path(__file__).resolve().parents[3]

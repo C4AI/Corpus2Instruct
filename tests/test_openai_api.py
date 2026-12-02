@@ -8,10 +8,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from sft_dataset_creator.config import BatchingConfig, GenerationConfig
-from sft_dataset_creator.engine import GenerationJob, _request_stream
-from sft_dataset_creator.models import ChatMessage, GenerationRequest, PlannedSlot
-from sft_dataset_creator.openai_api import (
+from corpus2instruct.config import BatchingConfig, GenerationConfig
+from corpus2instruct.engine import GenerationJob, _request_stream
+from corpus2instruct.models import ChatMessage, GenerationRequest, PlannedSlot
+from corpus2instruct.openai_api import (
     OPENAI_API_BASE_URL,
     PUBLIC_REASONING_CLOSE,
     PUBLIC_REASONING_OPEN,
@@ -22,8 +22,8 @@ from sft_dataset_creator.openai_api import (
     response_body,
     with_openai_defaults,
 )
-from sft_dataset_creator.state import RunState
-from sft_dataset_creator.task_contracts import response_schema_for_task
+from corpus2instruct.state import RunState
+from corpus2instruct.task_contracts import response_schema_for_task
 
 
 def _config(
@@ -468,11 +468,11 @@ def test_budget_stop_releases_every_prepared_request_that_was_not_dispatched(
         for index in range(4)
     ]
     monkeypatch.setattr(
-        "sft_dataset_creator.engine._prepare_matrix_request_chunk",
+        "corpus2instruct.engine._prepare_matrix_request_chunk",
         lambda *_args, **_kwargs: (requests, []),
     )
     monkeypatch.setattr(
-        "sft_dataset_creator.openai_api.estimate_request_cost_microusd",
+        "corpus2instruct.openai_api.estimate_request_cost_microusd",
         lambda **_kwargs: 400_000,
     )
     config = _config(api_mode="batch")
@@ -834,7 +834,7 @@ def test_multi_run_dashboard_exposes_isolated_runs(tmp_path: Path) -> None:
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    from sft_dataset_creator.dashboard import create_dashboard_app
+    from corpus2instruct.dashboard import create_dashboard_app
 
     roots = [tmp_path / "gemma", tmp_path / "openai"]
     for index, root in enumerate(roots):

@@ -25,7 +25,7 @@ from dataset_task_labeler.taxonomy import (
 
 
 def test_task_names_match_the_generator_catalog() -> None:
-    catalog = pytest.importorskip("sft_dataset_creator.assigned.catalog")
+    catalog = pytest.importorskip("corpus2instruct.assigned.catalog")
     assert TASK_NAMES == catalog.ACTIVE_TASKS
     # Historical tasks now hosted as variants must not reappear as labels.
     assert not set(catalog.TASK_ALIASES) & set(TASK_NAMES)

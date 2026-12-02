@@ -8,13 +8,13 @@ from typing import Any
 
 import pytest
 
-from sft_dataset_creator import engine, evaluators
-from sft_dataset_creator.assigned.catalog import ACTIVE_TASKS, variant_key
-from sft_dataset_creator.assigned.contracts import FormatError, render_response
-from sft_dataset_creator.assigned.prompts import DEMONSTRATIONS
-from sft_dataset_creator.assigned.recipe import AssignedTaskRecipe
-from sft_dataset_creator.assigned.review import format_review
-from sft_dataset_creator.config import (
+from corpus2instruct import engine, evaluators
+from corpus2instruct.assigned.catalog import ACTIVE_TASKS, variant_key
+from corpus2instruct.assigned.contracts import FormatError, render_response
+from corpus2instruct.assigned.prompts import DEMONSTRATIONS
+from corpus2instruct.assigned.recipe import AssignedTaskRecipe
+from corpus2instruct.assigned.review import format_review
+from corpus2instruct.config import (
     AssignedProjectConfig,
     CheckpointConfig,
     GenerationConfig,
@@ -24,9 +24,9 @@ from sft_dataset_creator.config import (
     StudentConfig,
     load_config,
 )
-from sft_dataset_creator.engine import execute_plan
-from sft_dataset_creator.models import BackendResponse, Document, PlannedSlot
-from sft_dataset_creator.planner import build_plan, load_plan
+from corpus2instruct.engine import execute_plan
+from corpus2instruct.models import BackendResponse, Document, PlannedSlot
+from corpus2instruct.planner import build_plan, load_plan
 
 
 REASONING_TASKS = {"reasoning", "numerical_reasoning"}

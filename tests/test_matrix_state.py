@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from sft_dataset_creator.models import PlannedSlot
-from sft_dataset_creator.state import RunState
+from corpus2instruct.models import PlannedSlot
+from corpus2instruct.state import RunState
 
 
 def _slot(slot_id: str, task: str, ordinal: int) -> PlannedSlot:

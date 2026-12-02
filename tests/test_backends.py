@@ -3,15 +3,15 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from sft_dataset_creator.backends import FakeBackend, _parse_json
-from sft_dataset_creator.config import GenerationConfig
-from sft_dataset_creator.models import Document
-from sft_dataset_creator.task_contracts import (
+from corpus2instruct.backends import FakeBackend, _parse_json
+from corpus2instruct.config import GenerationConfig
+from corpus2instruct.models import Document
+from corpus2instruct.task_contracts import (
     CANONICAL_TASK_NAMES,
     InapplicableTaskResult,
     LEGACY_TASK_NAMES,
 )
-from sft_dataset_creator.tasks import GenericTaskRecipe
+from corpus2instruct.tasks import GenericTaskRecipe
 
 
 @pytest.fixture

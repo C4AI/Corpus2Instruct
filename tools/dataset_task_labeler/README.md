@@ -56,7 +56,7 @@ A taxonomia (critérios de aplicabilidade das 25 tarefas) está em
 [`dataset_task_labeler/taxonomy.py`](dataset_task_labeler/taxonomy.py) e o prompt
 em [`dataset_task_labeler/prompts.py`](dataset_task_labeler/prompts.py). A versão
 atual, `task-labels-v2`, segue o catálogo ativo do gerador
-(`sft_dataset_creator.assigned.catalog.ACTIVE_TASKS`): `short_answer` passou a ser
+(`corpus2instruct.assigned.catalog.ACTIVE_TASKS`): `short_answer` passou a ser
 variante de `closed_qa`, `structured_extraction` de `information_extraction`, e
 entraram `numerical_reasoning` e `procedural_qa`. Os outros 21 critérios são os
 da `task-labels-v1`. A aprovação do Muse foi medida na `task-labels-v1`; a v2 não
@@ -71,7 +71,7 @@ Da raiz do projeto:
 ```
 
 Os modelos ficam em `.cache/sft-dataset-creator/models`, o mesmo cache do
-projeto principal; o Gemma já baixado é reaproveitado. As réplicas rodam com
+projeto principal (nome histórico mantido); o Gemma já baixado é reaproveitado. As réplicas rodam com
 `HF_HUB_OFFLINE=1`, então uma queda de rede não impede o reinício de uma réplica.
 
 `dataset-task-labeler doctor --work-dir runs/carolina-task-labels-v1` confere
@@ -289,6 +289,11 @@ suas réplicas rodam com o interpretador de `.venv-muse-glimmer` (campo
 uv venv .venv-muse-glimmer --python 3.12
 VIRTUAL_ENV=$PWD/.venv-muse-glimmer uv pip install "vllm==0.28.0" -e tools/dataset_task_labeler
 ```
+
+O caminho do interpretador fica gravado em `labeler.json` e não entra na
+identidade dos rótulos. Se o checkout mudar de pasta, ele é resolvido pelo mapa
+local do checkout (`tools/checkout_paths.py`, veja o
+[guia de migração](../../docs/migracao-corpus2instruct.md)), sem reescrever o arquivo.
 
 ### 5. Publicação
 

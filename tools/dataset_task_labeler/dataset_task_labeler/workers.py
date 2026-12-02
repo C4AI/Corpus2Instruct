@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from dataset_task_labeler.config import EngineConfig
+from dataset_task_labeler.paths import resolve_path
 from dataset_task_labeler.prompts import CharTokenizer, PromptRenderer, RenderedPrompt
 from dataset_task_labeler.taxonomy import (
     TASK_COUNT,
@@ -203,8 +204,8 @@ class VllmBackend(Backend):
         engine = spec.engine
         self.engine = engine
         kwargs: dict[str, Any] = {
-            "model": engine.model,
-            "tokenizer": engine.tokenizer or engine.model,
+            "model": resolve_path(engine.model),
+            "tokenizer": resolve_path(engine.tokenizer or engine.model),
             "tensor_parallel_size": engine.tensor_parallel_size,
             "max_model_len": engine.max_model_len,
             "max_num_seqs": engine.max_num_seqs,

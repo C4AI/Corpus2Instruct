@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import json
 
-from sft_dataset_creator.config import MatrixProjectConfig, MatrixTargetConfig
-from sft_dataset_creator.exporters import MessagesExporter, export_run
-from sft_dataset_creator.models import (
+from corpus2instruct.config import MatrixProjectConfig, MatrixTargetConfig
+from corpus2instruct.exporters import MessagesExporter, export_run
+from corpus2instruct.models import (
     ChatMessage,
     EvaluationResult,
     EvidenceSpan,
     PlannedSlot,
     SFTCandidate,
 )
-from sft_dataset_creator.state import RunState
+from corpus2instruct.state import RunState
 
 
 def _candidate() -> SFTCandidate:

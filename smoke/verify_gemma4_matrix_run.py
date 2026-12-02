@@ -5,13 +5,13 @@ import json
 import sqlite3
 from pathlib import Path
 
-from sft_dataset_creator.config import load_config
-from sft_dataset_creator.document_store import SQLiteDocumentStore
-from sft_dataset_creator.evaluators import deterministic_evaluation
-from sft_dataset_creator.models import DatasetPlan, RunReport, SFTCandidate
-from sft_dataset_creator.quality import candidate_source_reference
-from sft_dataset_creator.state import RunState
-from sft_dataset_creator.task_contracts import (
+from corpus2instruct.config import load_config
+from corpus2instruct.document_store import SQLiteDocumentStore
+from corpus2instruct.evaluators import deterministic_evaluation
+from corpus2instruct.models import DatasetPlan, RunReport, SFTCandidate
+from corpus2instruct.quality import candidate_source_reference
+from corpus2instruct.state import RunState
+from corpus2instruct.task_contracts import (
     CANONICAL_TASK_NAMES,
     candidate_contract_reference_values,
     exact_output_issue,

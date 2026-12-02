@@ -7,13 +7,13 @@ import sqlite3
 import pytest
 from pydantic import ValidationError
 
-from sft_dataset_creator.backends import BackendProcess
-from sft_dataset_creator.config import BatchingConfig, GenerationConfig, load_config
-from sft_dataset_creator.engine import execute_plan
-from sft_dataset_creator.models import ChatMessage, GenerationRequest
-from sft_dataset_creator.planner import build_plan
-from sft_dataset_creator.state import RunState
-from sft_dataset_creator.tuning import tune_project
+from corpus2instruct.backends import BackendProcess
+from corpus2instruct.config import BatchingConfig, GenerationConfig, load_config
+from corpus2instruct.engine import execute_plan
+from corpus2instruct.models import ChatMessage, GenerationRequest
+from corpus2instruct.planner import build_plan
+from corpus2instruct.state import RunState
+from corpus2instruct.tuning import tune_project
 
 
 SCHEMA = {"type": "object", "properties": {"instruction": {"type": "string"}}}

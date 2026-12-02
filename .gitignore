@@ -22,3 +22,5 @@ tmp/
 /run.db-wal
 /run.db-shm
 /report_overleaf.zip
+# Local, per-checkout path map (tools/checkout_paths.py)
+.corpus2instruct/

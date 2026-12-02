@@ -35,11 +35,11 @@ Os exports ficam em `runs/geracao/exports/`.
 [Fluxo CutIA e preparação dos rótulos](docs/geracao-cutia.txt) ·
 [Tarefas e contratos](docs/assigned-pairs.md) ·
 [Rotulagem](tools/dataset_task_labeler/README.md) ·
-[Migração e compatibilidade](docs/migracao-corpus2instruct.md)
+[Migração para a 0.4.0](docs/migracao-corpus2instruct.md)
 
 ## Citação e créditos
 
-**MONTEIRO, M. C. Corpus2Instruct. Versão 0.3.0, 2026.**
+**MONTEIRO, M. C. Corpus2Instruct. Versão 0.4.0, 2026.**
 [Citação estruturada](CITATION.cff) ·
 [ORCID](https://orcid.org/0009-0009-4542-6236) ·
 [Lattes](https://lattes.cnpq.br/3420386831460864) · [Créditos](CREDITS.md)

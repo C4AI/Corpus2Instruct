@@ -6,7 +6,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from sft_dataset_creator.config import (
+from corpus2instruct.config import (
     CANONICAL_TASKS,
     CompositionConfig,
     CorpusSelection,

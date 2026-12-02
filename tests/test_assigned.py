@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from sft_dataset_creator import engine as engine_module
-from sft_dataset_creator import evaluators as evaluators_module
-from sft_dataset_creator import planner as planner_module
-from sft_dataset_creator.assigned import recipe as recipe_module
-from sft_dataset_creator.assigned.catalog import (
+from corpus2instruct import engine as engine_module
+from corpus2instruct import evaluators as evaluators_module
+from corpus2instruct import planner as planner_module
+from corpus2instruct.assigned import recipe as recipe_module
+from corpus2instruct.assigned.catalog import (
     ACTIVE_TASKS,
     INTENT_LABELS,
     INTENT_SCENARIOS,
@@ -25,7 +25,7 @@ from sft_dataset_creator.assigned.catalog import (
     variant_key,
     variant_params,
 )
-from sft_dataset_creator.assigned.contracts import (
+from corpus2instruct.assigned.contracts import (
     FormatError,
     InapplicableResponse,
     compute_numerical_answer,
@@ -33,12 +33,12 @@ from sft_dataset_creator.assigned.contracts import (
     render_response,
     response_schema,
 )
-from sft_dataset_creator.assigned.fake import fake_assigned_envelope
-from sft_dataset_creator.assigned.planner import InputContractError, check_assigned_input
-from sft_dataset_creator.assigned.prompts import DEMONSTRATIONS, GENERATOR_SYSTEM_PROMPT
-from sft_dataset_creator.assigned.recipe import AssignedTaskRecipe, SlotRequest
-from sft_dataset_creator.backends import ApproximateTokenCounter
-from sft_dataset_creator.config import (
+from corpus2instruct.assigned.fake import fake_assigned_envelope
+from corpus2instruct.assigned.planner import InputContractError, check_assigned_input
+from corpus2instruct.assigned.prompts import DEMONSTRATIONS, GENERATOR_SYSTEM_PROMPT
+from corpus2instruct.assigned.recipe import AssignedTaskRecipe, SlotRequest
+from corpus2instruct.backends import ApproximateTokenCounter
+from corpus2instruct.config import (
     AssignedProjectConfig,
     BatchingConfig,
     CheckpointConfig,
@@ -51,18 +51,18 @@ from sft_dataset_creator.config import (
     load_config,
     save_config,
 )
-from sft_dataset_creator.engine import execute_plan, task_recipe
-from sft_dataset_creator.models import BackendResponse, Document, GenerationRequest, PlannedSlot
-from sft_dataset_creator.openai_api import (
+from corpus2instruct.engine import execute_plan, task_recipe
+from corpus2instruct.models import BackendResponse, Document, GenerationRequest, PlannedSlot
+from corpus2instruct.openai_api import (
     _structured_output_schema,
     parse_openai_response,
     response_body,
     with_openai_defaults,
 )
-from sft_dataset_creator.planner import build_plan, load_plan
-from sft_dataset_creator.prompt_export import assigned_export, baseline_export
-from sft_dataset_creator.revalidation import revalidate_stored_responses
-from sft_dataset_creator.state import RunState
+from corpus2instruct.planner import build_plan, load_plan
+from corpus2instruct.prompt_export import assigned_export, baseline_export
+from corpus2instruct.revalidation import revalidate_stored_responses
+from corpus2instruct.state import RunState
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "assigned"
@@ -1101,12 +1101,12 @@ def test_revised_prompt_export_matches_the_committed_snapshot() -> None:
     snapshot = json.loads((DOCS / "prompts-assigned-v1.json").read_text(encoding="utf-8"))
     assert assigned_export() == snapshot, (
         "assigned-v1 prompts changed; review and regenerate with "
-        "`sft-dataset export-prompts --recipe assigned-v1 --output docs/prompts-assigned-v1.json`"
+        "`corpus2instruct export-prompts --recipe assigned-v1 --output docs/prompts-assigned-v1.json`"
     )
 
 
 def test_audit_sample_reviews_the_conversation_without_evidence(tmp_path: Path) -> None:
-    from sft_dataset_creator.audit import create_audit_sample
+    from corpus2instruct.audit import create_audit_sample
 
     config = _config(tmp_path, FIXTURES / "acceptance_base.jsonl")
     execute_plan(build_plan(config, tmp_path / "run"), config, run_dir=tmp_path / "run")

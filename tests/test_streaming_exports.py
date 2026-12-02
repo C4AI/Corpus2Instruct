@@ -5,10 +5,10 @@ import weakref
 
 import pytest
 
-from sft_dataset_creator import exporters
-from sft_dataset_creator.config import OutputConfig, SplitConfig
-from sft_dataset_creator.models import ChatMessage, EvaluationResult, EvidenceSpan, PlannedSlot, SFTCandidate
-from sft_dataset_creator.state import RunState
+from corpus2instruct import exporters
+from corpus2instruct.config import OutputConfig, SplitConfig
+from corpus2instruct.models import ChatMessage, EvaluationResult, EvidenceSpan, PlannedSlot, SFTCandidate
+from corpus2instruct.state import RunState
 
 
 @pytest.mark.parametrize("assigned", [False, True])

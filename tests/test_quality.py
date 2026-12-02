@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from sft_dataset_creator.quality import candidate_source_reference, source_reference
+from corpus2instruct.quality import candidate_source_reference, source_reference
 
 
 @pytest.mark.parametrize(

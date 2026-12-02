@@ -5,7 +5,7 @@ import os
 
 from typer.testing import CliRunner
 
-from sft_dataset_creator.cli import (
+from corpus2instruct.cli import (
     DEFAULT_TASKS,
     DEFAULT_MODEL,
     GEMMA_4_CONTEXT_WINDOW,
@@ -17,7 +17,7 @@ from sft_dataset_creator.cli import (
     _task_filter,
     app,
 )
-from sft_dataset_creator.config import CANONICAL_TASKS, save_config
+from corpus2instruct.config import CANONICAL_TASKS, save_config
 
 
 runner = CliRunner()

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from sft_dataset_creator.backends import BackendProcess
-from sft_dataset_creator.config import (
+from corpus2instruct.backends import BackendProcess
+from corpus2instruct.config import (
     DistributionConfig,
     EvaluationConfig,
     GenerationConfig,
@@ -15,9 +15,9 @@ from sft_dataset_creator.config import (
     SourceConfig,
     save_config,
 )
-from sft_dataset_creator.engine import execute_plan
-from sft_dataset_creator.exporters import export_run
-from sft_dataset_creator.models import (
+from corpus2instruct.engine import execute_plan
+from corpus2instruct.exporters import export_run
+from corpus2instruct.models import (
     ChatMessage,
     DatasetPlan,
     Document,
@@ -27,10 +27,10 @@ from sft_dataset_creator.models import (
     RunManifest,
     SFTCandidate,
 )
-from sft_dataset_creator.planner import build_plan, load_plan
-from sft_dataset_creator.state import RunState
-from sft_dataset_creator.task_contracts import InapplicableTaskResult
-from sft_dataset_creator.tasks import GenericTaskRecipe
+from corpus2instruct.planner import build_plan, load_plan
+from corpus2instruct.state import RunState
+from corpus2instruct.task_contracts import InapplicableTaskResult
+from corpus2instruct.tasks import GenericTaskRecipe
 
 
 def test_fake_backend_executes_and_resumes(project_config, tmp_path) -> None:

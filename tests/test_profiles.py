@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from sft_dataset_creator.models import Document
-from sft_dataset_creator.profiles import document_is_eligible
+from corpus2instruct.models import Document
+from corpus2instruct.profiles import document_is_eligible
 
 
 def _document(

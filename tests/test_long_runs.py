@@ -2,18 +2,18 @@ from __future__ import annotations
 
 import json
 
-from sft_dataset_creator.checkpoints import CheckpointWriter
-from sft_dataset_creator.config import (
+from corpus2instruct.checkpoints import CheckpointWriter
+from corpus2instruct.config import (
     DistributionConfig,
     MatrixProjectConfig,
     MatrixTargetConfig,
 )
-from sft_dataset_creator.document_store import SQLiteDocumentStore
-from sft_dataset_creator.engine import execute_plan
-from sft_dataset_creator.models import PlannedSlot
-from sft_dataset_creator.planner import build_plan
-from sft_dataset_creator.progress import ProgressReporter
-from sft_dataset_creator.state import RunState
+from corpus2instruct.document_store import SQLiteDocumentStore
+from corpus2instruct.engine import execute_plan
+from corpus2instruct.models import PlannedSlot
+from corpus2instruct.planner import build_plan
+from corpus2instruct.progress import ProgressReporter
+from corpus2instruct.state import RunState
 
 
 def test_checkpoint_writer_shards_and_resume_are_idempotent(project_config, tmp_path) -> None:
