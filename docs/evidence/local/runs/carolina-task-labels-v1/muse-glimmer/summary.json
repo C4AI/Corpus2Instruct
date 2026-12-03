@@ -1,0 +1,24 @@
+{
+  "model": "RedHatAI/Muse-Glimmer-30B-FP8-block",
+  "vllm": "0.28.0",
+  "output_format": "named",
+  "max_model_len": 131072,
+  "groups": {
+    "annotation": {
+      "docs": 410,
+      "seconds": 320.7826031530276,
+      "docs_per_second": 1.278124174970959,
+      "prompt_tokens_per_second": 3347.5662004268042,
+      "invalid_outputs": 0,
+      "truncated": 0
+    },
+    "review_bench": {
+      "docs": 1000,
+      "seconds": 528.195814621984,
+      "docs_per_second": 1.893237266023537,
+      "prompt_tokens_per_second": 3694.608980187814,
+      "invalid_outputs": 0,
+      "truncated": 0
+    }
+  }
+}

@@ -1,0 +1,638 @@
+{
+  "column": "sft_applicable_tasks",
+  "coverage": {
+    "decision_sources": {
+      "primary": 275703,
+      "review": 24297
+    },
+    "duplicate_rows": 0,
+    "empty_lists": 22,
+    "labeled_rows": 300000,
+    "labeled_splits": [
+      "train"
+    ],
+    "out_of_scope_rows": 0,
+    "truncated_inputs": 0,
+    "unique_inputs": 300000
+  },
+  "dataset": {
+    "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+    "repo_id": "br-llm-data/cutia-sft-base-pool-v1"
+  },
+  "distribution": {
+    "list_lengths": {
+      "0": 22,
+      "1": 3,
+      "10": 225,
+      "11": 1589,
+      "12": 4707,
+      "13": 5655,
+      "14": 9290,
+      "15": 14237,
+      "16": 20630,
+      "17": 22256,
+      "18": 27420,
+      "19": 31896,
+      "2": 6,
+      "20": 32600,
+      "21": 33843,
+      "22": 34674,
+      "23": 32237,
+      "24": 21551,
+      "25": 7115,
+      "3": 3,
+      "4": 1,
+      "6": 1,
+      "7": 6,
+      "8": 10,
+      "9": 23
+    },
+    "task_counts": {
+      "binary_qa_exact": 299950,
+      "brazilian_cultural_choice": 78936,
+      "causal_multiple_choice": 172818,
+      "classification": 289497,
+      "closed_qa": 299953,
+      "comparison": 186202,
+      "concept_explanation": 223169,
+      "definition": 299884,
+      "didactic_explanation": 227993,
+      "extractive_qa": 299960,
+      "fact_checking": 299927,
+      "fact_verification_exact": 299947,
+      "information_extraction": 299896,
+      "intent_classification": 157074,
+      "multiple_choice_exact": 258359,
+      "numerical_reasoning": 136416,
+      "procedural_qa": 71547,
+      "reasoning": 277322,
+      "rewrite": 299970,
+      "semantic_similarity": 297169,
+      "sentiment_exact": 80668,
+      "summarization": 298393,
+      "taxonomy": 243989,
+      "textual_entailment": 299952,
+      "timeline": 164812
+    },
+    "task_rates": {
+      "binary_qa_exact": 0.9998333333333334,
+      "brazilian_cultural_choice": 0.26312,
+      "causal_multiple_choice": 0.57606,
+      "classification": 0.96499,
+      "closed_qa": 0.9998433333333333,
+      "comparison": 0.6206733333333333,
+      "concept_explanation": 0.7438966666666667,
+      "definition": 0.9996133333333334,
+      "didactic_explanation": 0.7599766666666666,
+      "extractive_qa": 0.9998666666666667,
+      "fact_checking": 0.9997566666666666,
+      "fact_verification_exact": 0.9998233333333333,
+      "information_extraction": 0.9996533333333333,
+      "intent_classification": 0.52358,
+      "multiple_choice_exact": 0.8611966666666667,
+      "numerical_reasoning": 0.45472,
+      "procedural_qa": 0.23849,
+      "reasoning": 0.9244066666666667,
+      "rewrite": 0.9999,
+      "semantic_similarity": 0.9905633333333334,
+      "sentiment_exact": 0.2688933333333333,
+      "summarization": 0.9946433333333333,
+      "taxonomy": 0.8132966666666667,
+      "textual_entailment": 0.99984,
+      "timeline": 0.5493733333333334
+    }
+  },
+  "files": [
+    {
+      "column_sha256": {
+        "__domain__": "9341056308f07750a18aad115b39aabf8f1382af3260c94e1807ea427badc313",
+        "__perplexity__": "c2a3abb215c2d836418d7d25b3397add681c38247c8cfadd59416992b4aa0949",
+        "__source__": "474f133a290cee381c96325164cbbf481a13249e2cfeb31bb1245f4f543e7275",
+        "__stratum__": "9341056308f07750a18aad115b39aabf8f1382af3260c94e1807ea427badc313",
+        "__target__": "d7c9ecacdc6457a80764dddeb597ef007663a2914bf659f1e4fa74068e86a35a",
+        "article_id": "c2a72d8d1e40acc7540e831d6059215a355d7fcb9032632c960d43384a83007d",
+        "format": "30eb638b0b8b883374243705c244285b9ad7df01c44eb7816407752f4fb94e25",
+        "id": "2c5bcf9a6bf42845546963c136cfe6cd4a5c2f95842267460b2521e4dfd48ee5",
+        "meta": "c328e79b79e9e7547c74fbda832e3b90d87fdc3d2575317be4a8fe20ecb82338",
+        "pool_rank": "2f2620e2a829fbc0657d663ba9cd736b70796a2b2c259acb38c507c07a84c6ae",
+        "prompt_id": "6a922782808686abccbe07f1d7e7d968913eb1ecfd875c83d764c184c8a2d34b",
+        "source_file": "16b53bcd74b0cc86924c9907ac4b8f4a9fa926fa26ebc2094acf044f6664fbd2",
+        "source_row": "3d960551e5bb28cb8993a9a0afedacfc18c909c076ee69e88acdba161b4ad1f0",
+        "subset": "3fac1654825eaf7aa40c3174b263bfa63d9ee591297213a28fc55648dde173bf",
+        "text": "e8d8275cbca9cd292b1db2d15d1f7ba416ec1ec9f1534ef31a821b5cfea9c534",
+        "title": "ec9edccd2227530c4309e4df34f828ccf79298b12382cc2a22f436d0263837f2",
+        "topic_id": "9d74951f318b2350a32bc2ad9dd2a6cf9ee8c2f8a417b7a45ddb30f024d87a73"
+      },
+      "label_sha256": "9f22a60a2db09c0511977e74d98269a3427a749af23da44cc1f9cfa2eed72cc4",
+      "path": "data/train-00000-of-00006.parquet",
+      "row_groups": 5,
+      "rows": 50000,
+      "sha256": "9d263187035140b1644a8f90b509b990dd975d79bdc22dc854a97cd646d6d26e",
+      "size": 108456753,
+      "source_sha256": "b9f421008d5759444d6108cd556a81a8a21c5af537878d677ce7048ca9fcdb1b",
+      "split": "train"
+    },
+    {
+      "column_sha256": {
+        "__domain__": "0967c7c36f8fb338b4d48e39386d7798a12e1f07f591a369d02ea36ab6f51914",
+        "__perplexity__": "c2a3abb215c2d836418d7d25b3397add681c38247c8cfadd59416992b4aa0949",
+        "__source__": "1d06b2a47f3c6d293fb56f2a16e025e8fb6a20dfcb308e3100b8d50285f2d7d9",
+        "__stratum__": "0967c7c36f8fb338b4d48e39386d7798a12e1f07f591a369d02ea36ab6f51914",
+        "__target__": "f9a36b8a005239e80c8bb23d5fde1b7d0b7eec9fcbec96c65f2d04e4ba2c5032",
+        "article_id": "7590ff69fb42a6164b9f644ffb0f4504f73d6dd13eb4dae76132a33f98896862",
+        "format": "020b152dd12523415cd15d20cb0a41708c75a84b82b0865d36dc2c20ba263eab",
+        "id": "04a937057a5ee0c883f62e77d4621adb23d27d1406e6055404a2900a3d71a9bc",
+        "meta": "4cc67f1475cbddf07419544fc473af363ffa2594e28d74ce57fba24e215d9c8b",
+        "pool_rank": "f0154a6e968ed00cd54ac6e72ccc79ad1e0829b56740f92928f906116a749f45",
+        "prompt_id": "508bfa84c31b863772aa7b37c0ad9a15f4edfdd246a2f48792a4c1b6505cc93b",
+        "source_file": "3acf87f39645047893d91d5022387e9040a52e41f015acd2a1a98eb0a6f46deb",
+        "source_row": "8a76749bbeeef79a67aac3daf33dca2676a039a26a38c2caca6f16ff485642b5",
+        "subset": "f52ce1c0a2c547065c37fd3ae2e47ba1829fd05f9f50b7d0f7b3dcf60beb9d54",
+        "text": "52e5d0ebcf1e253e67942b054c6d1f472c6f5d2bb62c554f7acc4d2eb8b309f5",
+        "title": "185747d4fa6ad0a835abab1822dfe3f8b9a4c4cd5756436d2feb72b4fd23a28a",
+        "topic_id": "896d08b257b43f9257712ef02fac26ae7f49491e2647300955cbf72e46af469a"
+      },
+      "label_sha256": "4dfccd249db5c38c72009c93fcaec5c3c23f550eb9b8e3585392e29edb9e4ad8",
+      "path": "data/train-00001-of-00006.parquet",
+      "row_groups": 5,
+      "rows": 50000,
+      "sha256": "5ddb2696c9cbb8a934da394d41b65ec43505f5fb7655c97a713e373c46afcd4b",
+      "size": 108777320,
+      "source_sha256": "23011275c54b946ccc0957d3da4f9ed1d374c40e3841ead29e53d92941d356d5",
+      "split": "train"
+    },
+    {
+      "column_sha256": {
+        "__domain__": "1f51ed51934ee8d5589280bb37467ae23140a4c903166a1f9bf1b7a766770dd1",
+        "__perplexity__": "c2a3abb215c2d836418d7d25b3397add681c38247c8cfadd59416992b4aa0949",
+        "__source__": "c8c86dbe158e2c9e5c54caa71ea0318f9860137b0462a4c52873c20ed52fdd63",
+        "__stratum__": "1f51ed51934ee8d5589280bb37467ae23140a4c903166a1f9bf1b7a766770dd1",
+        "__target__": "37ca193599a560f32c3c9d92f169948a3ffd40730e8d9acb057624f986e14c40",
+        "article_id": "49ff4d8e65af3829d3820bb173e5e0d40a3103581d78f6247049ab7418df4670",
+        "format": "3a0ab7adc364ae13b855987ae95f33ff0fdcd8e92ed79bc8c33747c2fd16b133",
+        "id": "65f2be1fd0dc0bbdb75cf3514a21894914acfe78eaafafbba82f498afb8f1dd1",
+        "meta": "30a1b6349505dc61586a386538dea946f34f7c25d36a5e400a05195a4e0e845b",
+        "pool_rank": "1bd4cacae569bd817b2d0646c00c561ab1786f7982a270d477e7ac994ebb79a3",
+        "prompt_id": "5815b57d30986511a4b7904626abeef8a5b350d5b9b840a07b55a3465b25e385",
+        "source_file": "e1dbdb783dbb1927194cee13298bf0ddbbf004adf9e051fe75ad95fb29efa6da",
+        "source_row": "254b5e1bceb6e6bb79bb7d28261d063415f8c7323653d5c76151f944c159b3c4",
+        "subset": "baf0cb44f962adbd4fd1b0da72f184721c4580b7a3de6608da2fae611c61e425",
+        "text": "7d8a09c2094fc283399515379dd0bbd002ae149e9f7c9cb8dcd9624df212332e",
+        "title": "c19a1f85abdab6aca3b5be23ced9c4470fa0d5db42f4886b183d11eed2af5473",
+        "topic_id": "6a0d91c9f48683384a4126f57eaadbe3faf02dc77d9299753db39eb0f1cd3072"
+      },
+      "label_sha256": "242a9218264f148881977ecf9c187ab3703465a16853d973fa5a22b6c64960ee",
+      "path": "data/train-00002-of-00006.parquet",
+      "row_groups": 5,
+      "rows": 50000,
+      "sha256": "179098aea7a3078234c35ac2d9788be5860ba9dee2ce15c1a7e6fbdeb703d65a",
+      "size": 109793358,
+      "source_sha256": "eb222b2567af4a3e6763424bd917a07dcb9f9ca3ddea6277aa1e25b0763cdefd",
+      "split": "train"
+    },
+    {
+      "column_sha256": {
+        "__domain__": "0ac9b16e571ea592566c60e830e6decbf3560fcf230e8c1a9f122916bdbc8cd2",
+        "__perplexity__": "c2a3abb215c2d836418d7d25b3397add681c38247c8cfadd59416992b4aa0949",
+        "__source__": "5a2526359293fd14f4a5111b527e4455efa6e027f9dfa554b13d173a79f95438",
+        "__stratum__": "0ac9b16e571ea592566c60e830e6decbf3560fcf230e8c1a9f122916bdbc8cd2",
+        "__target__": "17b14a551479afa95a9cf42ace9489899f0cf5959d2264b2aa0f820871c132e2",
+        "article_id": "98f661ea66ded9dbed02b1c603cd40dbb1dd66c3ab9fb5314b5400b798da69b4",
+        "format": "c5370ffb6a0f6475b2090379c2974c4a6ffcaf3b9a0a409edbb6718f8db7b5e9",
+        "id": "d81503a053b0d76ae5620af324a4a7e3bc09dc7aaafeff062fa2d79714b8c447",
+        "meta": "5b08b7fa6674ce65130fc743fb521700f3fa6c17c767a69a80b54a9601ae1bc1",
+        "pool_rank": "4c36ff936310ef5068c83502f6aaeee1fde8ae8a52b5267c0c8b46c6eaf7f0f8",
+        "prompt_id": "15a41460b9108d5755b219e888a26362c9f9482fd57ac65157f1bb5521d7897b",
+        "source_file": "cd27da43e5960d47b338aa8167ea8db1ab0f6f17e100dc4345b0a5c3b331eaad",
+        "source_row": "0eb46b9157ef35afa02f784779183192cbca95fdee506f61e7ec1e9d34b12436",
+        "subset": "faee760c19791c95e88a6af9e7cf37ddea2ab9997c25d0c5c6b761bda877f8e8",
+        "text": "4947b1d07fd28c478e3166255dd93d6d0b758f24e6ee0f0155cbbacdb1e54753",
+        "title": "180d580f14aaecbafb5189ecda5f0bac64bb0596943b5f8a00d827d1714c4b5c",
+        "topic_id": "a555880ac985535e06f9949b8ac759a15935458f067391bc829be8337b8ffdfd"
+      },
+      "label_sha256": "21e1e52a8859cd845a63c204e5c45bc1d130d0b5f910c14437501a6170c1b95e",
+      "path": "data/train-00003-of-00006.parquet",
+      "row_groups": 5,
+      "rows": 50000,
+      "sha256": "e19db690c3f7af43cd5179abffccf968e099c25321dad0e9e0c7dbd719aa007f",
+      "size": 109044155,
+      "source_sha256": "f303f461289e3a2612aecec7c98127906dc4deeab1644e876e1366a0602ea86c",
+      "split": "train"
+    },
+    {
+      "column_sha256": {
+        "__domain__": "b2ecdee48c3366e654442009920c29a768ebdc9a66225a8e376ee102e74cfd26",
+        "__perplexity__": "c2a3abb215c2d836418d7d25b3397add681c38247c8cfadd59416992b4aa0949",
+        "__source__": "6a46a47f7fbdab1172ec3d75b04fea28315f4d9a3f592162e7c29dfa71b50d69",
+        "__stratum__": "b2ecdee48c3366e654442009920c29a768ebdc9a66225a8e376ee102e74cfd26",
+        "__target__": "71d110f122edd824cfa0380dbeb8972980c0f230337e2731ab2aca8e488db469",
+        "article_id": "039afdc7a11a84388dbd55b9be91f6ab2dd5209bd787c6d88910c9cd1bf79510",
+        "format": "32574732faf45eabfe401a15ba2c62ab6ceeba89ac75ebf2e62f7fc3a1809ed4",
+        "id": "fe71d62bac4197fc24c48fae722f929e161c1dc30d24ecdaafaff3e4cdd989cc",
+        "meta": "cb744ad98786cf884894368b3fbe45b7e28f31b52513cc6f40dccdac90d36899",
+        "pool_rank": "d0751e26322692aae7503a207bdd1ef7f7b5a023f2cee3c0d081dc5e9cf11aac",
+        "prompt_id": "f8bb0af89a6988fac75d0a448770448c8fe2c99c1594429a6b33df28d6413d1a",
+        "source_file": "a5834bfabbd636c52454476b10ab5454c2e67d54612ca9066ea7b4a7c9041ee4",
+        "source_row": "27f5fe209174ac389637c0e08105dddfe8be3c67f58f5a3bd53587c0e5caa60f",
+        "subset": "0e93d682384f141511818e422c1a2a0277d6ed1ff5416c0d99411b0fc038f7a7",
+        "text": "efa5f6cace9184f00611f854b5bd0e5b5777073967efec6a9d1f71e5d423ee76",
+        "title": "5e0afb34dcd4b7f99ceb0423175287872ac89d15a5417f6ea6a4dc644d799b54",
+        "topic_id": "3f647856ae6f3f4f79ec878f28a2f6f3d48fab7cd18dc76d8cd205e4480aabea"
+      },
+      "label_sha256": "2058d02347b9823dd3d392beed863c4264ac3eabb29c728103d4d60c28fc373f",
+      "path": "data/train-00004-of-00006.parquet",
+      "row_groups": 5,
+      "rows": 50000,
+      "sha256": "95bfecd5f60547dbb4d2e1b9abf7c018805a230e96d124b0405c051799faca93",
+      "size": 108380388,
+      "source_sha256": "1fc0ec706279e6f466e0d4f120ab969b1c6f3bcecde143ab52f5e9aa45737823",
+      "split": "train"
+    },
+    {
+      "column_sha256": {
+        "__domain__": "f00f33b12964607dfa9f31eab3b7365799702131f3f4361b66cb98cae9a9c82a",
+        "__perplexity__": "c2a3abb215c2d836418d7d25b3397add681c38247c8cfadd59416992b4aa0949",
+        "__source__": "321045b9216ac706c058d152c868a4f3bb36afd2e4008d9c79127751bdcc54f7",
+        "__stratum__": "f00f33b12964607dfa9f31eab3b7365799702131f3f4361b66cb98cae9a9c82a",
+        "__target__": "248abb4c314800f3a547c47b1b83dc55fa2d4edd4095256b701029fd11b1631f",
+        "article_id": "4049feaefbddef4119a62907dcdcc3ebbce9d4a9462a28ff174144054a3ab4d4",
+        "format": "55cf3fa564a43a911764e342295fb309984d8bb99e38f673fd3c8548806b8e84",
+        "id": "f231b1c4c4e42c4a325e275e299940d4e0727b8b021078b86412bb1507d91a27",
+        "meta": "eabb6026961f03258472020693c67d70b92ff1fe9cbb2fe8cfa3a4a28fb59631",
+        "pool_rank": "f69bb93bf6b0de66a380da8a7c966a350ee7d1639b7f5bd3cc5135a2098817bb",
+        "prompt_id": "c8618ed05db8e1082bebd592bcf683e0afa377ccc2c7780b43ff349c5b7721c8",
+        "source_file": "9573a17cb8f00c270f2835fbb7d363797a3d604c358e0c990561788e5c238467",
+        "source_row": "7d22216468e082e61a4bf4495ebf8c20eb5ff4dbe2b324de5f5ab2fc40eb308b",
+        "subset": "aaf2342d508ef23362c8f28b9e705a5994f0615e1dabb8e2bcbf23b5227ed053",
+        "text": "0084a09e819ca6d1395923c45478cb0884919db476e6bd353abe0aeab555de6e",
+        "title": "9e4280e7004e7dfef2396fb6ac5407c0afdd5c1b130f30f0a49d3590825e57f1",
+        "topic_id": "1b43315d0011464df503e2841fc9dc907c7098dfacb044d9aff6fea0deb6605b"
+      },
+      "label_sha256": "0a9e1aae898683e363651dc581b9d3b8948ac6171d6e70c6aa0b7f3868aec990",
+      "path": "data/train-00005-of-00006.parquet",
+      "row_groups": 5,
+      "rows": 50000,
+      "sha256": "c5a7b2eea94df3062d031ed7fa84f4a8fa73e72c4b01bc7693cf557664265cd4",
+      "size": 108970070,
+      "source_sha256": "571e27c4df57be96a140ea4650b21ea4605e690d0f1534b90cf6b329e127c3cd",
+      "split": "train"
+    }
+  ],
+  "fingerprints": {
+    "primary": "7d3b0470c1a6eeb6cce728b86373a3cf68b06cf440b3226932eb99751c12ab99",
+    "review": "76064bd14720927c6a858831eabdbb0fb06b2784d6bc570976ceac733b2b0ca0"
+  },
+  "format": "dataset-task-labeler/split-manifest-v1",
+  "models": {
+    "primary": {
+      "answer_prefix": " to=user<|message|>",
+      "backend": "vllm",
+      "chat_template_kwargs": {
+        "reasoning_strength": "low"
+      },
+      "enable_chunked_prefill": true,
+      "enable_prefix_caching": true,
+      "enable_thinking": false,
+      "enforce_eager": false,
+      "engine_args": {
+        "disable_custom_all_reduce": true
+      },
+      "env": {
+        "NCCL_P2P_DISABLE": "1"
+      },
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "language_model_only": true,
+      "max_model_len": 32768,
+      "max_num_batched_tokens": 16384,
+      "max_num_seqs": 32,
+      "max_tokens": 192,
+      "model": "RedHatAI/Muse-Glimmer-30B-FP8-block",
+      "name": "muse-glimmer-30b-fp8/named",
+      "output_format": "named",
+      "python": "/home/matheuscm/sft-dataset-creator/.venv-muse-glimmer/bin/python",
+      "replicas": [
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "revision": "024ba7df2e23285cdb72616eb624c5b514ebceb1",
+      "tokenizer": null
+    },
+    "review": {
+      "answer_prefix": "",
+      "backend": "vllm",
+      "chat_template_kwargs": {},
+      "enable_chunked_prefill": true,
+      "enable_prefix_caching": true,
+      "enable_thinking": false,
+      "enforce_eager": false,
+      "engine_args": {
+        "disable_custom_all_reduce": true
+      },
+      "env": {
+        "NCCL_P2P_DISABLE": "1"
+      },
+      "gpu_memory_utilization": 0.92,
+      "kv_cache_dtype": "fp8",
+      "language_model_only": true,
+      "max_model_len": 131072,
+      "max_num_batched_tokens": 16384,
+      "max_num_seqs": 32,
+      "max_tokens": 192,
+      "model": "google/gemma-4-31B-it-qat-w4a16-ct",
+      "name": "gemma4-31b-qat/tp2x2",
+      "output_format": "named",
+      "python": null,
+      "replicas": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "revision": "52f3f65bc7a02d555763bc923bd1d9094898219d",
+      "tokenizer": null
+    }
+  },
+  "review_decisions": {
+    "binary_qa_exact": {
+      "resolved_applicable": 9,
+      "resolved_inapplicable": 2
+    },
+    "brazilian_cultural_choice": {
+      "resolved_inapplicable": 202
+    },
+    "causal_multiple_choice": {
+      "resolved_applicable": 17,
+      "resolved_inapplicable": 52
+    },
+    "classification": {
+      "resolved_applicable": 3,
+      "resolved_inapplicable": 6
+    },
+    "closed_qa": {
+      "resolved_applicable": 7,
+      "resolved_inapplicable": 6
+    },
+    "comparison": {
+      "resolved_applicable": 10,
+      "resolved_inapplicable": 14
+    },
+    "concept_explanation": {
+      "resolved_applicable": 2,
+      "resolved_inapplicable": 7
+    },
+    "definition": {
+      "resolved_applicable": 13,
+      "resolved_inapplicable": 8
+    },
+    "didactic_explanation": {
+      "resolved_applicable": 1,
+      "resolved_inapplicable": 9
+    },
+    "extractive_qa": {
+      "resolved_applicable": 9,
+      "resolved_inapplicable": 2
+    },
+    "fact_checking": {
+      "resolved_applicable": 9,
+      "resolved_inapplicable": 2
+    },
+    "fact_verification_exact": {
+      "resolved_applicable": 9,
+      "resolved_inapplicable": 2
+    },
+    "information_extraction": {
+      "resolved_applicable": 5,
+      "resolved_inapplicable": 9
+    },
+    "intent_classification": {
+      "resolved_applicable": 36,
+      "resolved_inapplicable": 23696
+    },
+    "multiple_choice_exact": {
+      "resolved_applicable": 9,
+      "resolved_inapplicable": 40
+    },
+    "numerical_reasoning": {
+      "resolved_applicable": 47,
+      "resolved_inapplicable": 167
+    },
+    "procedural_qa": {
+      "resolved_applicable": 1,
+      "resolved_inapplicable": 5
+    },
+    "reasoning": {
+      "resolved_applicable": 3,
+      "resolved_inapplicable": 14
+    },
+    "rewrite": {
+      "resolved_applicable": 5,
+      "resolved_inapplicable": 1
+    },
+    "semantic_similarity": {
+      "resolved_inapplicable": 11
+    },
+    "sentiment_exact": {
+      "resolved_applicable": 13,
+      "resolved_inapplicable": 9
+    },
+    "summarization": {
+      "resolved_applicable": 5,
+      "resolved_inapplicable": 5
+    },
+    "taxonomy": {
+      "resolved_applicable": 1,
+      "resolved_inapplicable": 8
+    },
+    "textual_entailment": {
+      "resolved_applicable": 7,
+      "resolved_inapplicable": 5
+    },
+    "timeline": {
+      "resolved_applicable": 21,
+      "resolved_inapplicable": 130
+    }
+  },
+  "split": "train",
+  "splits": {
+    "train": {
+      "added_bytes": 112885028,
+      "bytes": 653422044,
+      "files": 6,
+      "labeled": true,
+      "out_of_scope_rows": 0,
+      "rows": 300000
+    }
+  },
+  "taxonomy": {
+    "fingerprint": "c2fb7f73afe07a1d9c33df812cdd25061f6c79d296d7c07312c4c867f3640caf",
+    "tasks": [
+      {
+        "criterion": "Há um termo, conceito ou entidade central cuja definição ou função essencial está explícita, permitindo defini-lo com precisão.",
+        "name": "definition",
+        "number": 1
+      },
+      {
+        "criterion": "Há pelo menos um fato explícito e não trivial (um nome, número, data ou expressão curta) que responde a uma pergunta fechada com uma única resposta breve e inequívoca.",
+        "name": "closed_qa",
+        "number": 2
+      },
+      {
+        "criterion": "Há vários fatos ou ideias relacionados sobre um tema, suficientes para um resumo focado e útil; frase isolada ou lista solta não basta.",
+        "name": "summarization",
+        "number": 3
+      },
+      {
+        "criterion": "Há pelo menos dois atributos factuais explícitos e estáveis (nomes, datas, locais, números, cargos, quantidades) extraíveis em campos, como pares Campo = valor ou um objeto JSON.",
+        "name": "information_extraction",
+        "number": 4
+      },
+      {
+        "criterion": "Há pelo menos dois elementos (entidades, períodos, conceitos ou opções) com informação sobre ambos numa mesma dimensão, permitindo compará-los.",
+        "name": "comparison",
+        "number": 5
+      },
+      {
+        "criterion": "Há um item que pode receber um rótulo ou categoria inequívoca a partir de uma propriedade explicitamente declarada.",
+        "name": "classification",
+        "number": 6
+      },
+      {
+        "criterion": "Há pelo menos quatro eventos distintos com datas explícitas (ano, mês ou dia) que formam uma sequência cronológica útil.",
+        "name": "timeline",
+        "number": 7
+      },
+      {
+        "criterion": "Há pelo menos uma frase completa, informativa e autossuficiente que pode ser reescrita (mais concisa, outro registro ou outra ordem) mantendo o sentido.",
+        "name": "rewrite",
+        "number": 8
+      },
+      {
+        "criterion": "Há um conceito cujas partes, componentes ou mecanismo, e a relação entre eles, estão explícitos.",
+        "name": "concept_explanation",
+        "number": 9
+      },
+      {
+        "criterion": "Há uma afirmação factual concreta que pode ser confirmada ou refutada diretamente por um trecho decisivo.",
+        "name": "fact_checking",
+        "number": 10
+      },
+      {
+        "criterion": "Há pelo menos três entidades que podem ser agrupadas em categorias explícitas, coerentes e do mesmo nível de abstração.",
+        "name": "taxonomy",
+        "number": 11
+      },
+      {
+        "criterion": "Há um conceito, processo ou fenômeno com elementos e conexões suficientes para uma explicação pedagógica completa.",
+        "name": "didactic_explanation",
+        "number": 12
+      },
+      {
+        "criterion": "Há pelo menos dois fatos explícitos que, combinados ou ordenados, levam a uma conclusão qualitativa não trivial (ordem, compatibilidade ou relação), sem conhecimento externo nem cálculo derivado.",
+        "name": "reasoning",
+        "number": 13
+      },
+      {
+        "criterion": "Há pelo menos quatro entidades reais da mesma categoria no texto, e só uma satisfaz uma relação concreta, permitindo alternativas A–D.",
+        "name": "multiple_choice_exact",
+        "number": 14
+      },
+      {
+        "criterion": "Há uma passagem com um fato decisivo que permite uma pergunta respondida exatamente com Sim ou Não.",
+        "name": "binary_qa_exact",
+        "number": 15
+      },
+      {
+        "criterion": "Há uma frase factual que serve de premissa para uma hipótese implicada, contradita ou não decidida por ela.",
+        "name": "textual_entailment",
+        "number": 16
+      },
+      {
+        "criterion": "Há pelo menos duas sentenças sobre o mesmo tema cuja semelhança de sentido pode ser avaliada de 1 a 5.",
+        "name": "semantic_similarity",
+        "number": 17
+      },
+      {
+        "criterion": "Há um trecho curto e contíguo que responde literalmente a uma pergunta, dentro de uma passagem que pode ser mostrada ao usuário.",
+        "name": "extractive_qa",
+        "number": 18
+      },
+      {
+        "criterion": "Há uma relação causal explícita (porque, devido a, em razão de, por isso, causou, provocou, resultou, levou a, permitiu, contribuiu ou decorreu) e outros fatos reais para três distratores plausíveis; mera sequência temporal (depois de, após, quando, em seguida) não basta.",
+        "name": "causal_multiple_choice",
+        "number": 19
+      },
+      {
+        "criterion": "O texto trata inequivocamente do Brasil (cultura, história, geografia, sociedade ou cidadania), com marcador explícito de brasilidade e pelo menos cinco opções reais da mesma categoria para alternativas A–E.",
+        "name": "brazilian_cultural_choice",
+        "number": 20
+      },
+      {
+        "criterion": "Há um contexto factual suficiente para julgar uma afirmação como Verdadeiro, Falso ou Nenhum usando apenas esse contexto.",
+        "name": "fact_verification_exact",
+        "number": 21
+      },
+      {
+        "criterion": "Há linguagem avaliativa ou opinativa explícita (elogio, crítica, juízo de valor ou emoção expressa) cuja polaridade pode ser classificada; texto apenas descritivo ou enciclopédico não basta.",
+        "name": "sentiment_exact",
+        "number": 22
+      },
+      {
+        "criterion": "O tema sustenta naturalmente um pedido a um assistente virtual com intenção específica (música, culinária, clima, transporte, notícias, calendário, alarme, data/hora, listas, e-mail, entrega, áudio, IoT, tocar/jogar, social ou recomendação); as intenções geral e perguntas e respostas não bastam.",
+        "name": "intent_classification",
+        "number": 23
+      },
+      {
+        "criterion": "Há pelo menos dois valores numéricos explícitos da mesma grandeza e unidade (quantidades, preços, populações, distâncias, durações, percentuais) que permitem um cálculo verificável, como diferença, proporção ou variação percentual, cujo resultado não está escrito no texto.",
+        "name": "numerical_reasoning",
+        "number": 24
+      },
+      {
+        "criterion": "Há um procedimento descrito com etapas, ordem ou condições explícitas (instruções, receita, manual, regulamento, processo técnico ou administrativo), permitindo perguntar sobre uma etapa, sua ordem ou uma condição.",
+        "name": "procedural_qa",
+        "number": 25
+      }
+    ],
+    "version": "task-labels-v2"
+  },
+  "uncertain_after_review": {
+    "binary_qa_exact": 0,
+    "brazilian_cultural_choice": 0,
+    "causal_multiple_choice": 0,
+    "classification": 0,
+    "closed_qa": 0,
+    "comparison": 0,
+    "concept_explanation": 0,
+    "definition": 0,
+    "didactic_explanation": 0,
+    "extractive_qa": 0,
+    "fact_checking": 0,
+    "fact_verification_exact": 0,
+    "information_extraction": 0,
+    "intent_classification": 0,
+    "multiple_choice_exact": 0,
+    "numerical_reasoning": 0,
+    "procedural_qa": 0,
+    "reasoning": 0,
+    "rewrite": 0,
+    "semantic_similarity": 0,
+    "sentiment_exact": 0,
+    "summarization": 0,
+    "taxonomy": 0,
+    "textual_entailment": 0,
+    "timeline": 0
+  },
+  "validation": {
+    "human_validated": false,
+    "status": "unvalidated",
+    "validation_kind": "unvalidated"
+  }
+}

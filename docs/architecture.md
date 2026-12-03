@@ -9,15 +9,17 @@ O fluxo atual com tarefas atribuídas pelos rótulos está em
 
 ## Visão geral
 
-```text
-source scan
-  -> seleção determinística de documentos
-  -> produto cartesiano documentos × tasks
-  -> requests independentes com documento completo
-  -> parse e validação Pydantic estrita
-  -> avaliação determinística
-  -> accepted | skipped | retry
-  -> checkpoints e exports somente de accepted
+```mermaid
+flowchart LR
+    A[Leitura da fonte] --> B[Seleção determinística]
+    B --> C[Documentos × tarefas]
+    C --> D[Geração com documento completo]
+    D --> E[Parse e validação estrita]
+    E --> F[Avaliação determinística]
+    F --> G{Resultado}
+    G -->|accepted| H[Checkpoints e exports]
+    G -->|skipped| I[Terminal sem exemplo]
+    G -->|retry| D
 ```
 
 `run.db` é a fonte transacional da verdade para a execução. `plan.json` registra

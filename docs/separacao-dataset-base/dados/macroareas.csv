@@ -1,0 +1,17 @@
+macro,nome,temas,pontos,parte_do_mapa,assunto_no_pool_300k,wikipedia_original,reescrita,carolina
+2,Lugares e geografia,411,3837,0.0959,0.2317,0.3315,0.338,0.3305
+8,Biografias do mundo lusófono,326,3575,0.0894,0.2182,0.3334,0.3608,0.3057
+6,"Política, eleições e sociedade",298,3013,0.0753,0.1945,0.0863,0.1109,0.8029
+15,Biografias internacionais,284,2794,0.0698,0.2258,0.4123,0.2706,0.3171
+12,Esportes,275,2724,0.0681,0.2394,0.3201,0.3678,0.312
+7,"Empresas, transportes e instituições",286,2700,0.0675,0.22,0.3422,0.3037,0.3541
+9,"Idade Média, nobreza e Igreja",258,2615,0.0654,0.2241,0.3361,0.3384,0.3254
+14,Tecnologia e conceitos técnicos,288,2550,0.0638,0.2275,0.2843,0.3478,0.3678
+5,"Línguas, mitologia e costumes",272,2462,0.0616,0.2266,0.2681,0.301,0.431
+0,"Guerras, conflitos e política internacional",255,2422,0.0605,0.2242,0.3208,0.3588,0.3204
+13,Espécies e biodiversidade,220,2317,0.0579,0.1882,0.344,0.3492,0.3069
+4,Ciências e medicina,225,2108,0.0527,0.2301,0.2913,0.3231,0.3857
+3,"Arquitetura, monumentos e patrimônio",206,2061,0.0515,0.2023,0.3047,0.4013,0.294
+10,"Cinema, quadrinhos e jogos",200,1936,0.0484,0.219,0.2877,0.423,0.2893
+11,Música,180,1741,0.0435,0.2309,0.3343,0.3831,0.2826
+1,Astronomia e espaço,112,1145,0.0286,0.2148,0.3284,0.3721,0.2996

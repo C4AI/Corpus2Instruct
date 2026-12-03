@@ -1,0 +1,60 @@
+{
+  "upstream_repo": "br-llm-data/wikipedia_rephrase_pt",
+  "upstream_revision": "b483a3205e6370a7e1d93b95faf06b342e23f223",
+  "rewrites": 4768046,
+  "linked": 4768046,
+  "unlinked": 0,
+  "linked_fraction": 1.0,
+  "inputs_with_several_upstream_copies": 4178,
+  "inputs_claimed_by_several_articles": 12,
+  "style_mismatches": 494,
+  "articles": 561544,
+  "per_style": {
+    "article_pt": {
+      "rewrites": 529921,
+      "linked": 529921,
+      "linked_fraction": 1.0
+    },
+    "commentary_pt": {
+      "rewrites": 529742,
+      "linked": 529742,
+      "linked_fraction": 1.0
+    },
+    "discussion_pt": {
+      "rewrites": 529655,
+      "linked": 529655,
+      "linked_fraction": 1.0
+    },
+    "explanation_pt": {
+      "rewrites": 529822,
+      "linked": 529822,
+      "linked_fraction": 1.0
+    },
+    "faq_pt": {
+      "rewrites": 529788,
+      "linked": 529788,
+      "linked_fraction": 1.0
+    },
+    "math_pt": {
+      "rewrites": 529759,
+      "linked": 529759,
+      "linked_fraction": 1.0
+    },
+    "narrative_pt": {
+      "rewrites": 529884,
+      "linked": 529884,
+      "linked_fraction": 1.0
+    },
+    "table_pt": {
+      "rewrites": 529854,
+      "linked": 529854,
+      "linked_fraction": 1.0
+    },
+    "tutorial_pt": {
+      "rewrites": 529621,
+      "linked": 529621,
+      "linked_fraction": 1.0
+    }
+  },
+  "created_at": "2026-11-28T17:00:09Z"
+}

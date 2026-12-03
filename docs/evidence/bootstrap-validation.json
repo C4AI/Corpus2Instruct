@@ -1,0 +1,43 @@
+{
+  "verified_date": "2026-12-03",
+  "python": "3.12.13",
+  "platform": "Linux x86_64",
+  "command": "python3 tools/bootstrap.py --venv /tmp/corpus2instruct-portability-2026-12-03 --test",
+  "fresh_environment": true,
+  "gpu_packages_installed": false,
+  "pip_check": "No broken requirements found.",
+  "cli_help": [
+    "corpus2instruct",
+    "dataset_task_labeler",
+    "dataset_unchunker"
+  ],
+  "tests": {
+    "core": {
+      "passed": 580,
+      "deselected_gpu": 1
+    },
+    "labeler": {
+      "passed": 192
+    },
+    "unchunker": {
+      "passed": 9
+    },
+    "total_passed": 781
+  },
+  "additional_check": {
+    "command": "HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 python -m pytest tests/test_sources.py -q",
+    "passed": 9
+  },
+  "versions": {
+    "pydantic": "2.13.5",
+    "datasets": "4.8.5",
+    "huggingface_hub": "1.33.0",
+    "transformers": "5.24.1",
+    "torch": "2.15.0+cpu",
+    "pytest": "9.2.0",
+    "fastapi": "0.165.1",
+    "typer": "0.29.3"
+  },
+  "compatibility_fix": "Pydantic 2.14 changes boolean discriminator mapping keys; pydantic<2.14 preserves the reviewed prompt schemas.",
+  "requirements_snapshot": "environments/bootstrap-cpu-requirements.txt"
+}

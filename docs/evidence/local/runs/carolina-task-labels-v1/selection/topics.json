@@ -1,0 +1,50 @@
+{
+  "representatives": 1697638,
+  "clusters": 4096,
+  "cluster_size_p10_p50_p90_max": [
+    221,
+    387,
+    634,
+    1722
+  ],
+  "threshold": 0.92,
+  "calibration": {
+    "threshold": 0.5928477644920349,
+    "known_duplicates_merged": 0.9002,
+    "distinct_neighbours_merged": 0.8551130678407044,
+    "known_duplicate_similarity_p10_p50_p90": [
+      0.5929168045520783,
+      0.8285333514213562,
+      0.8906689763069153
+    ],
+    "distinct_neighbour_similarity_p10_p50_p90": [
+      0.5771484375,
+      0.6796875,
+      0.80908203125
+    ],
+    "at_threshold": {
+      "threshold": 0.92,
+      "known_duplicates_merged": 0.0114,
+      "distinct_neighbours_merged": 0.003602161296778067
+    }
+  },
+  "near_duplicate_pairs": 370367,
+  "units": 1366398,
+  "families_merged_away": 331240,
+  "unit_sizes": {
+    "1": 1052621,
+    "2": 304302,
+    "3": 6912,
+    "4": 1767,
+    "5": 238,
+    "6": 191,
+    "7": 60,
+    "8": 57,
+    "9": 34,
+    "10": 31
+  },
+  "units_larger_than_10": 185,
+  "device": "cuda",
+  "seconds": 11.1,
+  "created_at": "2026-11-28T18:33:14Z"
+}

@@ -34,16 +34,15 @@ humana como etapa opcional posterior.
 
 ## Fluxo geral
 
-```text
-carregamento da fonte
-  -> filtro do corpus
-  -> chunking dos documentos
-  -> planejamento deterministico dos slots
-  -> geracao batelada com LLM
-  -> parse/schema do JSON gerado
-  -> avaliacao deterministica
-  -> novas tentativas para slots nao aceitos
-  -> exportacao final com trava anti-vazamento de fonte oculta
+```mermaid
+flowchart LR
+    A[Fonte e filtro do corpus] --> B[Chunking]
+    B --> C[Planejamento determinístico]
+    C --> D[Geração batelada]
+    D --> E[Parse e schema JSON]
+    E --> F[Avaliação determinística]
+    F -->|Nova tentativa| D
+    F -->|Aceito| G[Export com checagem de fonte oculta]
 ```
 
 Os principais artefatos de uma run ficam em `runs/<nome-da-run>/`:

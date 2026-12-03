@@ -1,0 +1,157 @@
+{
+  "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+  "repo_ids": [
+    "br-llm-data/cutia-sft-base-pool-v1",
+    "costadev00/cutia-sft-base-pool-v1"
+  ],
+  "split": "train",
+  "branch": "main",
+  "identity": {
+    "dataset": {
+      "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+      "revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+      "splits": [
+        "train",
+        "reserve"
+      ],
+      "label_splits": [
+        "train"
+      ],
+      "text_column": "text",
+      "title_column": "title",
+      "stratum_column": "__source__",
+      "file_glob": "data/{split}-*.parquet",
+      "expected_rows": {
+        "train": 300000,
+        "reserve": 300000
+      },
+      "local_path": null
+    },
+    "column": "sft_applicable_tasks",
+    "fingerprints": {
+      "primary": "7d3b0470c1a6eeb6cce728b86373a3cf68b06cf440b3226932eb99751c12ab99",
+      "review": "76064bd14720927c6a858831eabdbb0fb06b2784d6bc570976ceac733b2b0ca0"
+    }
+  },
+  "status": "published",
+  "publication": {
+    "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+    "branch": "main",
+    "split": "train",
+    "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+    "parent_sha": "c493037939378c2f232b344e1c6b510f44b84aa1",
+    "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+    "source_repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+    "created_commit": true,
+    "manifest_path": "task_labels_manifests/train.json",
+    "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+    "validation": {
+      "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+      "files_checked": 6,
+      "footers_checked": 6,
+      "untouched_files_checked": 9,
+      "streamed_rows": {
+        "train": 64
+      }
+    },
+    "published_at": "2026-12-01T00:43:31Z",
+    "url": "https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1/commit/e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+    "publications": [
+      {
+        "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+        "branch": "main",
+        "split": "train",
+        "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+        "parent_sha": "c493037939378c2f232b344e1c6b510f44b84aa1",
+        "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+        "source_repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+        "created_commit": true,
+        "manifest_path": "task_labels_manifests/train.json",
+        "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+        "validation": {
+          "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+          "files_checked": 6,
+          "footers_checked": 6,
+          "untouched_files_checked": 9,
+          "streamed_rows": {
+            "train": 64
+          }
+        },
+        "published_at": "2026-12-01T00:43:31Z",
+        "url": "https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1/commit/e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a"
+      },
+      {
+        "repo_id": "costadev00/cutia-sft-base-pool-v1",
+        "branch": "main",
+        "split": "train",
+        "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+        "parent_sha": "192ed7f20c451ab73cdf13ea5c9b59ccf7477ca0",
+        "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+        "source_repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+        "created_commit": true,
+        "manifest_path": "task_labels_manifests/train.json",
+        "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+        "validation": {
+          "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+          "files_checked": 6,
+          "footers_checked": 6,
+          "untouched_files_checked": 9,
+          "streamed_rows": {
+            "train": 64
+          }
+        },
+        "published_at": "2026-12-01T00:43:51Z",
+        "url": "https://huggingface.co/datasets/costadev00/cutia-sft-base-pool-v1/commit/1cb05cefbc3a9a5d8ed00e05e734963ca9829a26"
+      }
+    ]
+  },
+  "publications": [
+    {
+      "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+      "branch": "main",
+      "split": "train",
+      "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+      "parent_sha": "c493037939378c2f232b344e1c6b510f44b84aa1",
+      "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+      "source_repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+      "created_commit": true,
+      "manifest_path": "task_labels_manifests/train.json",
+      "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+      "validation": {
+        "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+        "files_checked": 6,
+        "footers_checked": 6,
+        "untouched_files_checked": 9,
+        "streamed_rows": {
+          "train": 64
+        }
+      },
+      "published_at": "2026-12-01T00:43:31Z",
+      "url": "https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1/commit/e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a"
+    },
+    {
+      "repo_id": "costadev00/cutia-sft-base-pool-v1",
+      "branch": "main",
+      "split": "train",
+      "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+      "parent_sha": "192ed7f20c451ab73cdf13ea5c9b59ccf7477ca0",
+      "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+      "source_repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+      "created_commit": true,
+      "manifest_path": "task_labels_manifests/train.json",
+      "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+      "validation": {
+        "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+        "files_checked": 6,
+        "footers_checked": 6,
+        "untouched_files_checked": 9,
+        "streamed_rows": {
+          "train": 64
+        }
+      },
+      "published_at": "2026-12-01T00:43:51Z",
+      "url": "https://huggingface.co/datasets/costadev00/cutia-sft-base-pool-v1/commit/1cb05cefbc3a9a5d8ed00e05e734963ca9829a26"
+    }
+  ],
+  "updated_at": 1796085831.380966
+}

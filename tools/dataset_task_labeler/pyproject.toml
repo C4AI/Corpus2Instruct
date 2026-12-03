@@ -9,7 +9,7 @@ description = "Label every row of a Hugging Face dataset with the SFT tasks it s
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "pydantic>=2.10,<3",
+    "pydantic>=2.10,<2.14",
     "typer>=0.15,<1",
     "rich>=13.9,<16",
     "pyarrow>=18,<24",

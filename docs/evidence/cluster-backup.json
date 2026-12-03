@@ -1,0 +1,35 @@
+{
+  "format": "corpus2instruct/cluster-backup-v1",
+  "date": "2026-12-03",
+  "repo_id": "costadev00/corpus2instruct-cluster-backup-2026-12-03",
+  "private": true,
+  "archive": {
+    "path": "snapshot.tar.zst",
+    "bytes": 28310201449,
+    "sha256": "d9c9c15af1d38522e351728db737a99467e7009f171a370300a18e2deded67d3",
+    "compression": "tar+zstd",
+    "layout": "relative to /home/matheuscm; tar hardlinks preserved"
+  },
+  "includes": [
+    "Corpus2Instruct/runs",
+    "Corpus2Instruct/outputs",
+    "Corpus2Instruct/.cache/dataset_unchunker",
+    "Corpus2Instruct/.cache/hf-upload",
+    "Corpus2Instruct/.codex",
+    "Corpus2Instruct/.corpus2instruct",
+    "corpus2instruct-migracao-backup-2026-12-01 (except ambientes/)"
+  ],
+  "excluded": [
+    ".env and .env.* (saved separately by user)",
+    "recreatable virtual environments and old Python runtime",
+    "HF model and upstream dataset caches (revisions in GitHub docs/evidence/remote-cache.json)"
+  ],
+  "environment_patches": "Corpus2Instruct/.corpus2instruct/environment-patches/manifest.json",
+  "revision": "c800fadc6039fe2698ddfb3c6ffca00a4a2693a6",
+  "verified_remote": {
+    "private": true,
+    "bytes": 28310201449,
+    "lfs_sha256": "d9c9c15af1d38522e351728db737a99467e7009f171a370300a18e2deded67d3",
+    "checked": "2026-12-03"
+  }
+}

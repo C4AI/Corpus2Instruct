@@ -17,21 +17,28 @@ O perfil `carolina-wikipedia26tf-high` fixa o dataset
 O perfil `cutia-sft-base-pool-v1` fixa o pool publicado em
 `br-llm-data/cutia-sft-base-pool-v1@c493037939378c2f232b344e1c6b510f44b84aa1`:
 300.000 linhas de `train` para rotular e 300.000 de `reserve` preservadas com
-`null`. Usa Muse Glimmer TP=4 e Gemma 2×TP=2. O
-[guia de execução e acompanhamento](../../docs/rotulagem-muse.txt) traz os
+`null`. Usa [Muse Glimmer 30B da Meta](https://huggingface.co/meta-models/Muse-Glimmer-30B)
+em BF16, TP=4, e Gemma 2×TP=2. O
+[guia de execução e acompanhamento](../../docs/rotulagem-muse.md) traz os
 comandos completos e a ressalva sobre a avaliação de qualidade da taxonomia v2.
 
 Para esse pool, use um novo diretório de execução, sem `--pool`:
 
 ```bash
 .venv/bin/dataset-task-labeler doctor --profile cutia-sft-base-pool-v1 \
-  --work-dir runs/cutia-sft-base-pool-v1-labels-v2
+  --work-dir runs/cutia-sft-base-pool-v1-labels-v2-meta
 .venv/bin/dataset-task-labeler run \
-  --work-dir runs/cutia-sft-base-pool-v1-labels-v2 --skip-quality-gate
+  --work-dir runs/cutia-sft-base-pool-v1-labels-v2-meta --skip-quality-gate
 ```
 
+O diretório `runs/cutia-sft-base-pool-v1-labels-v2` contém a execução concluída
+e publicada com o checkpoint FP8 da RedHat e deve ser preservado. Um
+`labeler.json` existente mantém o modelo gravado, mesmo com `--profile`;
+o novo diretório recebe o checkpoint Meta.
+
 O segundo comando dispensa explicitamente a aprovação atual: o piloto anterior
-avaliou `task-labels-v1`, não a v2. A exportação não apresenta essa execução
+avaliou o checkpoint RedHat FP8 em `task-labels-v1`, não a configuração Meta
+com v2. A exportação não apresenta essa execução
 como aprovada. O perfil publica os rótulos no próprio pool, com tag
 `task-labels-v2` e branch `task-labels-v2-staging`.
 
@@ -59,8 +66,9 @@ atual, `task-labels-v2`, segue o catálogo ativo do gerador
 (`corpus2instruct.assigned.catalog.ACTIVE_TASKS`): `short_answer` passou a ser
 variante de `closed_qa`, `structured_extraction` de `information_extraction`, e
 entraram `numerical_reasoning` e `procedural_qa`. Os outros 21 critérios são os
-da `task-labels-v1`. A aprovação do Muse foi medida na `task-labels-v1`; a v2 não
-foi reavaliada, por decisão do responsável, e roda com `--skip-quality-gate`.
+da `task-labels-v1`. A aprovação do Muse foi medida com RedHat FP8 na
+`task-labels-v1`; ela não aprova a configuração Meta com v2, cujos comandos
+acima usam `--skip-quality-gate`.
 
 ## Instalação
 
@@ -281,7 +289,9 @@ origem configurado no diretório de execução. Para acrescentar rótulos ao
 `cutia-sft-base-pool-v1` já publicado, use o perfil e o novo diretório descritos
 no início deste documento: o próprio `train` já é o escopo selecionado.
 
-**Muse Glimmer.** O perfil `muse-glimmer-30b-fp8/named` precisa de vLLM 0.28;
+**Muse Glimmer.** O candidato `muse-glimmer-30b/named` usa
+`meta-models/Muse-Glimmer-30B@1297fd7dfeac4598948a5d15886968435c81c2b7`,
+em BF16, sem quantização, como uma réplica TP=4. Usa vLLM 0.28;
 suas réplicas rodam com o interpretador de `.venv-muse-glimmer` (campo
 `python` do engine), enquanto o resto do pipeline segue no vLLM 0.20:
 
@@ -333,7 +343,7 @@ Para publicar automaticamente assim que **todo** o split estiver concluído:
 
 ```bash
 .venv/bin/dataset-task-labeler watch-publish \
-  --work-dir runs/cutia-sft-base-pool-v1-labels-v2 \
+  --work-dir runs/cutia-sft-base-pool-v1-labels-v2-meta \
   --split train --branch main \
   --repo-id br-llm-data/cutia-sft-base-pool-v1 \
   --repo-id costadev00/cutia-sft-base-pool-v1

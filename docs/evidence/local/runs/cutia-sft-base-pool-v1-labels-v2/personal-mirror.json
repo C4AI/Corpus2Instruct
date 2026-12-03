@@ -1,0 +1,35 @@
+{
+  "repo_id": "costadev00/cutia-sft-base-pool-v1",
+  "sha": "192ed7f20c451ab73cdf13ea5c9b59ccf7477ca0",
+  "url": "https://huggingface.co/datasets/costadev00/cutia-sft-base-pool-v1",
+  "source_repo": "br-llm-data/cutia-sft-base-pool-v1",
+  "source_sha": "c493037939378c2f232b344e1c6b510f44b84aa1",
+  "gated": "manual",
+  "private": false,
+  "files_checked": 12,
+  "splits": {
+    "train": 300000,
+    "reserve": 300000
+  },
+  "contains_annotations": false,
+  "copy_method": "allowlisted upload of verified snapshot files",
+  "published_at": "2026-11-28T22:20:32.432725+00:00",
+  "stream_validation": {
+    "train": {
+      "streamed_rows": 3,
+      "pool_ranks": [
+        0,
+        1,
+        2
+      ]
+    },
+    "reserve": {
+      "streamed_rows": 3,
+      "pool_ranks": [
+        300000,
+        300001,
+        300002
+      ]
+    }
+  }
+}

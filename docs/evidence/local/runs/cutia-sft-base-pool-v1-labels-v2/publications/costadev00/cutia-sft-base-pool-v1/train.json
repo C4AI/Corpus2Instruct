@@ -1,0 +1,23 @@
+{
+  "repo_id": "costadev00/cutia-sft-base-pool-v1",
+  "branch": "main",
+  "split": "train",
+  "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+  "parent_sha": "192ed7f20c451ab73cdf13ea5c9b59ccf7477ca0",
+  "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+  "source_repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+  "created_commit": true,
+  "manifest_path": "task_labels_manifests/train.json",
+  "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+  "validation": {
+    "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+    "files_checked": 6,
+    "footers_checked": 6,
+    "untouched_files_checked": 9,
+    "streamed_rows": {
+      "train": 64
+    }
+  },
+  "published_at": "2026-12-01T00:43:51Z",
+  "url": "https://huggingface.co/datasets/costadev00/cutia-sft-base-pool-v1/commit/1cb05cefbc3a9a5d8ed00e05e734963ca9829a26"
+}

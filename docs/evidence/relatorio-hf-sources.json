@@ -1,0 +1,30 @@
+[
+  {
+    "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+    "revision": "8f75d38464c79c64da5c66fe657dc1837834e140",
+    "path": "README.md",
+    "local_path": "docs/evidence/relatorio-hf-card.md",
+    "sha256": "fcbaea8e148320d7626fc22176116b9fefa62ad30b9b640f58a8d31864239377"
+  },
+  {
+    "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+    "revision": "8f75d38464c79c64da5c66fe657dc1837834e140",
+    "path": "pool_manifest.json",
+    "local_path": "docs/evidence/relatorio-hf-pool.json",
+    "sha256": "7cba43b13c1012cf047d8c36fca3886f79bc83f06a6479c768ed7310c1db668a"
+  },
+  {
+    "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+    "revision": "8f75d38464c79c64da5c66fe657dc1837834e140",
+    "path": "task_labels_manifests/train.json",
+    "local_path": "docs/evidence/relatorio-hf-train.json",
+    "sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965"
+  },
+  {
+    "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+    "revision": "8f75d38464c79c64da5c66fe657dc1837834e140",
+    "path": "task-labels-v2/reserve/manifest.json",
+    "local_path": "docs/evidence/relatorio-hf-reserve.json",
+    "sha256": "cd84b3c445b7a529a0695518993bde99acc5e0e4343dcd93d3f76241ba3ec60b"
+  }
+]

@@ -1,0 +1,57 @@
+{
+  "archive": "snapshot.tar.zst",
+  "elapsed_seconds": 48.1,
+  "expected_file_entries": 4258,
+  "source_bytes_counting_hardlinks": 81172247172,
+  "members": {
+    "directory": 993,
+    "file": 2440,
+    "hardlink": 1818
+  },
+  "regular_payload_bytes": 45635953754,
+  "extraction_gb_decimal": 45.636,
+  "missing_source_files": [],
+  "wrong_sizes_or_links": [],
+  "invalid_hardlinks": [],
+  "duplicate_paths": [],
+  "env_members": [],
+  "sample_hashes": [
+    {
+      "member": "Corpus2Instruct/.corpus2instruct/environment-patches/.venv-muse-glimmer/lib/python3.12/site-packages/PyNvVideoCodec/PyNvVideoCodec_121.cpython-312-x86_64-linux-gnu.so",
+      "matching_original": true,
+      "sha256": "2fb85f8bcd33c13e240ef2a8c6277f4d5a0260b629ecf9a242a04f1403f582a8"
+    },
+    {
+      "member": "Corpus2Instruct/.corpus2instruct/environment-patches/.venv-muse-glimmer/lib/python3.12/site-packages/PyNvVideoCodec/PyNvVideoCodec_130.cpython-312-x86_64-linux-gnu.so",
+      "matching_original": true,
+      "sha256": "14f12a7977c2f681fb01693e41434308bfb5cf0e2c31ed2c29d1176337c86462"
+    },
+    {
+      "member": "Corpus2Instruct/.corpus2instruct/environment-patches/.venv-muse-glimmer/lib/python3.12/site-packages/build_backend.py",
+      "matching_original": true,
+      "sha256": "4bcbd8f68ef2ce1d09f0bee8e3c8f6e5f899da8bc228e6477caa0ccda36e6f69"
+    },
+    {
+      "member": "Corpus2Instruct/.corpus2instruct/environment-patches/.venv/lib/python3.12/site-packages/build_backend.py",
+      "matching_original": true,
+      "sha256": "d034bb09167e69d48f61ffbddf3a0f2e4f6b4233e76f295eaa11b38ac535b657"
+    },
+    {
+      "member": "Corpus2Instruct/.corpus2instruct/environment-patches/manifest.json",
+      "matching_original": true,
+      "sha256": "1e9d91a0abb311a44ef011d7e8a3ea6ee31ff748392a390a92b808e6794b9dc9"
+    },
+    {
+      "member": "Corpus2Instruct/runs/smoke-wiki-brazil-20docs-20260627-004221/run.db",
+      "matching_original": true,
+      "sha256": "a9f82c1da6d3b4e5d15f213a7e22e4908c9a856ea10cfcb0697a397bacb01431"
+    }
+  ],
+  "sqlite_integrity": {
+    "extracted_smoke_sample": "ok",
+    "runs/carolina-task-labels-v1/run.db": "ok",
+    "runs/cutia-sft-base-pool-v1-labels-v2/run.db": "ok"
+  },
+  "captured_date": "2026-12-03",
+  "extraction_note": "Regular payload bytes count hardlinks once. Preserve hardlinks when extracting: about 45.64 GB for restored files, plus 28.31 GB archive. Reserve at least 85 GB free for download and extraction, excluding new virtual environments and model caches."
+}

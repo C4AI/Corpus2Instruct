@@ -1,0 +1,515 @@
+{
+  "version": 1,
+  "profile": "carolina-wikipedia26tf-high",
+  "dataset": {
+    "repo_id": "br-llm-data/Carolina_Wikipedia26TF_HIGH",
+    "revision": "795a07d1dbe6c80ce91000aef59577b878aff2aa",
+    "splits": [
+      "train",
+      "validation"
+    ],
+    "label_splits": [
+      "train"
+    ],
+    "text_column": "text",
+    "title_column": "title",
+    "stratum_column": "__source__",
+    "file_glob": "data/{split}-*.parquet",
+    "expected_rows": {
+      "train": 5908040,
+      "validation": 310784
+    },
+    "local_path": null
+  },
+  "output_column": "sft_applicable_tasks",
+  "primary": {
+    "name": "muse-glimmer-30b-fp8/named",
+    "backend": "vllm",
+    "model": "RedHatAI/Muse-Glimmer-30B-FP8-block",
+    "revision": "024ba7df2e23285cdb72616eb624c5b514ebceb1",
+    "tokenizer": null,
+    "replicas": [
+      [
+        0,
+        1,
+        2,
+        3
+      ]
+    ],
+    "max_model_len": 32768,
+    "max_num_seqs": 32,
+    "max_num_batched_tokens": 16384,
+    "gpu_memory_utilization": 0.9,
+    "kv_cache_dtype": "auto",
+    "enable_prefix_caching": true,
+    "enable_chunked_prefill": true,
+    "enforce_eager": false,
+    "output_format": "named",
+    "max_tokens": 192,
+    "enable_thinking": false,
+    "language_model_only": true,
+    "engine_args": {
+      "disable_custom_all_reduce": true
+    },
+    "env": {
+      "NCCL_P2P_DISABLE": "1"
+    },
+    "chat_template_kwargs": {
+      "reasoning_strength": "low"
+    },
+    "answer_prefix": " to=user<|message|>",
+    "python": "/home/matheuscm/sft-dataset-creator/.venv-muse-glimmer/bin/python",
+    "fake": {}
+  },
+  "review": {
+    "name": "gemma4-31b-qat/tp2x2",
+    "backend": "vllm",
+    "model": "google/gemma-4-31B-it-qat-w4a16-ct",
+    "revision": "52f3f65bc7a02d555763bc923bd1d9094898219d",
+    "tokenizer": null,
+    "replicas": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "max_model_len": 131072,
+    "max_num_seqs": 32,
+    "max_num_batched_tokens": 16384,
+    "gpu_memory_utilization": 0.92,
+    "kv_cache_dtype": "fp8",
+    "enable_prefix_caching": true,
+    "enable_chunked_prefill": true,
+    "enforce_eager": false,
+    "output_format": "named",
+    "max_tokens": 192,
+    "enable_thinking": false,
+    "language_model_only": true,
+    "engine_args": {
+      "disable_custom_all_reduce": true
+    },
+    "env": {
+      "NCCL_P2P_DISABLE": "1"
+    },
+    "chat_template_kwargs": {},
+    "answer_prefix": "",
+    "python": null,
+    "fake": {}
+  },
+  "model_cache_dir": ".cache/sft-dataset-creator/models",
+  "block_rows": 4000,
+  "max_outstanding_blocks": 2,
+  "flush_rows": 256,
+  "flush_seconds": 5.0,
+  "max_attempts": 3,
+  "max_worker_restarts": 10,
+  "scan_workers": 8,
+  "candidate_models": {
+    "qwen3-8b-fp8/mask": {
+      "name": "qwen3-8b-fp8/mask",
+      "backend": "vllm",
+      "model": "Qwen/Qwen3-8B-FP8",
+      "revision": "220b46e3b2180893580a4454f21f22d3ebb187d3",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "max_model_len": 16384,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "mask",
+      "max_tokens": 32,
+      "enable_thinking": false,
+      "language_model_only": false,
+      "engine_args": {},
+      "env": {},
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "qwen3-8b-fp8/ids": {
+      "name": "qwen3-8b-fp8/ids",
+      "backend": "vllm",
+      "model": "Qwen/Qwen3-8B-FP8",
+      "revision": "220b46e3b2180893580a4454f21f22d3ebb187d3",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "max_model_len": 16384,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "ids",
+      "max_tokens": 96,
+      "enable_thinking": false,
+      "language_model_only": false,
+      "engine_args": {},
+      "env": {},
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "qwen3-8b-fp8/named": {
+      "name": "qwen3-8b-fp8/named",
+      "backend": "vllm",
+      "model": "Qwen/Qwen3-8B-FP8",
+      "revision": "220b46e3b2180893580a4454f21f22d3ebb187d3",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "max_model_len": 16384,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "named",
+      "max_tokens": 192,
+      "enable_thinking": false,
+      "language_model_only": false,
+      "engine_args": {},
+      "env": {},
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "qwen3-4b-fp8/mask": {
+      "name": "qwen3-4b-fp8/mask",
+      "backend": "vllm",
+      "model": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+      "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "max_model_len": 16384,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "mask",
+      "max_tokens": 32,
+      "enable_thinking": false,
+      "language_model_only": false,
+      "engine_args": {},
+      "env": {},
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "qwen3-4b-fp8/ids": {
+      "name": "qwen3-4b-fp8/ids",
+      "backend": "vllm",
+      "model": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+      "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "max_model_len": 16384,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "ids",
+      "max_tokens": 96,
+      "enable_thinking": false,
+      "language_model_only": false,
+      "engine_args": {},
+      "env": {},
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "qwen3-4b-fp8/named": {
+      "name": "qwen3-4b-fp8/named",
+      "backend": "vllm",
+      "model": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+      "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "max_model_len": 16384,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "named",
+      "max_tokens": 192,
+      "enable_thinking": false,
+      "language_model_only": false,
+      "engine_args": {},
+      "env": {},
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "gemma4-31b-qat/tp4": {
+      "name": "gemma4-31b-qat/tp4",
+      "backend": "vllm",
+      "model": "google/gemma-4-31B-it-qat-w4a16-ct",
+      "revision": "52f3f65bc7a02d555763bc923bd1d9094898219d",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "max_model_len": 262144,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.92,
+      "kv_cache_dtype": "fp8",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "named",
+      "max_tokens": 192,
+      "enable_thinking": false,
+      "language_model_only": true,
+      "engine_args": {
+        "disable_custom_all_reduce": true
+      },
+      "env": {
+        "NCCL_P2P_DISABLE": "1"
+      },
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "gemma4-31b-qat/tp2x2": {
+      "name": "gemma4-31b-qat/tp2x2",
+      "backend": "vllm",
+      "model": "google/gemma-4-31B-it-qat-w4a16-ct",
+      "revision": "52f3f65bc7a02d555763bc923bd1d9094898219d",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "max_model_len": 131072,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.92,
+      "kv_cache_dtype": "fp8",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "named",
+      "max_tokens": 192,
+      "enable_thinking": false,
+      "language_model_only": true,
+      "engine_args": {
+        "disable_custom_all_reduce": true
+      },
+      "env": {
+        "NCCL_P2P_DISABLE": "1"
+      },
+      "chat_template_kwargs": {},
+      "answer_prefix": "",
+      "python": null,
+      "fake": {}
+    },
+    "muse-glimmer-30b-fp8/named": {
+      "name": "muse-glimmer-30b-fp8/named",
+      "backend": "vllm",
+      "model": "RedHatAI/Muse-Glimmer-30B-FP8-block",
+      "revision": "024ba7df2e23285cdb72616eb624c5b514ebceb1",
+      "tokenizer": null,
+      "replicas": [
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "max_model_len": 32768,
+      "max_num_seqs": 32,
+      "max_num_batched_tokens": 16384,
+      "gpu_memory_utilization": 0.9,
+      "kv_cache_dtype": "auto",
+      "enable_prefix_caching": true,
+      "enable_chunked_prefill": true,
+      "enforce_eager": false,
+      "output_format": "named",
+      "max_tokens": 192,
+      "enable_thinking": false,
+      "language_model_only": true,
+      "engine_args": {
+        "disable_custom_all_reduce": true
+      },
+      "env": {
+        "NCCL_P2P_DISABLE": "1"
+      },
+      "chat_template_kwargs": {
+        "reasoning_strength": "low"
+      },
+      "answer_prefix": " to=user<|message|>",
+      "python": "/home/matheuscm/sft-dataset-creator/.venv-muse-glimmer/bin/python",
+      "fake": {}
+    }
+  },
+  "pilot": {
+    "seed": 20261127,
+    "benchmark_rows": 10000,
+    "warmup_rows": 256,
+    "benchmark_chunk_rows": 1000,
+    "annotation_docs": 400,
+    "length_bands": [
+      512,
+      1024,
+      2048
+    ],
+    "rare_task_rate": 0.1,
+    "rare_task_extra_docs": 10,
+    "rare_task_max_tasks": 8,
+    "calibration_fraction": 0.5,
+    "precision_target": 0.9,
+    "recall_target": 0.85,
+    "rare_task_floor_precision": 0.8,
+    "rare_task_floor_recall": 0.7,
+    "long_text_tolerance": 0.05,
+    "sweep_rows": 600,
+    "sweep_max_num_seqs": [
+      16,
+      32,
+      64
+    ],
+    "sweep_max_num_batched_tokens": [
+      8192,
+      16384,
+      32768
+    ],
+    "review_benchmark_rows": 1000,
+    "candidates": [
+      "qwen3-8b-fp8/named",
+      "qwen3-8b-fp8/ids",
+      "qwen3-8b-fp8/mask",
+      "qwen3-4b-fp8/named",
+      "qwen3-4b-fp8/ids",
+      "qwen3-4b-fp8/mask",
+      "muse-glimmer-30b-fp8/named"
+    ],
+    "sweep_format": "named",
+    "review_candidates": [
+      "gemma4-31b-qat/tp4",
+      "gemma4-31b-qat/tp2x2"
+    ]
+  },
+  "publish": {
+    "staging_branch": "task-labels-v1-staging",
+    "tag": "task-labels-v1",
+    "token_env": "HF_ORG_TOKEN",
+    "row_group_policy": "preserve"
+  }
+}

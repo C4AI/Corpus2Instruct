@@ -14,8 +14,8 @@ QWEN3_4B_FP8 = "Qwen/Qwen3-4B-Instruct-2507-FP8"
 QWEN3_4B_FP8_REVISION = "8591804019c8b22094c3b5b4454e0edc05dffc98"
 GEMMA4_31B_QAT = "google/gemma-4-31B-it-qat-w4a16-ct"
 GEMMA4_31B_QAT_REVISION = "52f3f65bc7a02d555763bc923bd1d9094898219d"
-MUSE_GLIMMER_30B_FP8 = "RedHatAI/Muse-Glimmer-30B-FP8-block"
-MUSE_GLIMMER_30B_FP8_REVISION = "024ba7df2e23285cdb72616eb624c5b514ebceb1"
+MUSE_GLIMMER_30B = "meta-models/Muse-Glimmer-30B"
+MUSE_GLIMMER_30B_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
 # Muse Glimmer needs vLLM >= 0.28 (the pipeline is pinned to 0.20); its replicas
 # run with this interpreter: `uv venv .venv-muse-glimmer --python 3.12` and
 # `uv pip install vllm==0.28.0 -e tools/dataset_task_labeler` in it.
@@ -97,8 +97,8 @@ def gemma4_31b_review(layout: str = "tp4") -> EngineConfig:
     )
 
 
-def muse_glimmer_30b_fp8(output_format: str = "named") -> EngineConfig:
-    """Muse Glimmer 30B (dense, FP8 weights) as one TP=4 replica, answering without reasoning.
+def muse_glimmer_30b(output_format: str = "named") -> EngineConfig:
+    """Meta Muse Glimmer 30B (dense, BF16 weights) as one TP=4 replica, answering without reasoning.
 
     The prompt ends on the model's final channel (``to=user``), so the answer
     grammar starts right away instead of after a reasoning block; the chat
@@ -108,9 +108,9 @@ def muse_glimmer_30b_fp8(output_format: str = "named") -> EngineConfig:
     # absolute(), not resolve(): the venv's python is a symlink, and only its own path selects the venv.
     python = MUSE_GLIMMER_PYTHON.absolute()
     return EngineConfig(
-        name=f"muse-glimmer-30b-fp8/{output_format}",
-        model=MUSE_GLIMMER_30B_FP8,
-        revision=MUSE_GLIMMER_30B_FP8_REVISION,
+        name=f"muse-glimmer-30b/{output_format}",
+        model=MUSE_GLIMMER_30B,
+        revision=MUSE_GLIMMER_30B_REVISION,
         replicas=((0, 1, 2, 3),),
         max_model_len=32_768,
         max_num_seqs=32,
@@ -137,7 +137,7 @@ CANDIDATE_BUILDERS: dict[str, Callable[[], EngineConfig]] = {
     "qwen3-4b-fp8/named": lambda: qwen3_4b_fp8("named"),
     "gemma4-31b-qat/tp4": lambda: gemma4_31b_review("tp4"),
     "gemma4-31b-qat/tp2x2": lambda: gemma4_31b_review("tp2x2"),
-    "muse-glimmer-30b-fp8/named": lambda: muse_glimmer_30b_fp8("named"),
+    "muse-glimmer-30b/named": lambda: muse_glimmer_30b("named"),
 }
 
 
@@ -161,7 +161,7 @@ def carolina_wikipedia26tf_high() -> LabelerConfig:
         review=candidates["gemma4-31b-qat/tp4"],
         model_cache_dir=Path(".cache/sft-dataset-creator/models"),
         candidate_models=candidates,
-        pilot=PilotConfig(candidates=(*PilotConfig().candidates, "muse-glimmer-30b-fp8/named")),
+        pilot=PilotConfig(candidates=(*PilotConfig().candidates, "muse-glimmer-30b/named")),
         # HF_ORG_TOKEN is the classic write token with access to br-llm-data;
         # the cached fine-grained token only writes to the user's namespace.
         publish=PublishConfig(token_env="HF_ORG_TOKEN"),
@@ -187,7 +187,7 @@ def cutia_sft_base_pool_v1() -> LabelerConfig:
                 label_splits=("train",),
                 expected_rows={"train": 300_000, "reserve": 300_000},
             ),
-            "primary": muse_glimmer_30b_fp8("named"),
+            "primary": muse_glimmer_30b("named"),
             "review": gemma4_31b_review("tp2x2"),
             "publish": PublishConfig(
                 staging_branch="task-labels-v2-staging",

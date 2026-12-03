@@ -1,0 +1,153 @@
+{
+  "planning_mode": "assigned_pairs",
+  "recipe": "assigned-v1",
+  "name": "cutia-sft-v1",
+  "language": "pt-BR",
+  "seed": 42,
+  "source": {
+    "plugin": "huggingface",
+    "params": {
+      "dataset": "br-llm-data/cutia-sft-base-pool-v1",
+      "revision": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+      "split": "train",
+      "streaming": true,
+      "token_env": "HF_ORG_TOKEN"
+    },
+    "field_map": {
+      "id": "id",
+      "text": "text",
+      "title": "title",
+      "source": "__source__"
+    }
+  },
+  "input_contract": {
+    "task_field": "sft_applicable_tasks",
+    "taxonomy_version": "task-labels-v2",
+    "task_ids": [
+      "definition",
+      "closed_qa",
+      "summarization",
+      "information_extraction",
+      "comparison",
+      "classification",
+      "timeline",
+      "rewrite",
+      "concept_explanation",
+      "fact_checking",
+      "taxonomy",
+      "didactic_explanation",
+      "reasoning",
+      "multiple_choice_exact",
+      "binary_qa_exact",
+      "textual_entailment",
+      "semantic_similarity",
+      "extractive_qa",
+      "causal_multiple_choice",
+      "brazilian_cultural_choice",
+      "fact_verification_exact",
+      "sentiment_exact",
+      "intent_classification",
+      "numerical_reasoning",
+      "procedural_qa"
+    ],
+    "variant_field": null,
+    "difficulty_field": null,
+    "text_ref_field": null,
+    "text_ref_root": null,
+    "generator_metadata_fields": []
+  },
+  "student": {
+    "checkpoint": "Qwen/Qwen3-4B-Instruct-2507",
+    "checkpoint_revision": null,
+    "chat_template_sha256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
+    "chat_template_source": "Qwen/Qwen3-4B-Instruct-2507-FP8@8591804019c8b22094c3b5b4454e0edc05dffc98",
+    "reasoning_style": "think",
+    "system_prompt": "Responda em português brasileiro."
+  },
+  "target": {
+    "max_attempts_per_slot": 3
+  },
+  "generation": {
+    "plugin": "vllm_local",
+    "params": {
+      "tensor_parallel_size": 8,
+      "dtype": "bfloat16",
+      "max_num_seqs": 4,
+      "max_num_batched_tokens": 8192,
+      "gpu_memory_utilization": 0.9,
+      "enable_chunked_prefill": true,
+      "enable_prefix_caching": true,
+      "trust_remote_code": false
+    },
+    "model": "/CAMINHO/LOCAL/DO/MODELO",
+    "model_revision": null,
+    "context_window": 32768,
+    "max_input_tokens": 16384,
+    "max_output_tokens": 16384,
+    "temperature": 0.1,
+    "batching": {
+      "mode": "async",
+      "max_inflight_requests": 4,
+      "queue_capacity": 8,
+      "preparation_batch_size": 16,
+      "request_timeout_seconds": 1800.0
+    }
+  },
+  "evaluation": {
+    "plugin": "composite",
+    "deterministic": true,
+    "llm": null,
+    "routing": {
+      "audit_fraction": 0.1,
+      "judge_hard_tasks": true,
+      "judge_truncated_context": true,
+      "judge_high_risk": true,
+      "judge_weak_grounding": true
+    },
+    "acceptance": {
+      "overall_score": 4.0,
+      "grounding_score": 4.0
+    },
+    "near_duplicate_threshold": 0.92
+  },
+  "output": {
+    "formats": [
+      "messages",
+      "prompt_completion",
+      "alpaca"
+    ],
+    "containers": [
+      "jsonl"
+    ],
+    "splits": {
+      "train": 1.0,
+      "validation": 0.0,
+      "test": 0.0
+    }
+  },
+  "runtime": {
+    "run_root": "runs",
+    "cache_dir": ".cache/sft-dataset-creator",
+    "store_model_io": null,
+    "fail_on_partial": true,
+    "checkpoint": {
+      "enabled": true,
+      "formats": [
+        "canonical",
+        "messages",
+        "prompt_completion",
+        "alpaca"
+      ],
+      "shard_size": 10000,
+      "progress_interval_seconds": 15.0,
+      "scheduler_batch_size": 4096,
+      "document_cache_size": 2048,
+      "attempt_storage": "full"
+    }
+  },
+  "publish": {
+    "repo_id": "br-llm-data/cutia-sft-v1",
+    "private": true,
+    "token_env": "HF_ORG_TOKEN"
+  }
+}

@@ -63,7 +63,7 @@ em `source_task_ids`. As tarefas novas (`numerical_reasoning`,
 ## Execução
 
 Para o pool CutIA rotulado com o Muse, use o
-[procedimento de geração](geracao-cutia.txt). O helper
+[procedimento de geração](geracao-cutia.md). O helper
 `tools/prepare_cutia_generation.py` substitui a fonte de exemplo pela revisão
 rotulada publicada, fixada por SHA. Sem `--template`, ele usa
 `configs/cutia-sft-v1.local.example.json`: a inferência principal do
@@ -80,7 +80,7 @@ e do pacote separado `dataset_task_labeler`, importado pelo helper:
 ```bash
 .venv/bin/python -m pip install -e '.[hf,local]' -e tools/dataset_task_labeler
 .venv/bin/python tools/prepare_cutia_generation.py \
-  --labeler-work-dir runs/cutia-sft-base-pool-v1-labels-v2 \
+  --labeler-work-dir docs/evidence/local/runs/cutia-sft-base-pool-v1-labels-v2 \
   --output runs/cutia-generation-v1/config.json
 ```
 
@@ -89,7 +89,7 @@ O placeholder `/CAMINHO/LOCAL/DO/MODELO` deixa essa configuração em rascunho;
 escolha já tiver sido feita, passe `--local-model /caminho/checkpoint` na
 preparação. O modelo gerador é lido de `generation` na configuração. O exemplo
 traz paralelismo tensorial 8 e limites provisórios de 32.768 tokens de contexto,
-28.672 de entrada e 4.096 de saída: ajuste esses valores à memória, ao contexto
+16.384 de entrada e 16.384 de saída: ajuste esses valores à memória, ao contexto
 e à compatibilidade do checkpoint no hardware real antes de planejar.
 
 Depois da escolha e dos ajustes, na máquina de geração:

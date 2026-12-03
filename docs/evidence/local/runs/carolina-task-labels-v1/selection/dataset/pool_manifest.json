@@ -1,0 +1,167 @@
+{
+  "format": "dataset-task-labeler/pool-dataset-v1",
+  "source": {
+    "repo_id": "br-llm-data/Carolina_Wikipedia26TF_HIGH",
+    "revision": "795a07d1dbe6c80ce91000aef59577b878aff2aa"
+  },
+  "splits": {
+    "train": {
+      "rows": 300000,
+      "pool_ranks": [
+        0,
+        299999
+      ],
+      "sources": {
+        "wikipedia_rephrase_pt": 120766,
+        "wikipedia": 113129,
+        "carolina": 66105
+      },
+      "formats": {
+        "original": 113129,
+        "carolina:Instructional": 31714,
+        "carolina:Journalistic": 30639,
+        "table_pt": 13419,
+        "article_pt": 13419,
+        "commentary_pt": 13419,
+        "discussion_pt": 13419,
+        "faq_pt": 13418,
+        "tutorial_pt": 13418,
+        "math_pt": 13418,
+        "narrative_pt": 13418,
+        "explanation_pt": 13418,
+        "carolina:Virtual Forum": 2456,
+        "carolina:Academic": 583,
+        "carolina:Pedagogical": 380,
+        "carolina:Entertainment": 129,
+        "carolina:Juridical": 98,
+        "carolina:Literary": 96,
+        "carolina:Commercial": 10
+      },
+      "topics": 4096,
+      "median_chars": 2289
+    },
+    "reserve": {
+      "rows": 300000,
+      "pool_ranks": [
+        300000,
+        599999
+      ],
+      "sources": {
+        "wikipedia_rephrase_pt": 120739,
+        "wikipedia": 113296,
+        "carolina": 65965
+      },
+      "formats": {
+        "original": 113296,
+        "carolina:Instructional": 31435,
+        "carolina:Journalistic": 30744,
+        "narrative_pt": 13416,
+        "tutorial_pt": 13416,
+        "math_pt": 13416,
+        "explanation_pt": 13416,
+        "faq_pt": 13415,
+        "table_pt": 13415,
+        "discussion_pt": 13415,
+        "article_pt": 13415,
+        "commentary_pt": 13415,
+        "carolina:Virtual Forum": 2479,
+        "carolina:Academic": 608,
+        "carolina:Pedagogical": 390,
+        "carolina:Juridical": 112,
+        "carolina:Entertainment": 107,
+        "carolina:Literary": 82,
+        "carolina:Commercial": 7,
+        "carolina:Legislative": 1
+      },
+      "topics": 4096,
+      "median_chars": 2284
+    }
+  },
+  "files": [
+    {
+      "path": "data/train-00000-of-00006.parquet",
+      "split": "train",
+      "rows": 50000,
+      "sha256": "b9f421008d5759444d6108cd556a81a8a21c5af537878d677ce7048ca9fcdb1b",
+      "size": 71463542
+    },
+    {
+      "path": "data/train-00001-of-00006.parquet",
+      "split": "train",
+      "rows": 50000,
+      "sha256": "23011275c54b946ccc0957d3da4f9ed1d374c40e3841ead29e53d92941d356d5",
+      "size": 71636587
+    },
+    {
+      "path": "data/train-00002-of-00006.parquet",
+      "split": "train",
+      "rows": 50000,
+      "sha256": "eb222b2567af4a3e6763424bd917a07dcb9f9ca3ddea6277aa1e25b0763cdefd",
+      "size": 72265846
+    },
+    {
+      "path": "data/train-00003-of-00006.parquet",
+      "split": "train",
+      "rows": 50000,
+      "sha256": "f303f461289e3a2612aecec7c98127906dc4deeab1644e876e1366a0602ea86c",
+      "size": 71834351
+    },
+    {
+      "path": "data/train-00004-of-00006.parquet",
+      "split": "train",
+      "rows": 50000,
+      "sha256": "1fc0ec706279e6f466e0d4f120ab969b1c6f3bcecde143ab52f5e9aa45737823",
+      "size": 71484218
+    },
+    {
+      "path": "data/train-00005-of-00006.parquet",
+      "split": "train",
+      "rows": 50000,
+      "sha256": "571e27c4df57be96a140ea4650b21ea4605e690d0f1534b90cf6b329e127c3cd",
+      "size": 71786261
+    },
+    {
+      "path": "data/reserve-00000-of-00006.parquet",
+      "split": "reserve",
+      "rows": 50000,
+      "sha256": "9beb8b945c210fa8cc62c85635fd760881a56829c39f71916dba40a308af380b",
+      "size": 72086789
+    },
+    {
+      "path": "data/reserve-00001-of-00006.parquet",
+      "split": "reserve",
+      "rows": 50000,
+      "sha256": "548fd64b8717be6b6215e3c9c5a86c1fa66c93080460097f6744bd6144be909c",
+      "size": 71842048
+    },
+    {
+      "path": "data/reserve-00002-of-00006.parquet",
+      "split": "reserve",
+      "rows": 50000,
+      "sha256": "ac4901a464abb5ed7ebd5a471127864e850dd7563f08b2adb322d3e0e0b2c4e3",
+      "size": 71501143
+    },
+    {
+      "path": "data/reserve-00003-of-00006.parquet",
+      "split": "reserve",
+      "rows": 50000,
+      "sha256": "64d9e7a4947f432e4f654243f5e7ec8e110a2920ef94c072e34116aa104b508f",
+      "size": 71212747
+    },
+    {
+      "path": "data/reserve-00004-of-00006.parquet",
+      "split": "reserve",
+      "rows": 50000,
+      "sha256": "50528d671591549677cb49c00790d944b9b3c8e79fbb6f3fbdadc82b3fbae65a",
+      "size": 71357101
+    },
+    {
+      "path": "data/reserve-00005-of-00006.parquet",
+      "split": "reserve",
+      "rows": 50000,
+      "sha256": "b7df68288a25a951a91b1d86d19807ee7186d747fd7c7ffa1971ef2e2ff1dc1b",
+      "size": 71389911
+    }
+  ],
+  "created_at": "2026-11-28T21:19:22Z"
+}

@@ -1,0 +1,1480 @@
+{
+  "unique_inputs": 5908023,
+  "long_queue": {
+    "chars_per_token": 3.4317735449691202,
+    "primary_limit_chars": 50570,
+    "review_limit_chars": 893963,
+    "docs": 8291,
+    "tokens": 217599679.35376093,
+    "truncated_docs": 30
+  },
+  "rare_tasks": [
+    "intent_classification"
+  ],
+  "long_documents_in_benchmark": 10,
+  "sweep_best": {
+    "qwen3-8b-fp8": {
+      "max_num_seqs": 64,
+      "max_num_batched_tokens": 8192,
+      "docs_per_second_per_replica": 3.1429741547117245,
+      "run": "sweep/qwen3-8b-fp8/s64-b8192"
+    },
+    "qwen3-4b-fp8": {
+      "max_num_seqs": 64,
+      "max_num_batched_tokens": 16384,
+      "docs_per_second_per_replica": 4.380410258944835,
+      "run": "sweep/qwen3-4b-fp8/s64-b16384"
+    }
+  },
+  "candidates": {
+    "qwen3-8b-fp8/named": {
+      "throughput": {
+        "docs": 10000,
+        "seconds": 800.2771043499233,
+        "docs_per_second": 12.49567174375574,
+        "prompt_tokens_per_second": 29153.80669168614,
+        "prompt_tokens": {
+          "mean": 2333.1124,
+          "p50": 2174.0,
+          "p90": 2858.0,
+          "p99": 5142.0,
+          "max": 42823.0
+        },
+        "statuses": {
+          "ok": 9994,
+          "long": 6
+        },
+        "review_fraction": 0.0043,
+        "long_fraction": 0.0006,
+        "task_rates": {
+          "definition": 0.9994,
+          "closed_qa": 0.9888,
+          "summarization": 0.9937,
+          "information_extraction": 0.9967,
+          "comparison": 0.727,
+          "classification": 0.7072,
+          "timeline": 0.4238,
+          "rewrite": 0.9983,
+          "concept_explanation": 0.7977,
+          "structured_extraction": 0.9973,
+          "fact_checking": 0.9429,
+          "taxonomy": 0.4529,
+          "short_answer": 0.9796,
+          "didactic_explanation": 0.8076,
+          "reasoning": 0.9435,
+          "multiple_choice_exact": 0.1139,
+          "binary_qa_exact": 0.3134,
+          "textual_entailment": 0.5249,
+          "semantic_similarity": 0.1475,
+          "extractive_qa": 0.9943,
+          "causal_multiple_choice": 0.2755,
+          "brazilian_cultural_choice": 0.2571,
+          "fact_verification_exact": 0.9377,
+          "sentiment_exact": 0.1307,
+          "intent_classification": 0.0927
+        },
+        "uncertain_rates": {
+          "definition": 0.0,
+          "closed_qa": 0.0,
+          "summarization": 0.0,
+          "information_extraction": 0.0012,
+          "comparison": 0.0001,
+          "classification": 0.0,
+          "timeline": 0.0001,
+          "rewrite": 0.0,
+          "concept_explanation": 0.0,
+          "structured_extraction": 0.0,
+          "fact_checking": 0.0,
+          "taxonomy": 0.0,
+          "short_answer": 0.0,
+          "didactic_explanation": 0.0,
+          "reasoning": 0.0,
+          "multiple_choice_exact": 0.0002,
+          "binary_qa_exact": 0.0,
+          "textual_entailment": 0.0,
+          "semantic_similarity": 0.0029,
+          "extractive_qa": 0.0,
+          "causal_multiple_choice": 0.0,
+          "brazilian_cultural_choice": 0.0002,
+          "fact_verification_exact": 0.0,
+          "sentiment_exact": 0.0,
+          "intent_classification": 0.0
+        }
+      },
+      "prefix_cache_hit_rate": 0.4690019147767803,
+      "preemptions": 1683.0,
+      "invalid_outputs": 0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19195.0,
+          "mean_utilization": 93.8436018957346,
+          "mean_power_w": 122.47668246445497
+        },
+        "1": {
+          "max_memory_mib": 19209.0,
+          "mean_utilization": 87.67772511848341,
+          "mean_power_w": 115.59061611374408
+        },
+        "2": {
+          "max_memory_mib": 19202.0,
+          "mean_utilization": 98.5781990521327,
+          "mean_power_w": 127.78881516587677
+        },
+        "3": {
+          "max_memory_mib": 19195.0,
+          "mean_utilization": 91.45971563981043,
+          "mean_power_w": 119.569336492891
+        }
+      },
+      "estimate": {
+        "complete": true,
+        "primary_docs_per_second": 12.49567174375574,
+        "review_fraction": 0.0043,
+        "review_layout": "gemma4-31b-qat/tp2x2",
+        "review_docs_per_second": 2.5386111855122344,
+        "long_prompt_tokens_per_second": 24521.636896104963,
+        "review_docs": 25404.4989,
+        "long_docs": 8291,
+        "long_tokens": 217599679.35376093,
+        "primary_seconds": 472142.04414005816,
+        "review_seconds": 10007.24295432975,
+        "long_seconds": 8873.782785207322,
+        "total_seconds": 491023.06987959525,
+        "total_days": 5.683137382865686,
+        "gpu_hours": 545.5811887551058,
+        "measured_gpu_power_w": 485.4254502369668,
+        "gpu_energy_kwh": 66.20974854806671
+      },
+      "proxy_agreement": {
+        "documents": 999,
+        "macro_precision_vs_reference": 0.7430610824370955,
+        "macro_recall_vs_reference": 0.8078881956173113,
+        "exact_match": 0.007007007007007007
+      }
+    },
+    "qwen3-8b-fp8/ids": {
+      "throughput": {
+        "docs": 10000,
+        "seconds": 603.5318041059654,
+        "docs_per_second": 16.56913510102981,
+        "prompt_tokens_per_second": 38558.23975088173,
+        "prompt_tokens": {
+          "mean": 2327.1124,
+          "p50": 2168.0,
+          "p90": 2852.0,
+          "p99": 5136.0,
+          "max": 42817.0
+        },
+        "statuses": {
+          "ok": 9994,
+          "long": 6
+        },
+        "review_fraction": 0.0875,
+        "long_fraction": 0.0006,
+        "task_rates": {
+          "definition": 0.9928,
+          "closed_qa": 0.9679,
+          "summarization": 0.9415,
+          "information_extraction": 0.9978,
+          "comparison": 0.99,
+          "classification": 0.9187,
+          "timeline": 0.3244,
+          "rewrite": 0.628,
+          "concept_explanation": 0.338,
+          "structured_extraction": 0.8645,
+          "fact_checking": 0.7467,
+          "taxonomy": 0.3225,
+          "short_answer": 0.891,
+          "didactic_explanation": 0.8061,
+          "reasoning": 0.9556,
+          "multiple_choice_exact": 0.2971,
+          "binary_qa_exact": 0.3895,
+          "textual_entailment": 0.3805,
+          "semantic_similarity": 0.361,
+          "extractive_qa": 0.9946,
+          "causal_multiple_choice": 0.5211,
+          "brazilian_cultural_choice": 0.414,
+          "fact_verification_exact": 0.825,
+          "sentiment_exact": 0.6031,
+          "intent_classification": 0.3608
+        },
+        "uncertain_rates": {
+          "definition": 0.0,
+          "closed_qa": 0.0026,
+          "summarization": 0.0005,
+          "information_extraction": 0.0001,
+          "comparison": 0.0,
+          "classification": 0.0017,
+          "timeline": 0.003,
+          "rewrite": 0.0019,
+          "concept_explanation": 0.0023,
+          "structured_extraction": 0.0013,
+          "fact_checking": 0.0023,
+          "taxonomy": 0.0048,
+          "short_answer": 0.0012,
+          "didactic_explanation": 0.0014,
+          "reasoning": 0.0006,
+          "multiple_choice_exact": 0.0179,
+          "binary_qa_exact": 0.0153,
+          "textual_entailment": 0.017,
+          "semantic_similarity": 0.087,
+          "extractive_qa": 0.0,
+          "causal_multiple_choice": 0.0706,
+          "brazilian_cultural_choice": 0.0736,
+          "fact_verification_exact": 0.0062,
+          "sentiment_exact": 0.0235,
+          "intent_classification": 0.0738
+        }
+      },
+      "prefix_cache_hit_rate": 0.5244806191178394,
+      "preemptions": 184.0,
+      "invalid_outputs": 0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19391.0,
+          "mean_utilization": 97.91082802547771,
+          "mean_power_w": 127.53152866242038
+        },
+        "1": {
+          "max_memory_mib": 19195.0,
+          "mean_utilization": 85.98726114649682,
+          "mean_power_w": 114.02121019108282
+        },
+        "2": {
+          "max_memory_mib": 19370.0,
+          "mean_utilization": 84.95541401273886,
+          "mean_power_w": 113.35515923566878
+        },
+        "3": {
+          "max_memory_mib": 19195.0,
+          "mean_utilization": 84.07643312101911,
+          "mean_power_w": 112.27343949044587
+        }
+      },
+      "estimate": {
+        "complete": true,
+        "primary_docs_per_second": 16.56913510102981,
+        "review_fraction": 0.0875,
+        "review_layout": "gemma4-31b-qat/tp2x2",
+        "review_docs_per_second": 2.5386111855122344,
+        "long_prompt_tokens_per_second": 24521.636896104963,
+        "review_docs": 516952.01249999995,
+        "long_docs": 8291,
+        "long_tokens": 217599679.35376093,
+        "primary_seconds": 356067.5897701696,
+        "review_seconds": 203635.75779159373,
+        "long_seconds": 8873.782785207322,
+        "total_seconds": 568577.1303469706,
+        "total_days": 6.5807538234603085,
+        "gpu_hours": 631.7523670521896,
+        "measured_gpu_power_w": 467.18133757961783,
+        "gpu_energy_kwh": 73.7857289646329
+      },
+      "proxy_agreement": {
+        "documents": 999,
+        "macro_precision_vs_reference": 0.680934552917698,
+        "macro_recall_vs_reference": 0.756923076356255,
+        "exact_match": 0.0
+      }
+    },
+    "qwen3-8b-fp8/mask": {
+      "throughput": {
+        "docs": 10000,
+        "seconds": 503.19387577695306,
+        "docs_per_second": 19.873055856571323,
+        "prompt_tokens_per_second": 46763.5341619906,
+        "prompt_tokens": {
+          "mean": 2353.1124,
+          "p50": 2194.0,
+          "p90": 2878.0,
+          "p99": 5162.0,
+          "max": 42843.0
+        },
+        "statuses": {
+          "ok": 9994,
+          "long": 6
+        },
+        "review_fraction": 0.0044,
+        "long_fraction": 0.0006,
+        "task_rates": {
+          "definition": 0.8153,
+          "closed_qa": 0.9719,
+          "summarization": 0.9709,
+          "information_extraction": 0.9131,
+          "comparison": 0.9129,
+          "classification": 0.9213,
+          "timeline": 0.9216,
+          "rewrite": 0.9206,
+          "concept_explanation": 0.9183,
+          "structured_extraction": 0.917,
+          "fact_checking": 0.9145,
+          "taxonomy": 0.9153,
+          "short_answer": 0.9155,
+          "didactic_explanation": 0.915,
+          "reasoning": 0.9151,
+          "multiple_choice_exact": 0.9152,
+          "binary_qa_exact": 0.9148,
+          "textual_entailment": 0.9147,
+          "semantic_similarity": 0.9147,
+          "extractive_qa": 0.9148,
+          "causal_multiple_choice": 0.9148,
+          "brazilian_cultural_choice": 0.9147,
+          "fact_verification_exact": 0.9147,
+          "sentiment_exact": 0.9147,
+          "intent_classification": 0.9147
+        },
+        "uncertain_rates": {
+          "definition": 0.0044,
+          "closed_qa": 0.0034,
+          "summarization": 0.0034,
+          "information_extraction": 0.0034,
+          "comparison": 0.0034,
+          "classification": 0.0034,
+          "timeline": 0.0034,
+          "rewrite": 0.0034,
+          "concept_explanation": 0.0034,
+          "structured_extraction": 0.0034,
+          "fact_checking": 0.0034,
+          "taxonomy": 0.0034,
+          "short_answer": 0.0034,
+          "didactic_explanation": 0.0034,
+          "reasoning": 0.0034,
+          "multiple_choice_exact": 0.0034,
+          "binary_qa_exact": 0.0034,
+          "textual_entailment": 0.0034,
+          "semantic_similarity": 0.0034,
+          "extractive_qa": 0.0034,
+          "causal_multiple_choice": 0.0034,
+          "brazilian_cultural_choice": 0.0034,
+          "fact_verification_exact": 0.0034,
+          "sentiment_exact": 0.0034,
+          "intent_classification": 0.0034
+        }
+      },
+      "prefix_cache_hit_rate": 0.5714514731439139,
+      "preemptions": 171.0,
+      "invalid_outputs": 0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19195.0,
+          "mean_utilization": 86.25954198473282,
+          "mean_power_w": 114.48847328244274
+        },
+        "1": {
+          "max_memory_mib": 19195.0,
+          "mean_utilization": 85.49618320610686,
+          "mean_power_w": 113.97824427480916
+        },
+        "2": {
+          "max_memory_mib": 19216.0,
+          "mean_utilization": 98.06870229007633,
+          "mean_power_w": 127.21030534351145
+        },
+        "3": {
+          "max_memory_mib": 19195.0,
+          "mean_utilization": 84.04580152671755,
+          "mean_power_w": 112.28427480916031
+        }
+      },
+      "estimate": {
+        "complete": true,
+        "primary_docs_per_second": 19.873055856571323,
+        "review_fraction": 0.0044,
+        "review_layout": "gemma4-31b-qat/tp2x2",
+        "review_docs_per_second": 2.5386111855122344,
+        "long_prompt_tokens_per_second": 24521.636896104963,
+        "review_docs": 25995.3012,
+        "long_docs": 8291,
+        "long_tokens": 217599679.35376093,
+        "primary_seconds": 296870.9011125315,
+        "review_seconds": 10239.969534663,
+        "long_seconds": 8873.782785207322,
+        "total_seconds": 315984.6534324018,
+        "total_days": 3.6572297850972433,
+        "gpu_hours": 351.09405936933535,
+        "measured_gpu_power_w": 467.96129770992366,
+        "gpu_energy_kwh": 41.074607910179786
+      },
+      "proxy_agreement": {
+        "documents": 999,
+        "macro_precision_vs_reference": 0.6516778259799915,
+        "macro_recall_vs_reference": 0.9330644296145708,
+        "exact_match": 0.0
+      }
+    },
+    "qwen3-4b-fp8/named": {
+      "throughput": {
+        "docs": 10000,
+        "seconds": 558.411932061892,
+        "docs_per_second": 17.907926793533562,
+        "prompt_tokens_per_second": 41709.57435311126,
+        "prompt_tokens": {
+          "mean": 2329.1124,
+          "p50": 2170.0,
+          "p90": 2854.0,
+          "p99": 5138.0,
+          "max": 42819.0
+        },
+        "statuses": {
+          "ok": 9994,
+          "long": 6
+        },
+        "review_fraction": 0.9983,
+        "long_fraction": 0.0006,
+        "task_rates": {
+          "definition": 0.9938,
+          "closed_qa": 0.9994,
+          "summarization": 0.999,
+          "information_extraction": 0.997,
+          "comparison": 0.5453,
+          "classification": 0.902,
+          "timeline": 0.4711,
+          "rewrite": 0.9992,
+          "concept_explanation": 0.8044,
+          "structured_extraction": 0.9981,
+          "fact_checking": 0.9977,
+          "taxonomy": 0.8845,
+          "short_answer": 0.9831,
+          "didactic_explanation": 0.8453,
+          "reasoning": 0.9694,
+          "multiple_choice_exact": 0.0966,
+          "binary_qa_exact": 0.7409,
+          "textual_entailment": 0.8266,
+          "semantic_similarity": 0.312,
+          "extractive_qa": 0.9894,
+          "causal_multiple_choice": 0.4448,
+          "brazilian_cultural_choice": 0.1732,
+          "fact_verification_exact": 0.9982,
+          "sentiment_exact": 0.1986,
+          "intent_classification": 0.0011
+        },
+        "uncertain_rates": {
+          "definition": 0.0002,
+          "closed_qa": 0.0002,
+          "summarization": 0.6593,
+          "information_extraction": 0.956,
+          "comparison": 0.4872,
+          "classification": 0.1946,
+          "timeline": 0.0904,
+          "rewrite": 0.4558,
+          "concept_explanation": 0.5615,
+          "structured_extraction": 0.952,
+          "fact_checking": 0.0003,
+          "taxonomy": 0.8304,
+          "short_answer": 0.0203,
+          "didactic_explanation": 0.6193,
+          "reasoning": 0.1741,
+          "multiple_choice_exact": 0.0965,
+          "binary_qa_exact": 0.0066,
+          "textual_entailment": 0.6786,
+          "semantic_similarity": 0.3117,
+          "extractive_qa": 0.0017,
+          "causal_multiple_choice": 0.2226,
+          "brazilian_cultural_choice": 0.0054,
+          "fact_verification_exact": 0.0005,
+          "sentiment_exact": 0.1329,
+          "intent_classification": 0.0002
+        }
+      },
+      "prefix_cache_hit_rate": 0.5829440419231042,
+      "preemptions": 25.0,
+      "invalid_outputs": 0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19825.0,
+          "mean_utilization": 94.02985074626865,
+          "mean_power_w": 123.37820895522388
+        },
+        "1": {
+          "max_memory_mib": 19693.0,
+          "mean_utilization": 97.76119402985074,
+          "mean_power_w": 126.99283582089554
+        },
+        "2": {
+          "max_memory_mib": 19698.0,
+          "mean_utilization": 88.05970149253731,
+          "mean_power_w": 116.66932835820896
+        },
+        "3": {
+          "max_memory_mib": 19691.0,
+          "mean_utilization": 89.69402985074628,
+          "mean_power_w": 118.17156716417911
+        }
+      },
+      "estimate": {
+        "complete": true,
+        "primary_docs_per_second": 17.907926793533562,
+        "review_fraction": 0.9983,
+        "review_layout": "gemma4-31b-qat/tp2x2",
+        "review_docs_per_second": 2.5386111855122344,
+        "long_prompt_tokens_per_second": 24521.636896104963,
+        "review_docs": 5897979.3609,
+        "long_docs": 8291,
+        "long_tokens": 217599679.35376093,
+        "primary_seconds": 329448.07447673706,
+        "review_seconds": 2323309.4514668346,
+        "long_seconds": 8873.782785207322,
+        "total_seconds": 2661631.308728779,
+        "total_days": 30.80591792510161,
+        "gpu_hours": 2957.3681208097546,
+        "measured_gpu_power_w": 485.2119402985075,
+        "gpu_energy_kwh": 358.737581018763
+      },
+      "proxy_agreement": {
+        "documents": 999,
+        "macro_precision_vs_reference": 0.8635585296721913,
+        "macro_recall_vs_reference": 0.5210893563815309,
+        "exact_match": 0.0
+      }
+    },
+    "qwen3-4b-fp8/ids": {
+      "throughput": {
+        "docs": 10004,
+        "seconds": 438.4633807509672,
+        "docs_per_second": 22.816044484412586,
+        "prompt_tokens_per_second": 53020.518977396314,
+        "prompt_tokens": {
+          "mean": 2323.826069572171,
+          "p50": 2164.0,
+          "p90": 2849.0,
+          "p99": 5260.0,
+          "max": 42813.0
+        },
+        "statuses": {
+          "ok": 9993,
+          "long": 6,
+          "error": 5
+        },
+        "review_fraction": 0.23160735705717714,
+        "long_fraction": 0.0005997600959616154,
+        "task_rates": {
+          "definition": 0.9951019592163135,
+          "closed_qa": 0.9989004398240704,
+          "summarization": 0.9982007197121151,
+          "information_extraction": 0.9989004398240704,
+          "comparison": 0.9989004398240704,
+          "classification": 0.9989004398240704,
+          "timeline": 0.9410235905637745,
+          "rewrite": 0.9989004398240704,
+          "concept_explanation": 0.9982007197121151,
+          "structured_extraction": 0.9989004398240704,
+          "fact_checking": 0.9989004398240704,
+          "taxonomy": 0.9986005597760895,
+          "short_answer": 0.9987005197920832,
+          "didactic_explanation": 0.9986005597760895,
+          "reasoning": 0.9987005197920832,
+          "multiple_choice_exact": 0.9987005197920832,
+          "binary_qa_exact": 0.9986005597760895,
+          "textual_entailment": 0.9986005597760895,
+          "semantic_similarity": 0.9979008396641343,
+          "extractive_qa": 0.9987005197920832,
+          "causal_multiple_choice": 0.9987005197920832,
+          "brazilian_cultural_choice": 0.9812075169932027,
+          "fact_verification_exact": 0.9986005597760895,
+          "sentiment_exact": 0.9984006397441023,
+          "intent_classification": 0.9960015993602559
+        },
+        "uncertain_rates": {
+          "definition": 0.05407836865253898,
+          "closed_qa": 0.0,
+          "summarization": 0.0312874850059976,
+          "information_extraction": 0.002099160335865654,
+          "comparison": 0.0064974010395841665,
+          "classification": 0.03478608556577369,
+          "timeline": 0.1168532586965214,
+          "rewrite": 0.04888044782087165,
+          "concept_explanation": 0.12325069972011196,
+          "structured_extraction": 0.003198720511795282,
+          "fact_checking": 0.024390243902439025,
+          "taxonomy": 0.18162734906037584,
+          "short_answer": 0.001799280287884846,
+          "didactic_explanation": 0.09876049580167932,
+          "reasoning": 0.0059976009596161535,
+          "multiple_choice_exact": 0.19652139144342262,
+          "binary_qa_exact": 0.1722311075569772,
+          "textual_entailment": 0.117453018792483,
+          "semantic_similarity": 0.18812475009996002,
+          "extractive_qa": 0.00039984006397441024,
+          "causal_multiple_choice": 0.17073170731707318,
+          "brazilian_cultural_choice": 0.22800879648140743,
+          "fact_verification_exact": 0.03228708516593363,
+          "sentiment_exact": 0.16603358656537384,
+          "intent_classification": 0.227109156337465
+        }
+      },
+      "prefix_cache_hit_rate": 0.5977304897969394,
+      "preemptions": 20.0,
+      "invalid_outputs": 1,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19691.0,
+          "mean_utilization": 96.19047619047619,
+          "mean_power_w": 125.83142857142856
+        },
+        "1": {
+          "max_memory_mib": 19695.0,
+          "mean_utilization": 93.33333333333333,
+          "mean_power_w": 123.19914285714286
+        },
+        "2": {
+          "max_memory_mib": 19736.0,
+          "mean_utilization": 94.28571428571429,
+          "mean_power_w": 124.35438095238095
+        },
+        "3": {
+          "max_memory_mib": 19183.0,
+          "mean_utilization": 89.52380952380952,
+          "mean_power_w": 118.85790476190476
+        }
+      },
+      "estimate": {
+        "complete": true,
+        "primary_docs_per_second": 22.816044484412586,
+        "review_fraction": 0.23160735705717714,
+        "review_layout": "gemma4-31b-qat/tp2x2",
+        "review_docs_per_second": 2.5386111855122344,
+        "long_prompt_tokens_per_second": 24521.636896104963,
+        "review_docs": 1368341.5924630149,
+        "long_docs": 8291,
+        "long_tokens": 217599679.35376093,
+        "primary_seconds": 258578.21253945073,
+        "review_seconds": 539011.8818793885,
+        "long_seconds": 8873.782785207322,
+        "total_seconds": 806463.8772040465,
+        "total_days": 9.334072652824611,
+        "gpu_hours": 896.0709746711627,
+        "measured_gpu_power_w": 492.24285714285713,
+        "gpu_energy_kwh": 110.27113419372948
+      },
+      "proxy_agreement": {
+        "documents": 999,
+        "macro_precision_vs_reference": 0.653597742653578,
+        "macro_recall_vs_reference": 0.9343158466410892,
+        "exact_match": 0.0
+      }
+    },
+    "qwen3-4b-fp8/mask": {
+      "throughput": {
+        "docs": 10000,
+        "seconds": 332.9390556430444,
+        "docs_per_second": 30.035527014653844,
+        "prompt_tokens_per_second": 70556.82895065832,
+        "prompt_tokens": {
+          "mean": 2349.1124,
+          "p50": 2190.0,
+          "p90": 2874.0,
+          "p99": 5158.0,
+          "max": 42839.0
+        },
+        "statuses": {
+          "ok": 9994,
+          "long": 6
+        },
+        "review_fraction": 0.0173,
+        "long_fraction": 0.0006,
+        "task_rates": {
+          "definition": 0.9636,
+          "closed_qa": 0.9906,
+          "summarization": 0.9915,
+          "information_extraction": 0.9913,
+          "comparison": 0.9911,
+          "classification": 0.991,
+          "timeline": 0.9904,
+          "rewrite": 0.9903,
+          "concept_explanation": 0.9869,
+          "structured_extraction": 0.9894,
+          "fact_checking": 0.9894,
+          "taxonomy": 0.9894,
+          "short_answer": 0.9891,
+          "didactic_explanation": 0.9891,
+          "reasoning": 0.9886,
+          "multiple_choice_exact": 0.9886,
+          "binary_qa_exact": 0.9886,
+          "textual_entailment": 0.9886,
+          "semantic_similarity": 0.9886,
+          "extractive_qa": 0.9886,
+          "causal_multiple_choice": 0.9858,
+          "brazilian_cultural_choice": 0.9853,
+          "fact_verification_exact": 0.9853,
+          "sentiment_exact": 0.9853,
+          "intent_classification": 0.9853
+        },
+        "uncertain_rates": {
+          "definition": 0.0,
+          "closed_qa": 0.0152,
+          "summarization": 0.009,
+          "information_extraction": 0.0104,
+          "comparison": 0.0102,
+          "classification": 0.0055,
+          "timeline": 0.0055,
+          "rewrite": 0.0069,
+          "concept_explanation": 0.0076,
+          "structured_extraction": 0.0056,
+          "fact_checking": 0.0059,
+          "taxonomy": 0.0058,
+          "short_answer": 0.0057,
+          "didactic_explanation": 0.0058,
+          "reasoning": 0.0055,
+          "multiple_choice_exact": 0.0055,
+          "binary_qa_exact": 0.0055,
+          "textual_entailment": 0.0055,
+          "semantic_similarity": 0.0055,
+          "extractive_qa": 0.0055,
+          "causal_multiple_choice": 0.0055,
+          "brazilian_cultural_choice": 0.0055,
+          "fact_verification_exact": 0.0055,
+          "sentiment_exact": 0.0055,
+          "intent_classification": 0.0055
+        }
+      },
+      "prefix_cache_hit_rate": 0.6032263161693044,
+      "preemptions": 2.0,
+      "invalid_outputs": 0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19727.0,
+          "mean_utilization": 90.4578313253012,
+          "mean_power_w": 120.71951807228915
+        },
+        "1": {
+          "max_memory_mib": 19693.0,
+          "mean_utilization": 84.33734939759036,
+          "mean_power_w": 112.13698795180724
+        },
+        "2": {
+          "max_memory_mib": 19716.0,
+          "mean_utilization": 96.3855421686747,
+          "mean_power_w": 125.90409638554216
+        },
+        "3": {
+          "max_memory_mib": 19701.0,
+          "mean_utilization": 84.33734939759036,
+          "mean_power_w": 113.59698795180722
+        }
+      },
+      "estimate": {
+        "complete": true,
+        "primary_docs_per_second": 30.035527014653844,
+        "review_fraction": 0.0173,
+        "review_layout": "gemma4-31b-qat/tp2x2",
+        "review_docs_per_second": 2.5386111855122344,
+        "long_prompt_tokens_per_second": 24521.636896104963,
+        "review_docs": 102208.79789999999,
+        "long_docs": 8291,
+        "long_tokens": 217599679.35376093,
+        "primary_seconds": 196425.12006270498,
+        "review_seconds": 40261.698397652246,
+        "long_seconds": 8873.782785207322,
+        "total_seconds": 245560.60124556455,
+        "total_days": 2.8421365884903307,
+        "gpu_hours": 272.8451124950717,
+        "measured_gpu_power_w": 472.3575903614458,
+        "gpu_energy_kwh": 32.22011497001742
+      },
+      "proxy_agreement": {
+        "documents": 999,
+        "macro_precision_vs_reference": 0.6458275407146019,
+        "macro_recall_vs_reference": 0.9803250625450837,
+        "exact_match": 0.0
+      }
+    },
+    "muse-glimmer-30b-fp8/named": {
+      "throughput": {
+        "docs": 10000,
+        "seconds": 5298.056940817041,
+        "docs_per_second": 1.8874844328226204,
+        "prompt_tokens_per_second": 3710.4661613864037,
+        "prompt_tokens": {
+          "mean": 1965.8261,
+          "p50": 1833.0,
+          "p90": 2403.0,
+          "p99": 4389.0,
+          "max": 35090.0
+        },
+        "statuses": {
+          "ok": 9999,
+          "long": 1
+        },
+        "review_fraction": 0.0117,
+        "long_fraction": 0.0001,
+        "task_rates": {
+          "definition": 0.9997,
+          "closed_qa": 0.9999,
+          "summarization": 0.9982,
+          "information_extraction": 0.9991,
+          "comparison": 0.6105,
+          "classification": 0.9663,
+          "timeline": 0.5009,
+          "rewrite": 0.9999,
+          "concept_explanation": 0.8191,
+          "structured_extraction": 0.9991,
+          "fact_checking": 0.9998,
+          "taxonomy": 0.785,
+          "short_answer": 0.9993,
+          "didactic_explanation": 0.8701,
+          "reasoning": 0.9415,
+          "multiple_choice_exact": 0.6544,
+          "binary_qa_exact": 0.9999,
+          "textual_entailment": 0.9998,
+          "semantic_similarity": 0.9954,
+          "extractive_qa": 0.9999,
+          "causal_multiple_choice": 0.553,
+          "brazilian_cultural_choice": 0.2074,
+          "fact_verification_exact": 0.9998,
+          "sentiment_exact": 0.2287,
+          "intent_classification": 0.4238
+        },
+        "uncertain_rates": {
+          "definition": 0.0,
+          "closed_qa": 0.0,
+          "summarization": 0.0,
+          "information_extraction": 0.0,
+          "comparison": 0.0,
+          "classification": 0.0,
+          "timeline": 0.0001,
+          "rewrite": 0.0,
+          "concept_explanation": 0.0,
+          "structured_extraction": 0.0,
+          "fact_checking": 0.0,
+          "taxonomy": 0.0,
+          "short_answer": 0.0,
+          "didactic_explanation": 0.0,
+          "reasoning": 0.0,
+          "multiple_choice_exact": 0.0,
+          "binary_qa_exact": 0.0,
+          "textual_entailment": 0.0,
+          "semantic_similarity": 0.0,
+          "extractive_qa": 0.0,
+          "causal_multiple_choice": 0.0,
+          "brazilian_cultural_choice": 0.0009,
+          "fact_verification_exact": 0.0,
+          "sentiment_exact": 0.0,
+          "intent_classification": 0.0107
+        }
+      },
+      "prefix_cache_hit_rate": 0.6069770057960546,
+      "preemptions": 0.0,
+      "invalid_outputs": 0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19773.0,
+          "mean_utilization": 99.56140350877193,
+          "mean_power_w": 95.64540350877192
+        },
+        "1": {
+          "max_memory_mib": 19773.0,
+          "mean_utilization": 99.65526315789474,
+          "mean_power_w": 95.71887719298246
+        },
+        "2": {
+          "max_memory_mib": 19780.0,
+          "mean_utilization": 99.55087719298245,
+          "mean_power_w": 95.15416666666667
+        },
+        "3": {
+          "max_memory_mib": 19773.0,
+          "mean_utilization": 99.5,
+          "mean_power_w": 94.79307894736843
+        }
+      },
+      "estimate": {
+        "complete": true,
+        "primary_docs_per_second": 1.8874844328226204,
+        "review_fraction": 0.0117,
+        "review_layout": "gemma4-31b-qat/tp2x2",
+        "review_docs_per_second": 2.5386111855122344,
+        "long_prompt_tokens_per_second": 24521.636896104963,
+        "review_docs": 69123.8691,
+        "long_docs": 8291,
+        "long_tokens": 217599679.35376093,
+        "primary_seconds": 3125711.6071560406,
+        "review_seconds": 27229.009898990247,
+        "long_seconds": 8873.782785207322,
+        "total_seconds": 3161814.3998402385,
+        "total_days": 36.59507407222498,
+        "gpu_hours": 3513.1271109335985,
+        "measured_gpu_power_w": 381.3115263157895,
+        "gpu_energy_kwh": 334.8989652028676
+      },
+      "proxy_agreement": {
+        "documents": 1000,
+        "macro_precision_vs_reference": 0.7210293637632135,
+        "macro_recall_vs_reference": 0.9741214450744136,
+        "exact_match": 0.009
+      }
+    }
+  },
+  "review": {
+    "gemma4-31b-qat/tp4": {
+      "groups": {
+        "warmup": {
+          "docs": 32,
+          "seconds": 118.67957431590185,
+          "docs_per_second": 0.269633592675537,
+          "prompt_tokens_per_second": 572.5416558971895,
+          "prompt_tokens": {
+            "mean": 2123.40625,
+            "p50": 1867.0,
+            "p90": 2348.0,
+            "p99": 3340.0,
+            "max": 6562.0
+          },
+          "statuses": {
+            "ok": 32
+          },
+          "review_fraction": 0.0,
+          "long_fraction": 0.0,
+          "task_rates": {
+            "definition": 0.75,
+            "closed_qa": 1.0,
+            "summarization": 1.0,
+            "information_extraction": 0.9375,
+            "comparison": 0.4375,
+            "classification": 0.65625,
+            "timeline": 0.3125,
+            "rewrite": 1.0,
+            "concept_explanation": 0.28125,
+            "structured_extraction": 0.9375,
+            "fact_checking": 1.0,
+            "taxonomy": 0.5625,
+            "short_answer": 1.0,
+            "didactic_explanation": 0.3125,
+            "reasoning": 0.625,
+            "multiple_choice_exact": 0.53125,
+            "binary_qa_exact": 1.0,
+            "textual_entailment": 1.0,
+            "semantic_similarity": 0.1875,
+            "extractive_qa": 1.0,
+            "causal_multiple_choice": 0.4375,
+            "brazilian_cultural_choice": 0.03125,
+            "fact_verification_exact": 1.0,
+            "sentiment_exact": 0.40625,
+            "intent_classification": 0.0
+          },
+          "uncertain_rates": {
+            "definition": 0.0,
+            "closed_qa": 0.0,
+            "summarization": 0.0,
+            "information_extraction": 0.0,
+            "comparison": 0.0,
+            "classification": 0.0,
+            "timeline": 0.0,
+            "rewrite": 0.0,
+            "concept_explanation": 0.0,
+            "structured_extraction": 0.0,
+            "fact_checking": 0.0,
+            "taxonomy": 0.0,
+            "short_answer": 0.0,
+            "didactic_explanation": 0.0,
+            "reasoning": 0.0,
+            "multiple_choice_exact": 0.0,
+            "binary_qa_exact": 0.0,
+            "textual_entailment": 0.0,
+            "semantic_similarity": 0.0,
+            "extractive_qa": 0.0,
+            "causal_multiple_choice": 0.0,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 0.0,
+            "sentiment_exact": 0.0,
+            "intent_classification": 0.0
+          }
+        },
+        "review_bench": {
+          "docs": 1000,
+          "seconds": 689.0695629710099,
+          "docs_per_second": 1.4512322902326067,
+          "prompt_tokens_per_second": 3018.809873173161,
+          "prompt_tokens": {
+            "mean": 2080.17,
+            "p50": 1959.0,
+            "p90": 2529.0,
+            "p99": 4076.0,
+            "max": 15657.0
+          },
+          "statuses": {
+            "ok": 1000
+          },
+          "review_fraction": 0.0,
+          "long_fraction": 0.0,
+          "task_rates": {
+            "definition": 0.829,
+            "closed_qa": 0.999,
+            "summarization": 0.965,
+            "information_extraction": 0.949,
+            "comparison": 0.411,
+            "classification": 0.631,
+            "timeline": 0.309,
+            "rewrite": 1.0,
+            "concept_explanation": 0.372,
+            "structured_extraction": 0.949,
+            "fact_checking": 0.999,
+            "taxonomy": 0.341,
+            "short_answer": 0.999,
+            "didactic_explanation": 0.391,
+            "reasoning": 0.717,
+            "multiple_choice_exact": 0.423,
+            "binary_qa_exact": 1.0,
+            "textual_entailment": 1.0,
+            "semantic_similarity": 0.063,
+            "extractive_qa": 1.0,
+            "causal_multiple_choice": 0.401,
+            "brazilian_cultural_choice": 0.005,
+            "fact_verification_exact": 1.0,
+            "sentiment_exact": 0.358,
+            "intent_classification": 0.001
+          },
+          "uncertain_rates": {
+            "definition": 0.0,
+            "closed_qa": 0.0,
+            "summarization": 0.0,
+            "information_extraction": 0.0,
+            "comparison": 0.0,
+            "classification": 0.0,
+            "timeline": 0.0,
+            "rewrite": 0.0,
+            "concept_explanation": 0.0,
+            "structured_extraction": 0.0,
+            "fact_checking": 0.0,
+            "taxonomy": 0.0,
+            "short_answer": 0.0,
+            "didactic_explanation": 0.0,
+            "reasoning": 0.0,
+            "multiple_choice_exact": 0.0,
+            "binary_qa_exact": 0.0,
+            "textual_entailment": 0.0,
+            "semantic_similarity": 0.0,
+            "extractive_qa": 0.0,
+            "causal_multiple_choice": 0.0,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 0.0,
+            "sentiment_exact": 0.0,
+            "intent_classification": 0.0
+          }
+        },
+        "long": {
+          "docs": 9,
+          "seconds": 9.965117787010968,
+          "docs_per_second": 0.9031503884210028,
+          "prompt_tokens_per_second": 24521.636896104963,
+          "prompt_tokens": {
+            "mean": 27151.222222222223,
+            "p50": 28699.0,
+            "p90": 37477.0,
+            "p99": 37477.0,
+            "max": 39708.0
+          },
+          "statuses": {
+            "ok": 9
+          },
+          "review_fraction": 0.0,
+          "long_fraction": 0.0,
+          "task_rates": {
+            "definition": 0.8888888888888888,
+            "closed_qa": 1.0,
+            "summarization": 1.0,
+            "information_extraction": 1.0,
+            "comparison": 1.0,
+            "classification": 1.0,
+            "timeline": 0.8888888888888888,
+            "rewrite": 1.0,
+            "concept_explanation": 0.8888888888888888,
+            "structured_extraction": 1.0,
+            "fact_checking": 1.0,
+            "taxonomy": 1.0,
+            "short_answer": 1.0,
+            "didactic_explanation": 0.7777777777777778,
+            "reasoning": 1.0,
+            "multiple_choice_exact": 1.0,
+            "binary_qa_exact": 1.0,
+            "textual_entailment": 1.0,
+            "semantic_similarity": 0.8888888888888888,
+            "extractive_qa": 1.0,
+            "causal_multiple_choice": 0.7777777777777778,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 1.0,
+            "sentiment_exact": 0.8888888888888888,
+            "intent_classification": 0.0
+          },
+          "uncertain_rates": {
+            "definition": 0.0,
+            "closed_qa": 0.0,
+            "summarization": 0.0,
+            "information_extraction": 0.0,
+            "comparison": 0.0,
+            "classification": 0.0,
+            "timeline": 0.0,
+            "rewrite": 0.0,
+            "concept_explanation": 0.0,
+            "structured_extraction": 0.0,
+            "fact_checking": 0.0,
+            "taxonomy": 0.0,
+            "short_answer": 0.0,
+            "didactic_explanation": 0.0,
+            "reasoning": 0.0,
+            "multiple_choice_exact": 0.0,
+            "binary_qa_exact": 0.0,
+            "textual_entailment": 0.0,
+            "semantic_similarity": 0.0,
+            "extractive_qa": 0.0,
+            "causal_multiple_choice": 0.0,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 0.0,
+            "sentiment_exact": 0.0,
+            "intent_classification": 0.0
+          }
+        },
+        "annotation": {
+          "docs": 396,
+          "seconds": 288.5038134830538,
+          "docs_per_second": 1.3725988409621501,
+          "prompt_tokens_per_second": 3474.2279067270456,
+          "prompt_tokens": {
+            "mean": 2531.131313131313,
+            "p50": 2109.0,
+            "p90": 3655.0,
+            "p99": 8537.0,
+            "max": 13026.0
+          },
+          "statuses": {
+            "ok": 396
+          },
+          "review_fraction": 0.0,
+          "long_fraction": 0.0,
+          "task_rates": {
+            "definition": 0.8156565656565656,
+            "closed_qa": 1.0,
+            "summarization": 0.9545454545454546,
+            "information_extraction": 0.9696969696969697,
+            "comparison": 0.5,
+            "classification": 0.7070707070707071,
+            "timeline": 0.42424242424242425,
+            "rewrite": 1.0,
+            "concept_explanation": 0.30808080808080807,
+            "structured_extraction": 0.9696969696969697,
+            "fact_checking": 1.0,
+            "taxonomy": 0.4318181818181818,
+            "short_answer": 1.0,
+            "didactic_explanation": 0.27525252525252525,
+            "reasoning": 0.6792929292929293,
+            "multiple_choice_exact": 0.5606060606060606,
+            "binary_qa_exact": 1.0,
+            "textual_entailment": 1.0,
+            "semantic_similarity": 0.10101010101010101,
+            "extractive_qa": 1.0,
+            "causal_multiple_choice": 0.44696969696969696,
+            "brazilian_cultural_choice": 0.007575757575757576,
+            "fact_verification_exact": 1.0,
+            "sentiment_exact": 0.41919191919191917,
+            "intent_classification": 0.0
+          },
+          "uncertain_rates": {
+            "definition": 0.0,
+            "closed_qa": 0.0,
+            "summarization": 0.0,
+            "information_extraction": 0.0,
+            "comparison": 0.0,
+            "classification": 0.0,
+            "timeline": 0.0,
+            "rewrite": 0.0,
+            "concept_explanation": 0.0,
+            "structured_extraction": 0.0,
+            "fact_checking": 0.0,
+            "taxonomy": 0.0,
+            "short_answer": 0.0,
+            "didactic_explanation": 0.0,
+            "reasoning": 0.0,
+            "multiple_choice_exact": 0.0,
+            "binary_qa_exact": 0.0,
+            "textual_entailment": 0.0,
+            "semantic_similarity": 0.0,
+            "extractive_qa": 0.0,
+            "causal_multiple_choice": 0.0,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 0.0,
+            "sentiment_exact": 0.0,
+            "intent_classification": 0.0
+          }
+        },
+        "enrichment_pool": {
+          "docs": 25,
+          "seconds": 6.263532746932469,
+          "docs_per_second": 3.991357754494636,
+          "prompt_tokens_per_second": 9647.590655544074,
+          "prompt_tokens": {
+            "mean": 2417.12,
+            "p50": 2261.0,
+            "p90": 2757.0,
+            "p99": 2972.0,
+            "max": 6630.0
+          },
+          "statuses": {
+            "ok": 25
+          },
+          "review_fraction": 0.0,
+          "long_fraction": 0.0,
+          "task_rates": {
+            "definition": 0.88,
+            "closed_qa": 1.0,
+            "summarization": 1.0,
+            "information_extraction": 1.0,
+            "comparison": 0.48,
+            "classification": 0.64,
+            "timeline": 0.48,
+            "rewrite": 1.0,
+            "concept_explanation": 0.36,
+            "structured_extraction": 1.0,
+            "fact_checking": 1.0,
+            "taxonomy": 0.52,
+            "short_answer": 1.0,
+            "didactic_explanation": 0.28,
+            "reasoning": 0.72,
+            "multiple_choice_exact": 0.6,
+            "binary_qa_exact": 1.0,
+            "textual_entailment": 1.0,
+            "semantic_similarity": 0.04,
+            "extractive_qa": 1.0,
+            "causal_multiple_choice": 0.56,
+            "brazilian_cultural_choice": 0.04,
+            "fact_verification_exact": 1.0,
+            "sentiment_exact": 0.56,
+            "intent_classification": 0.0
+          },
+          "uncertain_rates": {
+            "definition": 0.0,
+            "closed_qa": 0.0,
+            "summarization": 0.0,
+            "information_extraction": 0.0,
+            "comparison": 0.0,
+            "classification": 0.0,
+            "timeline": 0.0,
+            "rewrite": 0.0,
+            "concept_explanation": 0.0,
+            "structured_extraction": 0.0,
+            "fact_checking": 0.0,
+            "taxonomy": 0.0,
+            "short_answer": 0.0,
+            "didactic_explanation": 0.0,
+            "reasoning": 0.0,
+            "multiple_choice_exact": 0.0,
+            "binary_qa_exact": 0.0,
+            "textual_entailment": 0.0,
+            "semantic_similarity": 0.0,
+            "extractive_qa": 0.0,
+            "causal_multiple_choice": 0.0,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 0.0,
+            "sentiment_exact": 0.0,
+            "intent_classification": 0.0
+          }
+        }
+      },
+      "prefix_cache_hit_rate": 0.5414391045910883,
+      "preemptions": 0.0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19551.0,
+          "mean_utilization": 92.08558558558559,
+          "mean_power_w": 96.04054054054055
+        },
+        "1": {
+          "max_memory_mib": 19551.0,
+          "mean_utilization": 93.11711711711712,
+          "mean_power_w": 95.61959459459459
+        },
+        "2": {
+          "max_memory_mib": 19558.0,
+          "mean_utilization": 92.23423423423424,
+          "mean_power_w": 95.77657657657659
+        },
+        "3": {
+          "max_memory_mib": 19551.0,
+          "mean_utilization": 92.69369369369369,
+          "mean_power_w": 95.15049549549549
+        }
+      }
+    },
+    "gemma4-31b-qat/tp2x2": {
+      "groups": {
+        "warmup": {
+          "docs": 32,
+          "seconds": 123.44900083297398,
+          "docs_per_second": 0.2592163548030322,
+          "prompt_tokens_per_second": 550.4216278909761,
+          "prompt_tokens": {
+            "mean": 2123.40625,
+            "p50": 1867.0,
+            "p90": 2348.0,
+            "p99": 3340.0,
+            "max": 6562.0
+          },
+          "statuses": {
+            "ok": 32
+          },
+          "review_fraction": 0.0,
+          "long_fraction": 0.0,
+          "task_rates": {
+            "definition": 0.78125,
+            "closed_qa": 1.0,
+            "summarization": 1.0,
+            "information_extraction": 0.9375,
+            "comparison": 0.4375,
+            "classification": 0.65625,
+            "timeline": 0.34375,
+            "rewrite": 1.0,
+            "concept_explanation": 0.25,
+            "structured_extraction": 0.9375,
+            "fact_checking": 1.0,
+            "taxonomy": 0.5625,
+            "short_answer": 1.0,
+            "didactic_explanation": 0.28125,
+            "reasoning": 0.625,
+            "multiple_choice_exact": 0.59375,
+            "binary_qa_exact": 1.0,
+            "textual_entailment": 1.0,
+            "semantic_similarity": 0.15625,
+            "extractive_qa": 1.0,
+            "causal_multiple_choice": 0.46875,
+            "brazilian_cultural_choice": 0.03125,
+            "fact_verification_exact": 1.0,
+            "sentiment_exact": 0.40625,
+            "intent_classification": 0.0
+          },
+          "uncertain_rates": {
+            "definition": 0.0,
+            "closed_qa": 0.0,
+            "summarization": 0.0,
+            "information_extraction": 0.0,
+            "comparison": 0.0,
+            "classification": 0.0,
+            "timeline": 0.0,
+            "rewrite": 0.0,
+            "concept_explanation": 0.0,
+            "structured_extraction": 0.0,
+            "fact_checking": 0.0,
+            "taxonomy": 0.0,
+            "short_answer": 0.0,
+            "didactic_explanation": 0.0,
+            "reasoning": 0.0,
+            "multiple_choice_exact": 0.0,
+            "binary_qa_exact": 0.0,
+            "textual_entailment": 0.0,
+            "semantic_similarity": 0.0,
+            "extractive_qa": 0.0,
+            "causal_multiple_choice": 0.0,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 0.0,
+            "sentiment_exact": 0.0,
+            "intent_classification": 0.0
+          }
+        },
+        "review_bench": {
+          "docs": 1000,
+          "seconds": 393.91617184504867,
+          "docs_per_second": 2.5386111855122344,
+          "prompt_tokens_per_second": 5280.742829766984,
+          "prompt_tokens": {
+            "mean": 2080.17,
+            "p50": 1959.0,
+            "p90": 2529.0,
+            "p99": 4076.0,
+            "max": 15657.0
+          },
+          "statuses": {
+            "ok": 1000
+          },
+          "review_fraction": 0.0,
+          "long_fraction": 0.0,
+          "task_rates": {
+            "definition": 0.827,
+            "closed_qa": 0.999,
+            "summarization": 0.961,
+            "information_extraction": 0.946,
+            "comparison": 0.414,
+            "classification": 0.614,
+            "timeline": 0.309,
+            "rewrite": 1.0,
+            "concept_explanation": 0.363,
+            "structured_extraction": 0.946,
+            "fact_checking": 0.999,
+            "taxonomy": 0.341,
+            "short_answer": 0.999,
+            "didactic_explanation": 0.377,
+            "reasoning": 0.713,
+            "multiple_choice_exact": 0.402,
+            "binary_qa_exact": 1.0,
+            "textual_entailment": 1.0,
+            "semantic_similarity": 0.062,
+            "extractive_qa": 1.0,
+            "causal_multiple_choice": 0.421,
+            "brazilian_cultural_choice": 0.006,
+            "fact_verification_exact": 1.0,
+            "sentiment_exact": 0.366,
+            "intent_classification": 0.001
+          },
+          "uncertain_rates": {
+            "definition": 0.0,
+            "closed_qa": 0.0,
+            "summarization": 0.0,
+            "information_extraction": 0.0,
+            "comparison": 0.0,
+            "classification": 0.0,
+            "timeline": 0.0,
+            "rewrite": 0.0,
+            "concept_explanation": 0.0,
+            "structured_extraction": 0.0,
+            "fact_checking": 0.0,
+            "taxonomy": 0.0,
+            "short_answer": 0.0,
+            "didactic_explanation": 0.0,
+            "reasoning": 0.0,
+            "multiple_choice_exact": 0.0,
+            "binary_qa_exact": 0.0,
+            "textual_entailment": 0.0,
+            "semantic_similarity": 0.0,
+            "extractive_qa": 0.0,
+            "causal_multiple_choice": 0.0,
+            "brazilian_cultural_choice": 0.0,
+            "fact_verification_exact": 0.0,
+            "sentiment_exact": 0.0,
+            "intent_classification": 0.0
+          }
+        }
+      },
+      "prefix_cache_hit_rate": 0.3296873312787324,
+      "preemptions": 0.0,
+      "gpus": {
+        "0": {
+          "max_memory_mib": 19891.0,
+          "mean_utilization": 81.5576923076923,
+          "mean_power_w": 99.15663461538462
+        },
+        "1": {
+          "max_memory_mib": 19871.0,
+          "mean_utilization": 79.125,
+          "mean_power_w": 99.09884615384615
+        },
+        "2": {
+          "max_memory_mib": 19890.0,
+          "mean_utilization": 86.07692307692308,
+          "mean_power_w": 97.9175
+        },
+        "3": {
+          "max_memory_mib": 19867.0,
+          "mean_utilization": 84.83653846153847,
+          "mean_power_w": 98.21605769230769
+        }
+      }
+    }
+  },
+  "annotation": {
+    "families": 409,
+    "splits": {
+      "calibration": 205,
+      "test": 205
+    },
+    "origins": {
+      "core": 400,
+      "enrichment:intent_classification": 10
+    }
+  }
+}

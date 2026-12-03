@@ -1,0 +1,277 @@
+{
+  "format": "corpus2instruct/remote-cache-v1",
+  "repositories": [
+    {
+      "repo_id": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+      "repo_type": "model",
+      "cache_path": ".cache/sft-dataset-creator/models/models--Qwen--Qwen3-4B-Instruct-2507-FP8",
+      "refs": {
+        "main": "8591804019c8b22094c3b5b4454e0edc05dffc98"
+      },
+      "snapshots": [
+        {
+          "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+          "local_file_count": 10,
+          "local_bytes": 5205960098
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "Qwen/Qwen3-8B-FP8",
+      "repo_type": "model",
+      "cache_path": ".cache/sft-dataset-creator/models/models--Qwen--Qwen3-8B-FP8",
+      "refs": {
+        "main": "220b46e3b2180893580a4454f21f22d3ebb187d3"
+      },
+      "snapshots": [
+        {
+          "revision": "220b46e3b2180893580a4454f21f22d3ebb187d3",
+          "local_file_count": 12,
+          "local_bytes": 9452597212
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "Qwen/Qwen3-Embedding-0.6B",
+      "repo_type": "model",
+      "cache_path": ".cache/sft-dataset-creator/models/models--Qwen--Qwen3-Embedding-0.6B",
+      "refs": {},
+      "snapshots": [
+        {
+          "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+          "local_file_count": 12,
+          "local_bytes": 1207489041
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "RedHatAI/Muse-Glimmer-30B-FP8-block",
+      "repo_type": "model",
+      "cache_path": ".cache/sft-dataset-creator/models/models--RedHatAI--Muse-Glimmer-30B-FP8-block",
+      "refs": {
+        "main": "024ba7df2e23285cdb72616eb624c5b514ebceb1"
+      },
+      "snapshots": [
+        {
+          "revision": "024ba7df2e23285cdb72616eb624c5b514ebceb1",
+          "local_file_count": 13,
+          "local_bytes": 34421256330
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "google/gemma-4-31B-it-qat-w4a16-ct",
+      "repo_type": "model",
+      "cache_path": ".cache/sft-dataset-creator/models/models--google--gemma-4-31B-it-qat-w4a16-ct",
+      "refs": {
+        "main": "52f3f65bc7a02d555763bc923bd1d9094898219d"
+      },
+      "snapshots": [
+        {
+          "revision": "52f3f65bc7a02d555763bc923bd1d9094898219d",
+          "local_file_count": 5,
+          "local_bytes": 23297563196
+        },
+        {
+          "revision": "ca9d5250d08695be35f2d632b434938b6d4aecfe",
+          "local_file_count": 5,
+          "local_bytes": 23297560460
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--br-llm-data--cutia-sft-base-pool-v1",
+      "refs": {},
+      "snapshots": [
+        {
+          "revision": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+          "local_file_count": 1,
+          "local_bytes": 4646
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/books-gutenberg-project-instruct",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--books-gutenberg-project-instruct",
+      "refs": {
+        "main": "19eba54a312cd36d8d05bdef7a7ee8689d0c6d1f"
+      },
+      "snapshots": [],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/books-gutenberg-project-pt-br",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--books-gutenberg-project-pt-br",
+      "refs": {
+        "main": "113b73059865b7e7d806bd587d6b56579163ceaa"
+      },
+      "snapshots": [
+        {
+          "revision": "113b73059865b7e7d806bd587d6b56579163ceaa",
+          "local_file_count": 1,
+          "local_bytes": 1321
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/gutenberg-project-tokenweaver-cpt-2048",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--gutenberg-project-tokenweaver-cpt-2048",
+      "refs": {
+        "main": "8ebd9290e1faee021ed9d7cd7e994769adfb5330"
+      },
+      "snapshots": [
+        {
+          "revision": "8ebd9290e1faee021ed9d7cd7e994769adfb5330",
+          "local_file_count": 1,
+          "local_bytes": 1140
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/stf-acordaos",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--stf-acordaos",
+      "refs": {
+        "main": "43dd394cdf2a03696d7978de5013398fd18aa572"
+      },
+      "snapshots": [],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/wiki-brazil",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--wiki-brazil",
+      "refs": {
+        "main": "818d2cf8d36510cb0ede96974aa4aeea2e3a1d84"
+      },
+      "snapshots": [
+        {
+          "revision": "818d2cf8d36510cb0ede96974aa4aeea2e3a1d84",
+          "local_file_count": 1,
+          "local_bytes": 798
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/wiki-brazil-instruct",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--wiki-brazil-instruct",
+      "refs": {
+        "main": "3ed16b16fa4bcca1a10bacaa5b9114e47a394220"
+      },
+      "snapshots": [],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/wikibooks-instruct",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--wikibooks-instruct",
+      "refs": {
+        "main": "8f88df5a77228233910d6a465a3c306b5d823a19"
+      },
+      "snapshots": [],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/wikibooks-pt-br-extract",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--wikibooks-pt-br-extract",
+      "refs": {
+        "main": "6a64293ff7bb35dba45afe06b2063abc91790bb3"
+      },
+      "snapshots": [
+        {
+          "revision": "6a64293ff7bb35dba45afe06b2063abc91790bb3",
+          "local_file_count": 1,
+          "local_bytes": 902
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/wikipedia-pt-br-extract",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--wikipedia-pt-br-extract",
+      "refs": {
+        "main": "cdbd07dc4a3de6e64632c718710b3ae0ebaeb0ff"
+      },
+      "snapshots": [
+        {
+          "revision": "cdbd07dc4a3de6e64632c718710b3ae0ebaeb0ff",
+          "local_file_count": 1,
+          "local_bytes": 788
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/wikipedia-pt-br-instruct-5k",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--wikipedia-pt-br-instruct-5k",
+      "refs": {
+        "main": "12d43630481ad085f6307a0c6549e05db48b5fcb"
+      },
+      "snapshots": [],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "costadev00/wikipedia-pt-br-instructions",
+      "repo_type": "dataset",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/datasets--costadev00--wikipedia-pt-br-instructions",
+      "refs": {
+        "main": "9d7039628c70ee6fbacda40284f3a276391170d6"
+      },
+      "snapshots": [],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+      "repo_type": "model",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/models--Qwen--Qwen3-4B-Instruct-2507-FP8",
+      "refs": {},
+      "snapshots": [
+        {
+          "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+          "local_file_count": 6,
+          "local_bytes": 15885166
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    },
+    {
+      "repo_id": "google/gemma-4-31B-it-qat-w4a16-ct",
+      "repo_type": "model",
+      "cache_path": ".cache/sft-dataset-creator/huggingface/hub/models--google--gemma-4-31B-it-qat-w4a16-ct",
+      "refs": {
+        "main": "52f3f65bc7a02d555763bc923bd1d9094898219d"
+      },
+      "snapshots": [
+        {
+          "revision": "52f3f65bc7a02d555763bc923bd1d9094898219d",
+          "local_file_count": 6,
+          "local_bytes": 32212645
+        },
+        {
+          "revision": "ca9d5250d08695be35f2d632b434938b6d4aecfe",
+          "local_file_count": 6,
+          "local_bytes": 32209909
+        }
+      ],
+      "restoration": "Download pinned revision from Hugging Face; cached snapshot may be partial."
+    }
+  ]
+}

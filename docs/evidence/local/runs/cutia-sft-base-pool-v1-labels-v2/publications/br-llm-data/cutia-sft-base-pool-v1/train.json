@@ -1,0 +1,23 @@
+{
+  "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+  "branch": "main",
+  "split": "train",
+  "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+  "parent_sha": "c493037939378c2f232b344e1c6b510f44b84aa1",
+  "base_revision": "c493037939378c2f232b344e1c6b510f44b84aa1",
+  "source_repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+  "created_commit": true,
+  "manifest_path": "task_labels_manifests/train.json",
+  "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+  "validation": {
+    "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+    "files_checked": 6,
+    "footers_checked": 6,
+    "untouched_files_checked": 9,
+    "streamed_rows": {
+      "train": 64
+    }
+  },
+  "published_at": "2026-12-01T00:43:31Z",
+  "url": "https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1/commit/e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a"
+}

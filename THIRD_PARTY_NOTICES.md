@@ -21,8 +21,14 @@ Os model cards dos checkpoints abaixo declaram Apache-2.0 na consulta de
 e adaptações, antes de redistribuir pesos:
 
 - [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507).
-- [Muse-Glimmer-30B-FP8-block](https://huggingface.co/RedHatAI/Muse-Glimmer-30B-FP8-block).
+- [Muse-Glimmer-30B-FP8-block](https://huggingface.co/RedHatAI/Muse-Glimmer-30B-FP8-block),
+  checkpoint histórico da rotulagem.
 - [Gemma 4 31B QAT](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct).
+
+O rotulador atual usa o checkpoint oficial
+[Muse-Glimmer-30B da Meta](https://huggingface.co/meta-models/Muse-Glimmer-30B),
+em BF16, fixado na revisão `1297fd7dfeac4598948a5d15886968435c81c2b7`.
+Consulte o model card e os termos dessa revisão para o uso dos pesos.
 
 O gerador da execução principal é escolhido separadamente. Não há licença
 única presumida para todos os modelos que o framework pode executar.

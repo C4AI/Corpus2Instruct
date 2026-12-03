@@ -171,5 +171,5 @@ checkout recebe runs ou rótulos criados em outra pasta.
 Uma rotulagem iniciada antes da migração continua no checkout e nos ambientes em
 que começou. Só migre depois de terminar, exportar e confirmar a publicação do
 split, e de encerrar coordenador, réplicas e watchers
-([guia de rotulagem](rotulagem-muse.txt)). O fingerprint dos rótulos ignora o
+([guia de rotulagem](rotulagem-muse.md)). O fingerprint dos rótulos ignora o
 caminho do interpretador, então a retomada continua válida após a migração.

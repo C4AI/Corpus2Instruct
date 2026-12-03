@@ -1,5 +1,7 @@
 .env
-.venv/
+.env.*
+!.env.example
+.venv*/
 .python/
 __pycache__/
 *.py[cod]
@@ -24,3 +26,6 @@ tmp/
 /report_overleaf.zip
 # Local, per-checkout path map (tools/checkout_paths.py)
 .corpus2instruct/
+# Small, selected run metadata shipped with the documentation.
+!docs/evidence/local/runs/
+!docs/evidence/local/runs/**

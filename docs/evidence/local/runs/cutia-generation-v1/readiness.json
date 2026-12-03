@@ -1,0 +1,123 @@
+{
+  "format": "cutia/generation-readiness-v1",
+  "checked_at": "2026-12-01T14:46:16.747860-03:00",
+  "config": "runs/cutia-generation-v1/config.json",
+  "config_hash": "20781e0a13973e084419ed58fc1272ea4e4411abec1e7d0060e587929b7525d8",
+  "source": {
+    "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+    "revision": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+    "split": "train"
+  },
+  "input": {
+    "rows": 300000,
+    "documents_with_tasks": 299978,
+    "documents_without_tasks": 22,
+    "planned_pairs": 5863803,
+    "pairs_by_task": {
+      "definition": 299884,
+      "closed_qa": 299953,
+      "summarization": 298393,
+      "information_extraction": 299896,
+      "comparison": 186202,
+      "classification": 289497,
+      "timeline": 164812,
+      "rewrite": 299970,
+      "concept_explanation": 223169,
+      "fact_checking": 299927,
+      "taxonomy": 243989,
+      "didactic_explanation": 227993,
+      "reasoning": 277322,
+      "multiple_choice_exact": 258359,
+      "binary_qa_exact": 299950,
+      "textual_entailment": 299952,
+      "semantic_similarity": 297169,
+      "extractive_qa": 299960,
+      "causal_multiple_choice": 172818,
+      "brazilian_cultural_choice": 78936,
+      "fact_verification_exact": 299947,
+      "sentiment_exact": 80668,
+      "intent_classification": 157074,
+      "numerical_reasoning": 136416,
+      "procedural_qa": 71547
+    }
+  },
+  "label_validation": {
+    "status": "unvalidated",
+    "validation_kind": "unvalidated",
+    "human_validated": false
+  },
+  "publications": [
+    {
+      "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+      "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+      "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+      "validation": {
+        "sha": "e89dfcb07d9586c03ad6e4b19f5a1ce5c8c6771a",
+        "files_checked": 6,
+        "footers_checked": 6,
+        "untouched_files_checked": 9,
+        "streamed_rows": {
+          "train": 64
+        }
+      }
+    },
+    {
+      "repo_id": "costadev00/cutia-sft-base-pool-v1",
+      "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+      "manifest_sha256": "29214aeb5eca012998201db8853dcb5db7b8999b7a92dc2451bae66eb3f3e965",
+      "validation": {
+        "sha": "1cb05cefbc3a9a5d8ed00e05e734963ca9829a26",
+        "files_checked": 6,
+        "footers_checked": 6,
+        "untouched_files_checked": 9,
+        "streamed_rows": {
+          "train": 64
+        }
+      }
+    }
+  ],
+  "generation_started": false,
+  "generation": {
+    "plugin": "vllm_local",
+    "model": "/CAMINHO/LOCAL/DO/MODELO",
+    "model_selection_pending": true,
+    "inference_location": "local",
+    "target_hardware": "DGX H100",
+    "hardware_parameters_provisional": true,
+    "tensor_parallel_size": 8,
+    "reasoning_style": "think",
+    "reasoning_tasks": [
+      "reasoning",
+      "numerical_reasoning"
+    ],
+    "max_input_tokens": 16384,
+    "max_output_tokens": 16384
+  },
+  "input_check": {
+    "status": "passed",
+    "command": ".venv/bin/sft-dataset check-input -c runs/cutia-generation-v1/config.json",
+    "exit_code": 0,
+    "input_issues": 0,
+    "source_and_contract_unchanged": true
+  },
+  "local_export_audit": {
+    "train_shards_checked": 6,
+    "file_hashes_match": true,
+    "unique_document_ids": 300000,
+    "missing_document_ids": 0,
+    "duplicate_document_ids": 0,
+    "empty_texts": 0,
+    "null_task_lists": 0,
+    "invalid_task_lists": 0,
+    "unknown_task_ids": 0,
+    "duplicate_task_ids": 0
+  },
+  "disk_free_bytes": 99159609344,
+  "publication_shutdown": {
+    "native_finalization_error_logged": true,
+    "both_remote_commits_reverified": true,
+    "remote_train_shards_per_destination": 6,
+    "remote_split_manifest_matches": true
+  },
+  "next_step": "Select and validate the local checkpoint, context window, parallelism and storage on the DGX H100 before creating the immutable plan."
+}

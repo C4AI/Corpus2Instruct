@@ -1,0 +1,2606 @@
+{
+  "format": "corpus2instruct/local-evidence-v1",
+  "captured_date": "2026-12-03",
+  "archive_sha256": "e308b105aca7bd1f78e70aa0d85e0f645c15e3a547ae1cf5c80eeb529b3eb57a",
+  "archive_bytes": 1397988,
+  "files": [
+    {
+      "source": ".cache/dataset_unchunker/stf-acordaos-unchunked/README.md",
+      "bytes": 5660,
+      "sha256": "ca5c0c2d56958ec9f59fb5b0d7ccbccfc45c8d634c166f5e6caf922f7fc77646",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-acordaos-unchunked/README.md"
+    },
+    {
+      "source": ".cache/dataset_unchunker/stf-acordaos-unchunked/reports/reconstruction_report.json",
+      "bytes": 7953,
+      "sha256": "cf87b39edb25c07e0879fe4abb640ce7840fbcd3b254af73eb80a995ca0dea0d",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-acordaos-unchunked/reports/reconstruction_report.json"
+    },
+    {
+      "source": ".cache/dataset_unchunker/stf-smoke-1000/README.md",
+      "bytes": 460,
+      "sha256": "4b1ce9dcb6feaa0156cc0b853cae8debb8c9859d05b6c042c83f8df879bf6704",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-smoke-1000/README.md"
+    },
+    {
+      "source": ".cache/dataset_unchunker/stf-smoke-1000/reports/reconstruction_report.json",
+      "bytes": 4911,
+      "sha256": "ce08127002e662f7f26e0a486042dbea5bd32d368d60c5cafda518481e551862",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-smoke-1000/reports/reconstruction_report.json"
+    },
+    {
+      "source": ".cache/dataset_unchunker/stf-smoke-text/README.md",
+      "bytes": 459,
+      "sha256": "f1dc17c55fb9e277379eead68c02acaacb1c0f9d35561f8d84c185625de34ce4",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-smoke-text/README.md"
+    },
+    {
+      "source": ".cache/dataset_unchunker/stf-smoke-text/reports/reconstruction_report.json",
+      "bytes": 2190,
+      "sha256": "2fbb12b78a8215b78a9a0c10eaf3b64b092382599de8b5aaf995903597817b71",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-smoke-text/reports/reconstruction_report.json"
+    },
+    {
+      "source": ".cache/dataset_unchunker/stf-smoke/README.md",
+      "bytes": 461,
+      "sha256": "c4d5caeb51bebb27c7a3a7039f4bfab3a918484214d642e3980fba46885269cb",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-smoke/README.md"
+    },
+    {
+      "source": ".cache/dataset_unchunker/stf-smoke/reports/reconstruction_report.json",
+      "bytes": 927,
+      "sha256": "c6a3d8a19272d49ecdf8a7efdecb3c1f677aabc60fd75750cef1ed4da618fdae",
+      "location": "historico-local.tar.gz::.cache/dataset_unchunker/stf-smoke/reports/reconstruction_report.json"
+    },
+    {
+      "source": ".cache/hf-upload/wikibooks-instruct/README.md",
+      "bytes": 2903,
+      "sha256": "c4df8a63c421761dbf8cf8edd17388e8abe4ed42fd0b0091faa614d4606c97b9",
+      "location": "historico-local.tar.gz::.cache/hf-upload/wikibooks-instruct/README.md"
+    },
+    {
+      "source": ".cache/hf-upload/wikibooks-instruct/metadata/config.resolved.json",
+      "bytes": 3588,
+      "sha256": "a910a75505c66b64e34f63d1846f681d5134627f19cf4a6f8139e364de51e4da",
+      "location": "historico-local.tar.gz::.cache/hf-upload/wikibooks-instruct/metadata/config.resolved.json"
+    },
+    {
+      "source": ".cache/hf-upload/wikibooks-instruct/metadata/manifest.json",
+      "bytes": 2268,
+      "sha256": "47dca3186b775ce0e5855ece15726fcb27a8f4a7da2c49532fe00e1786c438fc",
+      "location": "historico-local.tar.gz::.cache/hf-upload/wikibooks-instruct/metadata/manifest.json"
+    },
+    {
+      "source": ".cache/hf-upload/wikibooks-instruct/metadata/plan.json",
+      "bytes": 740,
+      "sha256": "592b0a98bc918d0256c48b1e55761da735e06b4059c384fde646e667786146f4",
+      "location": "historico-local.tar.gz::.cache/hf-upload/wikibooks-instruct/metadata/plan.json"
+    },
+    {
+      "source": ".cache/hf-upload/wikibooks-instruct/metadata/progress.json",
+      "bytes": 14489,
+      "sha256": "a400a9257027c53e3b53c0e3fabaa836a422daa3b794f3f7b58a9f294be8a07d",
+      "location": "historico-local.tar.gz::.cache/hf-upload/wikibooks-instruct/metadata/progress.json"
+    },
+    {
+      "source": ".cache/hf-upload/wikibooks-instruct/metadata/report.json",
+      "bytes": 78673,
+      "sha256": "7070cb28dc5daf1259f3eae8e00e4f0b8bc64e332473b8664e1e2c27d0bf9ca2",
+      "location": "historico-local.tar.gz::.cache/hf-upload/wikibooks-instruct/metadata/report.json"
+    },
+    {
+      "source": ".codex/contexto-recuperado-2026-11-28.txt",
+      "bytes": 23077,
+      "sha256": "404f80a975a06d624d95da06dc5fce7fae5613349c574b340f1687b1e9e052f7",
+      "location": "historico-local.tar.gz::.codex/contexto-recuperado-2026-11-28.txt"
+    },
+    {
+      "source": ".codex/estimativa-geracao-dgx-4m.csv",
+      "bytes": 1824,
+      "sha256": "82c3f5c8a394667e06188772a766aee4d9dbc7b7dc0d0e927e9ca5db27149992",
+      "location": "historico-local.tar.gz::.codex/estimativa-geracao-dgx-4m.csv"
+    },
+    {
+      "source": ".codex/estimativa-geracao-dgx-4m.json",
+      "bytes": 7290,
+      "sha256": "5ac2b00635962b32f66be3e5225f90f64a48d7d8160a63508f41999e44cbecde",
+      "location": "historico-local.tar.gz::.codex/estimativa-geracao-dgx-4m.json"
+    },
+    {
+      "source": ".corpus2instruct/path-map.json",
+      "bytes": 316,
+      "sha256": "0a6a9ed59de66169e64a6f5adc1bfee0cdeb727687b70b2eb4ae84a8d9613ff9",
+      "location": "historico-local.tar.gz::.corpus2instruct/path-map.json"
+    },
+    {
+      "source": "migration-backup/LEIA-ME.md",
+      "bytes": 2776,
+      "sha256": "0945f14b265138053c9414233655ef772d039405a1182a24ef3c2a512fd1212e",
+      "location": "historico-local.tar.gz::migration-backup/LEIA-ME.md"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv-muse-glimmer/__editable___dataset_task_labeler_0_1_0_finder.py",
+      "bytes": 3460,
+      "sha256": "6ca9ccc838360f8b23abe503fc836b50ec29800eaad04cf86bbf2ac5fa41da43",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv-muse-glimmer/__editable___dataset_task_labeler_0_1_0_finder.py"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv-muse-glimmer/direct_url.txt",
+      "bytes": 146,
+      "sha256": "1329ccb1a9c75149f9c8af9b494e8effe0b5b92b3445855588f894922d41481a",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv-muse-glimmer/direct_url.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv-muse-glimmer/python.txt",
+      "bytes": 239,
+      "sha256": "ddbcc3f10b4bbbd8ec03012888742a056b22a9a99e5fd2d2ed9d266dcfd252e8",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv-muse-glimmer/python.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv-muse-glimmer/shebangs.txt",
+      "bytes": 4463,
+      "sha256": "30e5be273d46ffd9494974034d9a2dbac10b372bd9403a5886c1d6dce62c41bb",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv-muse-glimmer/shebangs.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv/__editable___corpus2instruct_0_3_0_finder.py",
+      "bytes": 3500,
+      "sha256": "6617482ac6b675310dea49d2cc2fe4bc9eb5b0e45d849859abb9a8d31df1cd98",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv/__editable___corpus2instruct_0_3_0_finder.py"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv/__editable___dataset_task_labeler_0_1_0_finder.py",
+      "bytes": 3460,
+      "sha256": "6ca9ccc838360f8b23abe503fc836b50ec29800eaad04cf86bbf2ac5fa41da43",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv/__editable___dataset_task_labeler_0_1_0_finder.py"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv/__editable___wiki_if_builder_0_1_0_finder.py",
+      "bytes": 3418,
+      "sha256": "b2c3a4a94529621d581c1f34599ab1bb8dd7cb1fc3d0492cb70c7ef0be1c8970",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv/__editable___wiki_if_builder_0_1_0_finder.py"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv/direct_url.txt",
+      "bytes": 386,
+      "sha256": "183493c30ee963499787890a9132febad0e927da15325f15dd3d141b5b890e3a",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv/direct_url.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv/python.txt",
+      "bytes": 214,
+      "sha256": "ced9666b46501351f319b931552c677077bab84d5bbc85d38bcb107ba9409e96",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv/python.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/.venv/shebangs.txt",
+      "bytes": 4617,
+      "sha256": "f0588e117298898ae6710f80467309719e10ea48b65ca80b1c4294e71d8b9329",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/.venv/shebangs.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/comparacao-.venv-muse-glimmer.json",
+      "bytes": 222,
+      "sha256": "f98840a55974cc7af0ebf46fe3244c3e07a9a8ecd509c4cb9815ec4596bcb414",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/comparacao-.venv-muse-glimmer.json"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/comparacao-.venv.json",
+      "bytes": 382,
+      "sha256": "a99b1fcece2b2924640066d5cc4d59cae47f2c5b10edbc7d6758e45304d1e7ac",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/comparacao-.venv.json"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/python-local.txt",
+      "bytes": 1091,
+      "sha256": "bfecd5295ac2bc14e79bcd7cc2ce07e899d2695a07a7d29d3db4f80847e2702b",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/python-local.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/venv-muse-glimmer.freeze.txt",
+      "bytes": 4375,
+      "sha256": "57f493c8679cf86eea7bed8dde87ad50a9f17bd271df155f87eb7b4c8458db04",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/venv-muse-glimmer.freeze.txt"
+    },
+    {
+      "source": "migration-backup/inventario/ambientes/venv.freeze.txt",
+      "bytes": 4053,
+      "sha256": "58105f3025674e8b1389e33fba520189347f8b42a66d91d6dbed689aa7857389",
+      "location": "historico-local.tar.gz::migration-backup/inventario/ambientes/venv.freeze.txt"
+    },
+    {
+      "source": "migration-backup/inventario/disco.txt",
+      "bytes": 89,
+      "sha256": "a2e92aab5074239aef00c8dab6f105036df6cc2b6846157b9aa39f89baed076d",
+      "location": "historico-local.tar.gz::migration-backup/inventario/disco.txt"
+    },
+    {
+      "source": "migration-backup/inventario/gpus.txt",
+      "bytes": 3161,
+      "sha256": "b9491dd493b7fdea56616ceeb32189c95f6f8b418640e64a589451cbe157cff5",
+      "location": "historico-local.tar.gz::migration-backup/inventario/gpus.txt"
+    },
+    {
+      "source": "migration-backup/inventario/hashes-configs-planos-antes.json",
+      "bytes": 33372,
+      "sha256": "88359b45b35317b1bec46dc4d0ac0e83c3c6d0a7608d0c1457fcdaff4c470a88",
+      "location": "historico-local.tar.gz::migration-backup/inventario/hashes-configs-planos-antes.json"
+    },
+    {
+      "source": "migration-backup/inventario/link-raiz-antiga.txt",
+      "bytes": 165,
+      "sha256": "0cf745bd92b11c4d9aac05387767dc3666ab03714621c8c4e13b6717f0d99705",
+      "location": "historico-local.tar.gz::migration-backup/inventario/link-raiz-antiga.txt"
+    },
+    {
+      "source": "migration-backup/inventario/manifesto-cache-modelos.tsv",
+      "bytes": 43944,
+      "sha256": "959e316d23a2255b6615c34f6139f3ae0370e91fb87772481269b203cec2b332",
+      "location": "historico-local.tar.gz::migration-backup/inventario/manifesto-cache-modelos.tsv"
+    },
+    {
+      "source": "migration-backup/inventario/manifesto-dados.tsv",
+      "bytes": 317436,
+      "sha256": "12f4571ebc1278fcc3e582b3571066922aaec14547aadc9f64d93fe9f5ff5bb9",
+      "location": "historico-local.tar.gz::migration-backup/inventario/manifesto-dados.tsv"
+    },
+    {
+      "source": "migration-backup/inventario/rotulador-fingerprints-gate-antes.json",
+      "bytes": 568,
+      "sha256": "e4636598b6c55e6c364b65b8f7a66fd042ea1aa5533b7f45dfc53ad1ce4989e3",
+      "location": "historico-local.tar.gz::migration-backup/inventario/rotulador-fingerprints-gate-antes.json"
+    },
+    {
+      "source": "migration-backup/inventario/testes-linha-de-base-framework.txt",
+      "bytes": 726,
+      "sha256": "a6227b0bd925b3b3b49cd56cb24b471f291944ac027ae66ab39b7ef0b667d70c",
+      "location": "historico-local.tar.gz::migration-backup/inventario/testes-linha-de-base-framework.txt"
+    },
+    {
+      "source": "migration-backup/scripts/amostra-wheel/config.json",
+      "bytes": 402,
+      "sha256": "eb55eae6e91f3d4df600bfcde90517930cddb782a5a34a280aa4aa70245e154b",
+      "location": "historico-local.tar.gz::migration-backup/scripts/amostra-wheel/config.json"
+    },
+    {
+      "source": "migration-backup/scripts/backup_state.py",
+      "bytes": 4014,
+      "sha256": "8a075d84b3eb7e3baf610dbf520d235c7f83e3bd92ed584dbf7a41fd3509312e",
+      "location": "historico-local.tar.gz::migration-backup/scripts/backup_state.py"
+    },
+    {
+      "source": "migration-backup/scripts/checar_wheel.sh",
+      "bytes": 2533,
+      "sha256": "8d2585f5cf5719b0a483fc1386b66649a92d9616f3db2fd1a49cb4dd3bc6426e",
+      "location": "historico-local.tar.gz::migration-backup/scripts/checar_wheel.sh"
+    },
+    {
+      "source": "migration-backup/scripts/compare_env_bytes.py",
+      "bytes": 6937,
+      "sha256": "e6ec202df0eeeb942c0d9f7b728139921397f374d43ce72efbd7ee76ff013f5b",
+      "location": "historico-local.tar.gz::migration-backup/scripts/compare_env_bytes.py"
+    },
+    {
+      "source": "migration-backup/scripts/compare_envs.py",
+      "bytes": 2135,
+      "sha256": "0b8fc774efae834c2d540c1fa39f57c828e039302a4308298bb77ca9665ed116",
+      "location": "historico-local.tar.gz::migration-backup/scripts/compare_envs.py"
+    },
+    {
+      "source": "migration-backup/scripts/compare_pre_migration.py",
+      "bytes": 2656,
+      "sha256": "dd33680d673d1e3a780599ef64e60086686ed7909012d58197bcd81930e73f6d",
+      "location": "historico-local.tar.gz::migration-backup/scripts/compare_pre_migration.py"
+    },
+    {
+      "source": "migration-backup/scripts/golden.py",
+      "bytes": 1470,
+      "sha256": "5b5ba899d8ffbf38a37c64e3ea9a2f05e6e5dd7daaec0f2b59171172f247b27a",
+      "location": "historico-local.tar.gz::migration-backup/scripts/golden.py"
+    },
+    {
+      "source": "migration-backup/scripts/hash_baseline.py",
+      "bytes": 2447,
+      "sha256": "60b135f4da721701d5b56c6b959a13df4b69584dd679a755aa02dce937822d9e",
+      "location": "historico-local.tar.gz::migration-backup/scripts/hash_baseline.py"
+    },
+    {
+      "source": "migration-backup/scripts/labeler_baseline.py",
+      "bytes": 678,
+      "sha256": "05886f8e2452badd51ac7f63a340ba4e99dd944ce34b3b21661696b6144e6adc",
+      "location": "historico-local.tar.gz::migration-backup/scripts/labeler_baseline.py"
+    },
+    {
+      "source": "migration-backup/scripts/labeler_gpu_validation.py",
+      "bytes": 3536,
+      "sha256": "94cf83d9073615af99e2f6158ceb5b99f28c5e5f0d85eaa75f3ab7507a67b9f7",
+      "location": "historico-local.tar.gz::migration-backup/scripts/labeler_gpu_validation.py"
+    },
+    {
+      "source": "migration-backup/scripts/resume_copy_harness.py",
+      "bytes": 7931,
+      "sha256": "8bfafc8b26106fc1e0789c64fbde9d3f8aaddbf89eccb3185c5dc3207b43c79e",
+      "location": "historico-local.tar.gz::migration-backup/scripts/resume_copy_harness.py"
+    },
+    {
+      "source": "migration-backup/scripts/validar_sha.sh",
+      "bytes": 7638,
+      "sha256": "50f993a705ffba2f47d508099c96c096b06a6192a34f4d155a54c2bcf63c1821",
+      "location": "historico-local.tar.gz::migration-backup/scripts/validar_sha.sh"
+    },
+    {
+      "source": "migration-backup/scripts/verify_manifest.py",
+      "bytes": 2555,
+      "sha256": "fecea093217ad3dec0dbf50d5f77997a6038c5ba7bf85875b3d305bfd921c52a",
+      "location": "historico-local.tar.gz::migration-backup/scripts/verify_manifest.py"
+    },
+    {
+      "source": "migration-backup/validacao/bytes-.venv-muse-glimmer.json",
+      "bytes": 905,
+      "sha256": "2a1cd8eca68431d5958e048f026ba72c4bae881772b9f1c250a0b649563d1704",
+      "location": "historico-local.tar.gz::migration-backup/validacao/bytes-.venv-muse-glimmer.json"
+    },
+    {
+      "source": "migration-backup/validacao/bytes-.venv.json",
+      "bytes": 2773,
+      "sha256": "1e12df5050f7795a5008d2d958672bfa649327dd43323bedc50e4161e1e97fdc",
+      "location": "historico-local.tar.gz::migration-backup/validacao/bytes-.venv.json"
+    },
+    {
+      "source": "migration-backup/validacao/framework-tests.txt",
+      "bytes": 672,
+      "sha256": "5538cedcab474659b40a6888491e26384d1315b9fabc3471787bcc558391bb63",
+      "location": "historico-local.tar.gz::migration-backup/validacao/framework-tests.txt"
+    },
+    {
+      "source": "migration-backup/validacao/golden-new.json",
+      "bytes": 1127,
+      "sha256": "76764b73c604543fc1ee3d18fae30e34bb50da73ae15eb056784f3eb0cfe0b1c",
+      "location": "historico-local.tar.gz::migration-backup/validacao/golden-new.json"
+    },
+    {
+      "source": "migration-backup/validacao/golden-old.json",
+      "bytes": 1127,
+      "sha256": "76764b73c604543fc1ee3d18fae30e34bb50da73ae15eb056784f3eb0cfe0b1c",
+      "location": "historico-local.tar.gz::migration-backup/validacao/golden-old.json"
+    },
+    {
+      "source": "migration-backup/validacao/gpu-main-doctor.txt",
+      "bytes": 11230,
+      "sha256": "920c2541db907ff39e82eeaeb78ab0841a1988b50f1c03446d2efee63b4f4b8f",
+      "location": "historico-local.tar.gz::migration-backup/validacao/gpu-main-doctor.txt"
+    },
+    {
+      "source": "migration-backup/validacao/hashes-after.json",
+      "bytes": 33368,
+      "sha256": "1695561434b654e0af337da3a55884aa694f12b721d5c8115d197119bb6bcb07",
+      "location": "historico-local.tar.gz::migration-backup/validacao/hashes-after.json"
+    },
+    {
+      "source": "migration-backup/validacao/labeler-after.json",
+      "bytes": 568,
+      "sha256": "e4636598b6c55e6c364b65b8f7a66fd042ea1aa5533b7f45dfc53ad1ce4989e3",
+      "location": "historico-local.tar.gz::migration-backup/validacao/labeler-after.json"
+    },
+    {
+      "source": "migration-backup/validacao/labeler-gpu.json",
+      "bytes": 736,
+      "sha256": "a85f5930db98446e6e7875485417d5b71eda09230cbda9cbaef116fbf85655a2",
+      "location": "historico-local.tar.gz::migration-backup/validacao/labeler-gpu.json"
+    },
+    {
+      "source": "migration-backup/validacao/labeler-tests.txt",
+      "bytes": 272,
+      "sha256": "0a9f60ba73fd990f583e2d319e57e305cfc7a4a1b3792ed33ee75903df9fed66",
+      "location": "historico-local.tar.gz::migration-backup/validacao/labeler-tests.txt"
+    },
+    {
+      "source": "migration-backup/validacao/manifest-compare-final.json",
+      "bytes": 4847,
+      "sha256": "7b834b54ad927a31ebe1b3b58bbd1a63e1882188d3b7ecb1ebdc07806f5388d3",
+      "location": "historico-local.tar.gz::migration-backup/validacao/manifest-compare-final.json"
+    },
+    {
+      "source": "migration-backup/validacao/manifest-compare.json",
+      "bytes": 8025,
+      "sha256": "08b59b3df918456762b2331e5ae86a6f05d7fa66e0594fb2dc4a2d3335bdb897",
+      "location": "historico-local.tar.gz::migration-backup/validacao/manifest-compare.json"
+    },
+    {
+      "source": "migration-backup/validacao/qwen-cache-before.txt",
+      "bytes": 83,
+      "sha256": "5b7bda7c3f58b10e3d645f87fd2251bdfeabac780719fe7b737066cedc18cf7e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/qwen-cache-before.txt"
+    },
+    {
+      "source": "migration-backup/validacao/resume-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json",
+      "bytes": 1482,
+      "sha256": "4f07290a9fffbb6ce2be8cf4900a069c7bd595c89356a2c19bd30f552b628b13",
+      "location": "historico-local.tar.gz::migration-backup/validacao/resume-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json"
+    },
+    {
+      "source": "migration-backup/validacao/resume-wiki-brazil-smoke-20.json",
+      "bytes": 1495,
+      "sha256": "58c865fbf48ca7448b3f955cc3f89a1dbf4a181496949251ac1cf14ec4b1de51",
+      "location": "historico-local.tar.gz::migration-backup/validacao/resume-wiki-brazil-smoke-20.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/ambiente.venv-muse-glimmer.json",
+      "bytes": 776,
+      "sha256": "bf69a12e380218b101fcb2fbc154b0dcd5257da2cd455296aa3c43c915ddce11",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/ambiente.venv-muse-glimmer.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/ambiente.venv.json",
+      "bytes": 2967,
+      "sha256": "55bcd2fd5c90c005ffeb94c5e7317dcdbde0c0d953bc7bfc8542133d44093a8e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/ambiente.venv.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/dados-antes.json",
+      "bytes": 423016,
+      "sha256": "565d50ae52a0ba9a6b29b993de49845581b0978ff108ad9ef60b666bf6aef99f",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/dados-antes.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/dados-comparacao.json",
+      "bytes": 313,
+      "sha256": "9a3e564a7e98080f1ee2d53e6636ab88d36610747697df44b8866ab5461b3999",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/dados-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/dados-depois.json",
+      "bytes": 423016,
+      "sha256": "77a1fb67a40363a832fdc87bf0faee0f2d66b261cd124012ce3c87548250a8a0",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/dados-depois.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/gpu-rotulador.json",
+      "bytes": 736,
+      "sha256": "1bb4302b79d638f6a08cc4e30a12b960852b9b8377ecc253453f2d71bf6da4c3",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/gpu-rotulador.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/identidades-codigo-antigo.json",
+      "bytes": 34092,
+      "sha256": "447d61654b4213f3e2ffe12b24ef7c29a79a7be889d74899d0bac2b5dded1d1e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/identidades-codigo-antigo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/identidades-codigo-novo.json",
+      "bytes": 34088,
+      "sha256": "35fae7068087e0bb77280784653513abac251d4beeadf13e872bff05b5136207",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/identidades-codigo-novo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/identidades-comparacao.json",
+      "bytes": 360,
+      "sha256": "6b66a04bf0baf2b5e1721a1be38929b4341877aebff786a537e1e37eb6601d0b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/identidades-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/resume-copy-recusa-openai.txt",
+      "bytes": 450,
+      "sha256": "c7dd7c2769079b821195848c0fe214855f07599c51b6195598554219fa768368",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/resume-copy-recusa-openai.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/resumo.txt",
+      "bytes": 1204,
+      "sha256": "b852bdd6e27a65963ef20292620c6504bbe3d423b8bb731b56c9db0cf4c98a82",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/resumo.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json",
+      "bytes": 1064,
+      "sha256": "45db20a6ec8f4989767f26551155c488305fa0e5ebf3a6ebaa89363ff5ce3594",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/retomada-wiki-brazil-smoke-20.json",
+      "bytes": 1027,
+      "sha256": "8e2aade2548d0153216334e684613f746dff2808ad0dcac5e0bc64f84687475b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/retomada-wiki-brazil-smoke-20.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/testes-framework.txt",
+      "bytes": 752,
+      "sha256": "6db5af2994e1d2798dd4cf748be823e74626fa67b735cff6966ece7445eacee9",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/testes-framework.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/testes-rotulador.txt",
+      "bytes": 272,
+      "sha256": "3d528187b24bb6f01e048f986b8d15dd661ae23daa9cc1abfb964fbe117955e2",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/testes-rotulador.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-7d8be4e/testes-unchunker.txt",
+      "bytes": 98,
+      "sha256": "5e57a2b2595d85d09977593cf77dfe39775b2732484bc91bd38d1223f0243d6d",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-7d8be4e/testes-unchunker.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/ambiente.venv-muse-glimmer.json",
+      "bytes": 776,
+      "sha256": "bf69a12e380218b101fcb2fbc154b0dcd5257da2cd455296aa3c43c915ddce11",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/ambiente.venv-muse-glimmer.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/ambiente.venv.json",
+      "bytes": 2967,
+      "sha256": "55bcd2fd5c90c005ffeb94c5e7317dcdbde0c0d953bc7bfc8542133d44093a8e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/ambiente.venv.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/dados-antes.json",
+      "bytes": 423016,
+      "sha256": "59e3b56140d1e4596badcff9f94295538014079e3b2de85d0f504c43c304075b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/dados-antes.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/dados-comparacao.json",
+      "bytes": 313,
+      "sha256": "9a3e564a7e98080f1ee2d53e6636ab88d36610747697df44b8866ab5461b3999",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/dados-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/dados-depois.json",
+      "bytes": 423016,
+      "sha256": "1d0eec74c698048b340247f2cfd395f45dc325e25a0b89a4c7a46b5f6c43bcd3",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/dados-depois.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/gpu-rotulador.json",
+      "bytes": 736,
+      "sha256": "ae49cdc0b4d665e0912f3f2e681222f3952ab6ced8d0a6bf3e4a40ba485eec07",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/gpu-rotulador.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/identidades-codigo-antigo.json",
+      "bytes": 34092,
+      "sha256": "447d61654b4213f3e2ffe12b24ef7c29a79a7be889d74899d0bac2b5dded1d1e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/identidades-codigo-antigo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/identidades-codigo-novo.json",
+      "bytes": 34088,
+      "sha256": "35fae7068087e0bb77280784653513abac251d4beeadf13e872bff05b5136207",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/identidades-codigo-novo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/identidades-comparacao.json",
+      "bytes": 360,
+      "sha256": "6b66a04bf0baf2b5e1721a1be38929b4341877aebff786a537e1e37eb6601d0b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/identidades-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/resumo.txt",
+      "bytes": 1204,
+      "sha256": "ec42e001a7df9ccc528f9805fb05948259beff31edb4e93a4701a3e1a54e0f2f",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/resumo.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json",
+      "bytes": 1064,
+      "sha256": "45db20a6ec8f4989767f26551155c488305fa0e5ebf3a6ebaa89363ff5ce3594",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/retomada-wiki-brazil-smoke-20.json",
+      "bytes": 1027,
+      "sha256": "8e2aade2548d0153216334e684613f746dff2808ad0dcac5e0bc64f84687475b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/retomada-wiki-brazil-smoke-20.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/testes-framework.txt",
+      "bytes": 752,
+      "sha256": "5202397bf2bacfbfead3897efc90908c6b47066bd1a88b68bcb79c78158e5a69",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/testes-framework.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/testes-rotulador.txt",
+      "bytes": 272,
+      "sha256": "0e8b772a2d8ca6119d92624f9fdbefd8d0ddfec6f88ba52abbdb1eb5f18daf0c",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/testes-rotulador.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-8762879/testes-unchunker.txt",
+      "bytes": 98,
+      "sha256": "5e57a2b2595d85d09977593cf77dfe39775b2732484bc91bd38d1223f0243d6d",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-8762879/testes-unchunker.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/ambiente.venv-muse-glimmer.json",
+      "bytes": 776,
+      "sha256": "bf69a12e380218b101fcb2fbc154b0dcd5257da2cd455296aa3c43c915ddce11",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/ambiente.venv-muse-glimmer.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/ambiente.venv.json",
+      "bytes": 2967,
+      "sha256": "55bcd2fd5c90c005ffeb94c5e7317dcdbde0c0d953bc7bfc8542133d44093a8e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/ambiente.venv.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/dados-antes.json",
+      "bytes": 423016,
+      "sha256": "86f967881db25416215d05ea9a4819e3d13660fdbcb009edaf6f1c880dd16f77",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/dados-antes.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/dados-comparacao-pre-migracao.json",
+      "bytes": 3876,
+      "sha256": "d13e5b38359d87bffb8b98688c83901f24c4e8207ed7afadd6c9459b5a759b63",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/dados-comparacao-pre-migracao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/dados-comparacao.json",
+      "bytes": 213,
+      "sha256": "2dacfd7118ac380ec8a2fe8ba1b99ef12511c3d394939a80d37393934e1966cb",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/dados-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/dados-depois.json",
+      "bytes": 423016,
+      "sha256": "3a275d2e1791c7d5e53e7600869776a67f0aa7c9029109b6c7db791e11640c0b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/dados-depois.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/gpu-ambientes.txt",
+      "bytes": 145,
+      "sha256": "6fd67b171f7a1aa16c7f805cd76df54e3ae9fcac87e8983f7161e63cf2405e3b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/gpu-ambientes.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/gpu-rotulador.json",
+      "bytes": 736,
+      "sha256": "969e1b2dd8532d58073f2f5aa4681358aa4d2246fdd192775f21bae579cfc79f",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/gpu-rotulador.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/identidades-codigo-antigo.json",
+      "bytes": 34092,
+      "sha256": "447d61654b4213f3e2ffe12b24ef7c29a79a7be889d74899d0bac2b5dded1d1e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/identidades-codigo-antigo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/identidades-codigo-novo.json",
+      "bytes": 34088,
+      "sha256": "35fae7068087e0bb77280784653513abac251d4beeadf13e872bff05b5136207",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/identidades-codigo-novo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/identidades-comparacao.json",
+      "bytes": 298,
+      "sha256": "61e68722a85d012cb21dda5542ef055285a3ed400473599cca0c596ced48961d",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/identidades-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/piloto-carolina.txt",
+      "bytes": 424,
+      "sha256": "10bb2ddee8bae3cbc148d6d76d1ac86f33887883c6506cfe9f05a22e0166cfdc",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/piloto-carolina.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json",
+      "bytes": 1061,
+      "sha256": "79e27d346adc69f5ccd28997c48c16dd4ce2fe8692e7bf5ac74f80d319cab76b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/retomada-wiki-brazil-smoke-20.json",
+      "bytes": 1024,
+      "sha256": "ba789d9b2667925f9a3c547c4f139acaaa7dcda8355ce658cdaccf1ce2ec7fdf",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/retomada-wiki-brazil-smoke-20.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/suites.txt",
+      "bytes": 283,
+      "sha256": "9dee9e04493ad8fcba2b14205e85fa66ce82d2112b3128adbe15d06ba5a77cd7",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/suites.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-b380498/wheel.txt",
+      "bytes": 392,
+      "sha256": "0610973be140e90ed55bde95ab60e82a53d9382ded9a56bcf66602c28dc86e18",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-b380498/wheel.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/ambiente.venv-muse-glimmer.json",
+      "bytes": 776,
+      "sha256": "bf69a12e380218b101fcb2fbc154b0dcd5257da2cd455296aa3c43c915ddce11",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/ambiente.venv-muse-glimmer.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/ambiente.venv.json",
+      "bytes": 2967,
+      "sha256": "55bcd2fd5c90c005ffeb94c5e7317dcdbde0c0d953bc7bfc8542133d44093a8e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/ambiente.venv.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/dados-antes.json",
+      "bytes": 423016,
+      "sha256": "947323b3814347bbd6508c7b0263ffea61a4d861fc2728d3165f99ad4a102c13",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/dados-antes.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/dados-comparacao.json",
+      "bytes": 213,
+      "sha256": "2dacfd7118ac380ec8a2fe8ba1b99ef12511c3d394939a80d37393934e1966cb",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/dados-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/dados-depois.json",
+      "bytes": 423016,
+      "sha256": "70fcea4e3701b5ba86e883de1118b54de438eba9fe4582f3b2447aa242136cd4",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/dados-depois.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/gpu-rotulador.json",
+      "bytes": 736,
+      "sha256": "84fd9879b0668e9b68b8777d176cabada339fc0871368a1cab811a3fa53d71fc",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/gpu-rotulador.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/identidades-codigo-antigo.json",
+      "bytes": 34092,
+      "sha256": "447d61654b4213f3e2ffe12b24ef7c29a79a7be889d74899d0bac2b5dded1d1e",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/identidades-codigo-antigo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/identidades-codigo-novo.json",
+      "bytes": 34088,
+      "sha256": "35fae7068087e0bb77280784653513abac251d4beeadf13e872bff05b5136207",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/identidades-codigo-novo.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/identidades-comparacao.json",
+      "bytes": 326,
+      "sha256": "c237cd46ac4721690477e8dc1b0c40ba53361f6c80a8fc6550f3cdce415743b0",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/identidades-comparacao.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/resumo.txt",
+      "bytes": 1142,
+      "sha256": "b70bdbdf0042c7e3b0c6eee3ab8301a42dff31e30f62514ce2f9f7b23de05977",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/resumo.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json",
+      "bytes": 1064,
+      "sha256": "45db20a6ec8f4989767f26551155c488305fa0e5ebf3a6ebaa89363ff5ce3594",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/retomada-smoke-gemma4-matrix-brasil-25-v3-20260724-07.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/retomada-wiki-brazil-smoke-20.json",
+      "bytes": 1027,
+      "sha256": "8e2aade2548d0153216334e684613f746dff2808ad0dcac5e0bc64f84687475b",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/retomada-wiki-brazil-smoke-20.json"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/testes-framework.txt",
+      "bytes": 672,
+      "sha256": "4d3a6ac0528a985d514375b02870140b26fa316fef54c91495e8dea1d27abaef",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/testes-framework.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/testes-rotulador.txt",
+      "bytes": 272,
+      "sha256": "c889a3151b86283e6eabe3278cb588d19d582fcd834cab0893158c87afd41c94",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/testes-rotulador.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/testes-unchunker.txt",
+      "bytes": 98,
+      "sha256": "6cfb81cd439929e4e749485a362722144a59599ffda343ffee29b7b0f55e2467",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/testes-unchunker.txt"
+    },
+    {
+      "source": "migration-backup/validacao/sha-f64cd9b/wheel-build.txt",
+      "bytes": 13045,
+      "sha256": "64eaec2373ef8f3a41a85beaa8a888214356379faae4ab5bedcc206f9c73b622",
+      "location": "historico-local.tar.gz::migration-backup/validacao/sha-f64cd9b/wheel-build.txt"
+    },
+    {
+      "source": "migration-backup/validacao/unchunker-tests.txt",
+      "bytes": 98,
+      "sha256": "5e57a2b2595d85d09977593cf77dfe39775b2732484bc91bd38d1223f0243d6d",
+      "location": "historico-local.tar.gz::migration-backup/validacao/unchunker-tests.txt"
+    },
+    {
+      "source": "migration-backup/wheelhouse/requisitos-venv-muse-glimmer.lock.txt",
+      "bytes": 4302,
+      "sha256": "85da9fa62e792b4392894decf6361d7897caeba2977ca2b60ea876d66d094356",
+      "location": "historico-local.tar.gz::migration-backup/wheelhouse/requisitos-venv-muse-glimmer.lock.txt"
+    },
+    {
+      "source": "migration-backup/wheelhouse/requisitos-venv.lock.txt",
+      "bytes": 3888,
+      "sha256": "8ab76c7df85b3cbab0036a2054614d344f5003fe3d9b2d649f378be06ec51a4f",
+      "location": "historico-local.tar.gz::migration-backup/wheelhouse/requisitos-venv.lock.txt"
+    },
+    {
+      "source": "migration-backup/wheelhouse/verificacao-venv-muse-glimmer.json",
+      "bytes": 102,
+      "sha256": "6ae77858a7adaf32c42352148023782f082cd564f671fd1c7af2f9ee21db7242",
+      "location": "historico-local.tar.gz::migration-backup/wheelhouse/verificacao-venv-muse-glimmer.json"
+    },
+    {
+      "source": "migration-backup/wheelhouse/verificacao-venv.json",
+      "bytes": 102,
+      "sha256": "cbf054141fd43cdc2d9c277daf54847b0105c4092703d7dd5c01e6bba7263282",
+      "location": "historico-local.tar.gz::migration-backup/wheelhouse/verificacao-venv.json"
+    },
+    {
+      "source": "outputs/br-llm-data-copy-report.json",
+      "bytes": 5896,
+      "sha256": "cb6c9f90e2a1e97d95a7458907114e97f3bc5db507843e71451b07f28468237c",
+      "location": "historico-local.tar.gz::outputs/br-llm-data-copy-report.json"
+    },
+    {
+      "source": "outputs/br-llm-data-settings-report.json",
+      "bytes": 3145,
+      "sha256": "62ac39712e668a6bebc81959a479d8ae9bfeb8e4fdc6a22c8573903813adbba5",
+      "location": "historico-local.tar.gz::outputs/br-llm-data-settings-report.json"
+    },
+    {
+      "source": "outputs/gutenberg-project-tokenweaver-cpt-2048-unchunked/README.md",
+      "bytes": 1321,
+      "sha256": "25d0c0f387a08ff9d490d26b3dfd77082c341a074a759544695a9520a9616582",
+      "location": "historico-local.tar.gz::outputs/gutenberg-project-tokenweaver-cpt-2048-unchunked/README.md"
+    },
+    {
+      "source": "outputs/gutenberg-project-tokenweaver-cpt-2048-unchunked/reports/reconstruction_report.json",
+      "bytes": 6168,
+      "sha256": "31cbf0568b5d8194834ab588cb38ca40db13f87eed4000e534caab6dab07c436",
+      "location": "historico-local.tar.gz::outputs/gutenberg-project-tokenweaver-cpt-2048-unchunked/reports/reconstruction_report.json"
+    },
+    {
+      "source": "outputs/hf-publish-books-gutenberg-project-instruct/README.md",
+      "bytes": 810,
+      "sha256": "3ccdb31e2868f1126d1ad7a6655243b0b929ad287010a4705ca99a4c61e05930",
+      "location": "historico-local.tar.gz::outputs/hf-publish-books-gutenberg-project-instruct/README.md"
+    },
+    {
+      "source": "outputs/hf-publish-books-gutenberg-project-instruct/config.resolved.json",
+      "bytes": 3633,
+      "sha256": "aea79400344e7c94aabf2d54203fb7007b378deb5064375d05277f181a2e5143",
+      "location": "historico-local.tar.gz::outputs/hf-publish-books-gutenberg-project-instruct/config.resolved.json"
+    },
+    {
+      "source": "outputs/hf-publish-books-gutenberg-project-instruct/generation_info.json",
+      "bytes": 355,
+      "sha256": "bda12aaec8c31c5a61d8890f4e38bb52566e25d78318969343a2a4b8930ca846",
+      "location": "historico-local.tar.gz::outputs/hf-publish-books-gutenberg-project-instruct/generation_info.json"
+    },
+    {
+      "source": "outputs/hf-publish-books-gutenberg-project-instruct/report.json",
+      "bytes": 11263,
+      "sha256": "636342236464318823125c1cbf51ada3aaa42b07fb336d43b92950c2cfa52d03",
+      "location": "historico-local.tar.gz::outputs/hf-publish-books-gutenberg-project-instruct/report.json"
+    },
+    {
+      "source": "runs/books-gutenberg-project-instruct/config.resolved.json",
+      "bytes": 3633,
+      "sha256": "aea79400344e7c94aabf2d54203fb7007b378deb5064375d05277f181a2e5143",
+      "location": "historico-local.tar.gz::runs/books-gutenberg-project-instruct/config.resolved.json"
+    },
+    {
+      "source": "runs/books-gutenberg-project-instruct/exports/README.md",
+      "bytes": 810,
+      "sha256": "3ccdb31e2868f1126d1ad7a6655243b0b929ad287010a4705ca99a4c61e05930",
+      "location": "historico-local.tar.gz::runs/books-gutenberg-project-instruct/exports/README.md"
+    },
+    {
+      "source": "runs/books-gutenberg-project-instruct/exports/generation_info.json",
+      "bytes": 355,
+      "sha256": "bda12aaec8c31c5a61d8890f4e38bb52566e25d78318969343a2a4b8930ca846",
+      "location": "historico-local.tar.gz::runs/books-gutenberg-project-instruct/exports/generation_info.json"
+    },
+    {
+      "source": "runs/books-gutenberg-project-instruct/manifest.json",
+      "bytes": 2338,
+      "sha256": "fecf305bd1c9399096a2e785752cfad802c8fcbf97e7bb0ab34f6519185bee79",
+      "location": "historico-local.tar.gz::runs/books-gutenberg-project-instruct/manifest.json"
+    },
+    {
+      "source": "runs/books-gutenberg-project-instruct/plan.json",
+      "bytes": 791,
+      "sha256": "d13ba8ab372ba6942ed7aef0cecab11f2fb28f8b006654fa2070f312ea41a5cf",
+      "location": "historico-local.tar.gz::runs/books-gutenberg-project-instruct/plan.json"
+    },
+    {
+      "source": "runs/books-gutenberg-project-instruct/progress.json",
+      "bytes": 4618,
+      "sha256": "08d24919e5c770abd6f37817856c9a627c9e783842e0d8485c5ddc947278bdd2",
+      "location": "historico-local.tar.gz::runs/books-gutenberg-project-instruct/progress.json"
+    },
+    {
+      "source": "runs/books-gutenberg-project-instruct/report.json",
+      "bytes": 11263,
+      "sha256": "636342236464318823125c1cbf51ada3aaa42b07fb336d43b92950c2cfa52d03",
+      "location": "historico-local.tar.gz::runs/books-gutenberg-project-instruct/report.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/OVERVIEW.md",
+      "bytes": 11166,
+      "sha256": "9f6972e8eaee0e0fa932e51b2bf6d8a980c4057521297bca84af1106db194942",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/OVERVIEW.md"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/labeler.json",
+      "bytes": 12502,
+      "sha256": "3e842732e0951cd686468cbd30177b7c3b0d096eb47f57c592070a268f736833",
+      "location": "local/runs/carolina-task-labels-v1/labeler.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/labeler.json.bak-202611280448",
+      "bytes": 9929,
+      "sha256": "9da1f3278d1acd0fba871f16d13043e3984e57ad9a6e14f4a7d50a2fb314c830",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/labeler.json.bak-202611280448"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/labeler.json.bak-202611281442",
+      "bytes": 10351,
+      "sha256": "66d0c0058395201fe96e469d8c51b2696cd87cf912c9c355b735cea11ebb0e4c",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/labeler.json.bak-202611281442"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/muse-glimmer/run_muse_glimmer.py",
+      "bytes": 6297,
+      "sha256": "cdc95ce6919f37106109b1be0e5bacfb581a02c9982459899ef9512e82f0076f",
+      "location": "local/runs/carolina-task-labels-v1/muse-glimmer/run_muse_glimmer.py"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/muse-glimmer/score.json",
+      "bytes": 12510,
+      "sha256": "2d1fd27571b783349647fa2e2bb9d97515feb0b9e4218d9af3db62e840bdd7d0",
+      "location": "local/runs/carolina-task-labels-v1/muse-glimmer/score.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/muse-glimmer/score_muse_glimmer.py",
+      "bytes": 6088,
+      "sha256": "d51e8c46da08a2271f534a92852790b80e6346c1edd5cc29f78d4104659f2328",
+      "location": "local/runs/carolina-task-labels-v1/muse-glimmer/score_muse_glimmer.py"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/muse-glimmer/summary.json",
+      "bytes": 604,
+      "sha256": "be72ac8296113b846967bf57047793ac422805e186a7db063c034674e35edf47",
+      "location": "local/runs/carolina-task-labels-v1/muse-glimmer/summary.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/annotation/GUIDELINES.md",
+      "bytes": 5742,
+      "sha256": "7b090d5557f408a5093f7eb008c3dd1e49ef832d5492728fdecfb0869604a371",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/annotation/GUIDELINES.md"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/auto_annotation/manifest.json",
+      "bytes": 2592,
+      "sha256": "418c77e8569fdef62453ad4eb7be23c6f371d1d049161a281f658c02a4d2fa76",
+      "location": "local/runs/carolina-task-labels-v1/pilot/auto_annotation/manifest.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/automatic_decision.json",
+      "bytes": 791072,
+      "sha256": "12976af8cdd57ed8fe1a02eb46819097fe979951104816ee2526cbe526c06454",
+      "location": "local/runs/carolina-task-labels-v1/pilot/automatic_decision.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/annotation.json",
+      "bytes": 129840,
+      "sha256": "a37e47dfe31c8f714baa79288d6d74dcf5ef912de4f78d3a8682ab65241eadfa",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/phases/annotation.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/candidates.json",
+      "bytes": 82860,
+      "sha256": "67642abd5b33473b9abdc5e35272d214a65f955b6a6749d35384b149b3f08c14",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/phases/candidates.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/candidates.partial.json",
+      "bytes": 82860,
+      "sha256": "67642abd5b33473b9abdc5e35272d214a65f955b6a6749d35384b149b3f08c14",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/phases/candidates.partial.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/report.json",
+      "bytes": 50036,
+      "sha256": "4621937df50f6b68abb3343281525e2ae533f6b058f064111095d4ff025e28a8",
+      "location": "local/runs/carolina-task-labels-v1/pilot/phases/report.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/review.json",
+      "bytes": 23024,
+      "sha256": "4526a99c6e4c8f547881b0b9dcb721c51c224aed6d5f768e755333109103971f",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/phases/review.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/review.partial.json",
+      "bytes": 22319,
+      "sha256": "3668700f2bbbbe0f12e9ff0c7eb8edf5334e4cfeca53720bc89eb7c41e1762f8",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/phases/review.partial.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/samples.json",
+      "bytes": 205828,
+      "sha256": "76b2acf83818c22d67574bc855cf7d06985327cd31b2f0ee964856ba9f0cb285",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/phases/samples.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/phases/sweep.json",
+      "bytes": 136619,
+      "sha256": "4b7eeaeb387c8fcb6ee7e79ddef4a237f583cfbc1e46970d70b9472a103509dd",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/pilot/phases/sweep.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/pilot/report.md",
+      "bytes": 2011,
+      "sha256": "56afbe1973a60f04dd4d3ab39bb0d21f1033c60db829819ad72e3fc6a9f981e0",
+      "location": "local/runs/carolina-task-labels-v1/pilot/report.md"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/catalog.json",
+      "bytes": 1841,
+      "sha256": "1826b0529b7fb684840b353a4b7455281f61217f9e9d202559507347b443ca37",
+      "location": "local/runs/carolina-task-labels-v1/selection/catalog.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/dataset/README.md",
+      "bytes": 4646,
+      "sha256": "2c14c661bb8bcba914ed4e33aa07e85c3a0c37fd28eb4152560bcbdee24fe676",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/selection/dataset/README.md"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/dataset/pool_manifest.json",
+      "bytes": 4777,
+      "sha256": "7cba43b13c1012cf047d8c36fca3886f79bc83f06a6479c768ed7310c1db668a",
+      "location": "local/runs/carolina-task-labels-v1/selection/dataset/pool_manifest.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/embeddings/embeddings.json",
+      "bytes": 278,
+      "sha256": "d11ee48bdb569fab0d02e395ef0442f94d1c2f0378e7fba604fd1b7ec6e51f73",
+      "location": "local/runs/carolina-task-labels-v1/selection/embeddings/embeddings.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/families.json",
+      "bytes": 769,
+      "sha256": "4dd1a0225f5ee99f8a50dbece16ea8987f55c0152a8a28fee827a4442a8d91ec",
+      "location": "local/runs/carolina-task-labels-v1/selection/families.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/neighbour_similarity.json",
+      "bytes": 1424,
+      "sha256": "7a7864feafc2a59f6efaa4ea58db4780000220c3e83df533f4cabcb8dd172fd1",
+      "location": "local/runs/carolina-task-labels-v1/selection/neighbour_similarity.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/pool.json",
+      "bytes": 1592,
+      "sha256": "3599026586f1a4c4ae8b2ca7be2da03538b2a6415882df27b59ab064353729db",
+      "location": "local/runs/carolina-task-labels-v1/selection/pool.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/topics.json",
+      "bytes": 1068,
+      "sha256": "955d3e817eb644e23bae5c17520c69659e41a7ee3f35d78b84b774a2f0b367cc",
+      "location": "local/runs/carolina-task-labels-v1/selection/topics.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/selection/upstream.json",
+      "bytes": 1371,
+      "sha256": "00f67cccee7c0889f3c97bb097c6f3605bf93e02cc5bdcb304599332ed1e5c12",
+      "location": "local/runs/carolina-task-labels-v1/selection/upstream.json"
+    },
+    {
+      "source": "runs/carolina-task-labels-v1/source/README.md",
+      "bytes": 783,
+      "sha256": "12c30d100854cb2465b6aba2f2ce324717d1c1fafe6d8bad841ba2e7d4d34a0f",
+      "location": "historico-local.tar.gz::runs/carolina-task-labels-v1/source/README.md"
+    },
+    {
+      "source": "runs/cutia-generation-v1/config.json",
+      "bytes": 3823,
+      "sha256": "722a6eed8b966ed3ae69064b55963f50d6b65072da184aff7ef7d1c5066a8eb9",
+      "location": "local/runs/cutia-generation-v1/config.json"
+    },
+    {
+      "source": "runs/cutia-generation-v1/history/api-template-before-local/config.json",
+      "bytes": 4496,
+      "sha256": "96ab95c00188e968fc9c88ab881de3f095eb3c9141de746dd6ca098eb9b6e212",
+      "location": "historico-local.tar.gz::runs/cutia-generation-v1/history/api-template-before-local/config.json"
+    },
+    {
+      "source": "runs/cutia-generation-v1/history/api-template-before-local/readiness.json",
+      "bytes": 3517,
+      "sha256": "ddc24ab2bb4d0db8e740bf8d7d5c66c1a1faaf8b468cd9df26aca91d42299ae8",
+      "location": "historico-local.tar.gz::runs/cutia-generation-v1/history/api-template-before-local/readiness.json"
+    },
+    {
+      "source": "runs/cutia-generation-v1/history/direct-before-think/config.json",
+      "bytes": 3824,
+      "sha256": "257b3a52626aea5c1a876417fdfd126f485895d57006bbf0fc085a4b216be038",
+      "location": "historico-local.tar.gz::runs/cutia-generation-v1/history/direct-before-think/config.json"
+    },
+    {
+      "source": "runs/cutia-generation-v1/history/direct-before-think/readiness.json",
+      "bytes": 3713,
+      "sha256": "aa271cde39b6943dac3b659dad3c53b0658e6042d5d46d73c914bf025b0cddad",
+      "location": "historico-local.tar.gz::runs/cutia-generation-v1/history/direct-before-think/readiness.json"
+    },
+    {
+      "source": "runs/cutia-generation-v1/readiness.json",
+      "bytes": 3887,
+      "sha256": "4b33abbe741f0825674e402ad66caf9fca936569d927c4ef4d6f50e37f535157",
+      "location": "local/runs/cutia-generation-v1/readiness.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/auto-publish-plan.json",
+      "bytes": 3413,
+      "sha256": "bde2a54b1728ccb038bb5236ea36f24cdb32fd8421d0f4cec253ac76d5199ce7",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/auto-publish-plan.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/auto-publish.json",
+      "bytes": 5970,
+      "sha256": "488d81127b981f59645a14aa3bc6620b8ff2cd7aae222e877e561909bb65f7c4",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/auto-publish.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/backups/interrupted-20261128-195219/incident.json",
+      "bytes": 1313,
+      "sha256": "1a239493399fa611293cc499bff17ed394cff48a0414489e1e6476872ab48af9",
+      "location": "historico-local.tar.gz::runs/cutia-sft-base-pool-v1-labels-v2/backups/interrupted-20261128-195219/incident.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/backups/interrupted-20261128-195219/labeler.json",
+      "bytes": 12485,
+      "sha256": "3cf5349e88cde1e670e3e1c08566578956535c8998610f6b730467ef614e2dc7",
+      "location": "historico-local.tar.gz::runs/cutia-sft-base-pool-v1-labels-v2/backups/interrupted-20261128-195219/labeler.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/export/README.md",
+      "bytes": 12924,
+      "sha256": "d7cfdf443f612429ab061903453b434b2d8f5b9a0d440485bd4c804b669c2694",
+      "location": "historico-local.tar.gz::runs/cutia-sft-base-pool-v1-labels-v2/export/README.md"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/export/task_labels_manifest.json",
+      "bytes": 40715,
+      "sha256": "f2af182e6ece4298dcc1be8cc72276bff8fa31b125ed34629cd1b6fc5e218c2d",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/export/task_labels_manifest.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/labeler.json",
+      "bytes": 12485,
+      "sha256": "3cf5349e88cde1e670e3e1c08566578956535c8998610f6b730467ef614e2dc7",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/labeler.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/personal-mirror.json",
+      "bytes": 844,
+      "sha256": "30cd216bcec3d21f3ce453d424214855b73b46cd7a79efe15f0d69c95e9bccd1",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/personal-mirror.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/personal-mirror/README.md",
+      "bytes": 5238,
+      "sha256": "7895d252c82bbc00a6ef8c15a64df509abd3abc07edb05d117877918dde10980",
+      "location": "historico-local.tar.gz::runs/cutia-sft-base-pool-v1-labels-v2/personal-mirror/README.md"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/personal-mirror/pool_manifest.json",
+      "bytes": 4777,
+      "sha256": "7cba43b13c1012cf047d8c36fca3886f79bc83f06a6479c768ed7310c1db668a",
+      "location": "historico-local.tar.gz::runs/cutia-sft-base-pool-v1-labels-v2/personal-mirror/pool_manifest.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/publications/br-llm-data/cutia-sft-base-pool-v1/train.json",
+      "bytes": 875,
+      "sha256": "1f87c106a3c2be644b368c2a199a0dd129d573a01134c408dda22e0bb2cae80b",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/publications/br-llm-data/cutia-sft-base-pool-v1/train.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/publications/costadev00/cutia-sft-base-pool-v1/train.json",
+      "bytes": 873,
+      "sha256": "d3068974e735d55faa0e30f26840ef52da4e7eeee301dc1b0068db3075923201",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/publications/costadev00/cutia-sft-base-pool-v1/train.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/publish-split-train.json",
+      "bytes": 875,
+      "sha256": "1f87c106a3c2be644b368c2a199a0dd129d573a01134c408dda22e0bb2cae80b",
+      "location": "local/runs/cutia-sft-base-pool-v1-labels-v2/publish-split-train.json"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/source/README.md",
+      "bytes": 4646,
+      "sha256": "2c14c661bb8bcba914ed4e33aa07e85c3a0c37fd28eb4152560bcbdee24fe676",
+      "location": "historico-local.tar.gz::runs/cutia-sft-base-pool-v1-labels-v2/source/README.md"
+    },
+    {
+      "source": "runs/cutia-sft-base-pool-v1-labels-v2/source/pool_manifest.json",
+      "bytes": 4777,
+      "sha256": "7cba43b13c1012cf047d8c36fca3886f79bc83f06a6479c768ed7310c1db668a",
+      "location": "historico-local.tar.gz::runs/cutia-sft-base-pool-v1-labels-v2/source/pool_manifest.json"
+    },
+    {
+      "source": "runs/gemma4-matrix-wiki-brazil-1000-20260724-01/config.resolved.json",
+      "bytes": 3194,
+      "sha256": "63b9254d591d4d7c4b4ac74215ab1880a5d82578848a49df47fd4be1d6bcdf0a",
+      "location": "historico-local.tar.gz::runs/gemma4-matrix-wiki-brazil-1000-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/gemma4-matrix-wiki-brazil-1000-20260724-01/manifest.json",
+      "bytes": 2713,
+      "sha256": "c8d56beaa5c7407ca390699924db63d1117d8c6522947df99835da01bf475f91",
+      "location": "historico-local.tar.gz::runs/gemma4-matrix-wiki-brazil-1000-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/gemma4-matrix-wiki-brazil-1000-20260724-01/plan.json",
+      "bytes": 2335,
+      "sha256": "65c3a6907e6c9e59885f8f7f921d08dac2415d80813306e8dfb1352cab2c722a",
+      "location": "historico-local.tar.gz::runs/gemma4-matrix-wiki-brazil-1000-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/gemma4-matrix-wiki-brazil-1000-20260724-01/progress.json",
+      "bytes": 8208,
+      "sha256": "6296483a47072385ae970b63b1a0535579a39731d363ebb507f79a1d74eff7a1",
+      "location": "historico-local.tar.gz::runs/gemma4-matrix-wiki-brazil-1000-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/gutenberg-project-tokenweaver-cpt-2048-8568/config.resolved.json",
+      "bytes": 3505,
+      "sha256": "6abfab0eaa32d8ffb5695bf5250feb4d1ee7ab7ab4d3cba5ba8211e4b52ab5d2",
+      "location": "historico-local.tar.gz::runs/gutenberg-project-tokenweaver-cpt-2048-8568/config.resolved.json"
+    },
+    {
+      "source": "runs/gutenberg-project-tokenweaver-cpt-2048-8568/manifest.json",
+      "bytes": 2383,
+      "sha256": "49e21eaac7574d6499c3a3650b2433657232e1c7a7f63b3d496f363906b918e7",
+      "location": "historico-local.tar.gz::runs/gutenberg-project-tokenweaver-cpt-2048-8568/manifest.json"
+    },
+    {
+      "source": "runs/gutenberg-project-tokenweaver-cpt-2048-8568/plan.json",
+      "bytes": 825,
+      "sha256": "040365ae71486ad726fab12b4e8dd89f3f567af195e5c5dffaa694cada940abb",
+      "location": "historico-local.tar.gz::runs/gutenberg-project-tokenweaver-cpt-2048-8568/plan.json"
+    },
+    {
+      "source": "runs/gutenberg-project-tokenweaver-cpt-2048-8568/progress.json",
+      "bytes": 3716,
+      "sha256": "7a9b69944b5289c33f48abe0f20de867eb48503d0caf6366448f3b8d32c9b770",
+      "location": "historico-local.tar.gz::runs/gutenberg-project-tokenweaver-cpt-2048-8568/progress.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-20260724-report.json",
+      "bytes": 2036,
+      "sha256": "ba94871f8302e6a45cffe2b723fde523e308b24fa52a7d4622f38de963777e27",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-20260724-report.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/config.resolved.json",
+      "bytes": 3840,
+      "sha256": "9dba133f128e1e1b26dcce1a5ac374fa5bad9a421975ff5ab4c96e4c0b93be67",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/manifest.json",
+      "bytes": 2808,
+      "sha256": "55cd4031836d2d97f15a4d824161382de8e949522d65e060e61057558cc8919e",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/plan.json",
+      "bytes": 2393,
+      "sha256": "fa9cfb6e8900567ebcbab9bb969bce952874aea91f445543be513ea68fdffd38",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/progress.json",
+      "bytes": 6200,
+      "sha256": "95058c2f5fb7cf47731bb6565f102ebedbd19a306d485111550bdf19d0c609c8",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/report.json",
+      "bytes": 10923,
+      "sha256": "a658a369ab946381f4fdda93fc7ddf1d6d38326ad7bfd45f017e937b91f3fab1",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-01/report.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/config.resolved.json",
+      "bytes": 3840,
+      "sha256": "9dba133f128e1e1b26dcce1a5ac374fa5bad9a421975ff5ab4c96e4c0b93be67",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/manifest.json",
+      "bytes": 2808,
+      "sha256": "66ff618dc5cef28f18a853b8c208d9c195cc8d881688bc8664a5b87496db6ead",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/manifest.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/plan.json",
+      "bytes": 2393,
+      "sha256": "cbc5475673b24b8a02625c4e3982b21f75c2ea809ec49d71673fc02fdb213ebd",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/plan.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/progress.json",
+      "bytes": 5869,
+      "sha256": "cdd6851e0a95174d35c9ae9611f790a4407ce90c499a2330647dac0c0030a226",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/progress.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/report.json",
+      "bytes": 10664,
+      "sha256": "278c54a378bc669d9fa316b4c463e618e21dde868bd08a32ca0141098638f156",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.4-mini-brasil-25-20260724-02/report.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/config.resolved.json",
+      "bytes": 3843,
+      "sha256": "a828f2efdef881b6290d4c5e363ee3842cc0db2119d539388946f321ae80b0a5",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/manifest.json",
+      "bytes": 2808,
+      "sha256": "25216d2bfeacfaf58a91a679dd8c687a5ee9d7fb39d999ec045a70bf33ff09cc",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/plan.json",
+      "bytes": 2393,
+      "sha256": "30a941aaad773dad8b9007743d1e472e477a631ebd29510ee0655c413e29d1a8",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/progress.json",
+      "bytes": 6799,
+      "sha256": "2d009572b8aec1aaaea20bb9ad3bc7d197e69d475df3f1fd5ee1f2eab567b6b5",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/report.json",
+      "bytes": 10704,
+      "sha256": "86984581677410791f446c55a7f591e8973dd417251d37c0a0f0122a3e3ca736",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-luna-brasil-25-20260724-01/report.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/config.resolved.json",
+      "bytes": 3850,
+      "sha256": "203018a870b4bdddf8fc9e64f0748c61b230d161f761559c9e873f33f2540611",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/exports/README.md",
+      "bytes": 672,
+      "sha256": "7281b8ab2ebe201de68ed58229eb434141c445e834dca187e4c1f612c142e560",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/exports/README.md"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/exports/generation_info.json",
+      "bytes": 6695,
+      "sha256": "59c1c43b47c488eae716009be72ea7177e5eee396186fba93bf768e5a3432984",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/exports/generation_info.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/manifest.json",
+      "bytes": 2815,
+      "sha256": "8d851c151657bbad165175d6b44eb2303126fc123d8d062acd9c1eabf9530554",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/plan.json",
+      "bytes": 2397,
+      "sha256": "3d3869b9faba586e2c3bf5149429ef0fac5749e9f4832bb201004418c768d451",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/progress.json",
+      "bytes": 4182,
+      "sha256": "150089eb4930dd8ed8514f6943be70133c4b1bb56e511337aea1f277ab206c81",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/report.json",
+      "bytes": 7120,
+      "sha256": "68a6207afe7265626b538376c0aebce225fd5f9b26ea884a81a2f9a6612ec2e0",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-01/report.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/config.resolved.json",
+      "bytes": 3852,
+      "sha256": "1038a7be8a7eb4e37caa571a683ad876dc335b23573f63faa06c521c1e450591",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/manifest.json",
+      "bytes": 2817,
+      "sha256": "eb2f9ee376cd0c98f48b5a7b58601b3f7d580dba8af68b29397a0f481dfd7f5d",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/manifest.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/plan.json",
+      "bytes": 2397,
+      "sha256": "398dde3432b03d09e99bd662d04b8d3f62f1c3bba5572775f0dfa79365cd1b78",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/plan.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/progress.json",
+      "bytes": 4292,
+      "sha256": "6ef9310c0666100fd2a09a889e8254c511e9727bcd8300893aa8b3a983d34361",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/progress.json"
+    },
+    {
+      "source": "runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/report.json",
+      "bytes": 8205,
+      "sha256": "37adf7ba12e305779fb126c1421fc7213b5aa72c517f8024d13a2d0221a036f4",
+      "location": "historico-local.tar.gz::runs/openai-bakeoff-gpt-5.6-terra-brasil-25-20260724-02/report.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-01/config.resolved.json",
+      "bytes": 3272,
+      "sha256": "e38a30f7e3428d1a532a527195d8ffbe5ae727c666b20aac7b11437eec0c8271",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-01/manifest.json",
+      "bytes": 2814,
+      "sha256": "89fa2531946a42f8e049789520370ee9214b4f29d225a70e2c1d964fa77d664c",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-01/plan.json",
+      "bytes": 1202,
+      "sha256": "7d7597c9d0ffa88771839ffa75e6a348b2e9381ce4f741fd1e5582bebed90c53",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-01/progress.json",
+      "bytes": 2014,
+      "sha256": "ab87f008408128bf01d6d1660c9887267fcb35b8b292e2b2e76f898f830f8bf7",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-01/report.json",
+      "bytes": 3720,
+      "sha256": "8991bd0d081544fadfe5c7f7eda6e92ddd10effb18a2aebfada7e5ab530a6579",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-01/report.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-02/config.resolved.json",
+      "bytes": 3272,
+      "sha256": "e38a30f7e3428d1a532a527195d8ffbe5ae727c666b20aac7b11437eec0c8271",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-02/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-02/exports/README.md",
+      "bytes": 669,
+      "sha256": "1192a45bfb007659bc98770dcdd49e95a4300d52d0d50697c6ef538f9ec53aaa",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-02/exports/README.md"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-02/exports/generation_info.json",
+      "bytes": 1899,
+      "sha256": "72682e7cbd9582a5d4bdf02a92449cd0bd3430bbc1a64096861ae21a80500fef",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-02/exports/generation_info.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-02/manifest.json",
+      "bytes": 2816,
+      "sha256": "84c1c75ca10d00d39282cd9fa3c0b70b8716abbcc9cf69d64159a07bc4b35ba5",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-02/manifest.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-02/plan.json",
+      "bytes": 1202,
+      "sha256": "68c6a3786e0b7b6089a1c6679999f3e82c3db0b740df287068b9b475c034bef1",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-02/plan.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-02/progress.json",
+      "bytes": 2539,
+      "sha256": "9933a3fffbc21c6448a0eec9f1ce0298890a1f8656e4fa3b4bded511f22f2710",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-02/progress.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.4-mini-definition-20260724-02/report.json",
+      "bytes": 3798,
+      "sha256": "4fcaf9c169bbdc348b8c6c783c9daa8ddd2c44e7779e28fef91945b2a6162111",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.4-mini-definition-20260724-02/report.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/config.resolved.json",
+      "bytes": 3274,
+      "sha256": "2566791b095e5e478dab14f5b67c77a48a4c610d345b19d0c27971b9d0f2407b",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/manifest.json",
+      "bytes": 2811,
+      "sha256": "4656ee9a5987ae64a69350f8ee141ed51b3c8d1a1bd29e3b75f65ce394df8b78",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/plan.json",
+      "bytes": 1198,
+      "sha256": "1571cd5f5e5cd4695477ffdba3f2ce48f8b0c65e8e303531d6629b4d1e8236ae",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/progress.json",
+      "bytes": 2403,
+      "sha256": "c8e5e0eb2438217ee8d2ff7ce5a9276c076e6f1a31cc6f1ba6e733000f472801",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/report.json",
+      "bytes": 3779,
+      "sha256": "c9e04cc2658ed21a2bc436f6f3fbd5c57fd141e3e300c8a3fc9ed60fa517076b",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-01/report.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/config.resolved.json",
+      "bytes": 3274,
+      "sha256": "2566791b095e5e478dab14f5b67c77a48a4c610d345b19d0c27971b9d0f2407b",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/manifest.json",
+      "bytes": 2811,
+      "sha256": "eb41d1f07f82334440f6f2ef453a9e334e1bb3352bdf2af95692d45b490911ec",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/manifest.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/plan.json",
+      "bytes": 1198,
+      "sha256": "3f2251a30b2cddeb61874f10bf8f6b61ed7b89c5c638452660d63df475a3acb5",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/plan.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/progress.json",
+      "bytes": 2200,
+      "sha256": "dc5d8d1862dab85f20555be52118426d89357234d5c34664e83669bee08ffe30",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/progress.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/report.json",
+      "bytes": 3792,
+      "sha256": "5ce3c5e1d717875ef6c2fa49fd373cb32f15cb83e53f5016a92a2cb45af63303",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-02/report.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/config.resolved.json",
+      "bytes": 3274,
+      "sha256": "2566791b095e5e478dab14f5b67c77a48a4c610d345b19d0c27971b9d0f2407b",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/manifest.json",
+      "bytes": 2811,
+      "sha256": "d7132052e1baebcfd56995a3760593d19f7f8910f98f72a7430d46cdcf0d4c9f",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/manifest.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/plan.json",
+      "bytes": 1198,
+      "sha256": "07f184beb4e133bdc54cd9d5b9bf1ee65ad3e71e6f4b9c98545d863aecea8dc7",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/plan.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/progress.json",
+      "bytes": 2216,
+      "sha256": "acd96e9700c899c181adfc89e9f73c7fb4d5768326270011b9b75940c933635e",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/progress.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/report.json",
+      "bytes": 3791,
+      "sha256": "387dbc4adfdf47cdf5993a17bb22e670436565035f6640f29d4f3dff1e31b959",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-03/report.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/config.resolved.json",
+      "bytes": 3274,
+      "sha256": "2566791b095e5e478dab14f5b67c77a48a4c610d345b19d0c27971b9d0f2407b",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/manifest.json",
+      "bytes": 2811,
+      "sha256": "0ea32c95710ba97a6aace7e67dd254912e0402dcf8022bda65038aca7fc090da",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/manifest.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/plan.json",
+      "bytes": 1198,
+      "sha256": "5a6bc415285c6396fcdf95b2e720a94eda7532be195dc4c5e71a33c311a8e901",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/plan.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/progress.json",
+      "bytes": 1818,
+      "sha256": "c274fe6e014caed757e7af6db0fca929943ebb6f9030872f1278d690db3779f0",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/progress.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/report.json",
+      "bytes": 3797,
+      "sha256": "a7f3d0b98972d7ce2a98445dc1cbabee52719ea7563af63211e608728995d83c",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-04/report.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/config.resolved.json",
+      "bytes": 3274,
+      "sha256": "2566791b095e5e478dab14f5b67c77a48a4c610d345b19d0c27971b9d0f2407b",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/manifest.json",
+      "bytes": 2811,
+      "sha256": "2b7c025583fa9b9675551f01fc70ff4202983d146c1ec8c14b8e3d257a855e86",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/manifest.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/plan.json",
+      "bytes": 1198,
+      "sha256": "c2198232718a577269e9325b76766415674765d239db79924059d5ffa053fd72",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/plan.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/progress.json",
+      "bytes": 2241,
+      "sha256": "289c19c0db55eceb46ff6213ce0137db8c153a8d1d3e6a3b386a641d564c494b",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/progress.json"
+    },
+    {
+      "source": "runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/report.json",
+      "bytes": 3794,
+      "sha256": "dd0564777c5b0cc53036bafc66297bf04a0f7f0de00717899e6e02940b32c36c",
+      "location": "historico-local.tar.gz::runs/openai-contract-gpt-5.6-luna-reasoning-20260724-05/report.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/config.resolved.json",
+      "bytes": 3848,
+      "sha256": "09bb322a2836c4ecc5bd7c9fba9476471edd8e0b1ada8bacd09dc28a1254ce74",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/exports/README.md",
+      "bytes": 671,
+      "sha256": "e137ed576e21aa55be1df1a41b53068c93d791c86e4092b6978263573a07d165",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/exports/README.md"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/exports/generation_info.json",
+      "bytes": 9382,
+      "sha256": "b2d0e830a6bba7fd84b151396b9c239bc642752fc3dfb66678dc7b07b2c297e7",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/exports/generation_info.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/manifest.json",
+      "bytes": 2825,
+      "sha256": "848a68488536382a5228437d3b5125574169efd0149560f0280ee8116452e345",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/plan.json",
+      "bytes": 2403,
+      "sha256": "235a1de1d926e9a413e6b26d7950c3ad308f0bfc769571bb78b676f53da58d4d",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/progress.json",
+      "bytes": 8027,
+      "sha256": "293c2ed9588ec641ad10497a8a100e8849da20e364f5f9ef6cdb97bc278b96e4",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/README.md",
+      "bytes": 5051,
+      "sha256": "c608d670c74bb46065fb9852f33bb298a23e619bdb48b18074b6517114dec716",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/README.md"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/config.resolved.json",
+      "bytes": 3848,
+      "sha256": "09bb322a2836c4ecc5bd7c9fba9476471edd8e0b1ada8bacd09dc28a1254ce74",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/generation_info.json",
+      "bytes": 9382,
+      "sha256": "b2d0e830a6bba7fd84b151396b9c239bc642752fc3dfb66678dc7b07b2c297e7",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/generation_info.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/manifest.json",
+      "bytes": 2825,
+      "sha256": "848a68488536382a5228437d3b5125574169efd0149560f0280ee8116452e345",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/manifest.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/plan.json",
+      "bytes": 2403,
+      "sha256": "235a1de1d926e9a413e6b26d7950c3ad308f0bfc769571bb78b676f53da58d4d",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/plan.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/report.json",
+      "bytes": 9934,
+      "sha256": "91f699dddc73893e0ad601b99f9719565ede1181bead6150e706bab0ad1b94ce",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/publish/smoke-openai-terra-batch-brasil-25-20260724-01/metadata/report.json"
+    },
+    {
+      "source": "runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/report.json",
+      "bytes": 9934,
+      "sha256": "91f699dddc73893e0ad601b99f9719565ede1181bead6150e706bab0ad1b94ce",
+      "location": "historico-local.tar.gz::runs/openai-smoke-batch-gpt-5.6-terra-brasil-25-20260724-01/report.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/config.resolved.json",
+      "bytes": 3780,
+      "sha256": "1c5a3d50971dc253e4fa2822c94d2028d512f9675508dcff533e589ca5cc7e21",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/exports/README.md",
+      "bytes": 636,
+      "sha256": "e4676a37d6d3afc89775d2ccfc06d68f67a14f3157c8de9ea92801d04d8b6709",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/exports/README.md"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/exports/generation_info.json",
+      "bytes": 20714,
+      "sha256": "d68d1c8369a2e89eb1bc1151296cb1f855e72fca2ff2f0c1ea3d8fa997e2089d",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/exports/generation_info.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/manifest.json",
+      "bytes": 2728,
+      "sha256": "79c4e67c348b153f7b03cab3120b0124e4f9a2912e096f27e47da908cad3c35e",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/plan.json",
+      "bytes": 2345,
+      "sha256": "0576072b93ad13d7dccadedf32559e6953ba770cf6d0e2b6114ad7f241c30582",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/pre-reconcile-backup-20260725/manifest.json",
+      "bytes": 2728,
+      "sha256": "75925ca01d607a36012a38ef6ded0c0bb6c56309957536445057903523aded3c",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/pre-reconcile-backup-20260725/manifest.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/pre-reconcile-backup-20260725/progress.json",
+      "bytes": 23939,
+      "sha256": "bcbd444f12fa44bd23ee86b0afae5e9b515860a1e74ee575c411a898d87e1319",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/pre-reconcile-backup-20260725/progress.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/pre-reconcile-backup-20260725/report.json",
+      "bytes": 33819,
+      "sha256": "78c25a16ec44391867c3ba9e6b7d70f084baefb756bc6e32fcf36682ecd0b3c2",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/pre-reconcile-backup-20260725/report.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/progress.json",
+      "bytes": 25020,
+      "sha256": "194b300ea601cd2387983b1f8beed4575ac4b14440700bd5c79a773bc136f93a",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/README.md",
+      "bytes": 5370,
+      "sha256": "146ab85e851c84c3ed0a9b6d407ff8e5b06b9d6b7264c370d131e814c17b9aa5",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/README.md"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/config.resolved.json",
+      "bytes": 3780,
+      "sha256": "1c5a3d50971dc253e4fa2822c94d2028d512f9675508dcff533e589ca5cc7e21",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/config.resolved.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/generation_info.json",
+      "bytes": 20714,
+      "sha256": "d68d1c8369a2e89eb1bc1151296cb1f855e72fca2ff2f0c1ea3d8fa997e2089d",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/generation_info.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/manifest.json",
+      "bytes": 2728,
+      "sha256": "79c4e67c348b153f7b03cab3120b0124e4f9a2912e096f27e47da908cad3c35e",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/manifest.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/plan.json",
+      "bytes": 2345,
+      "sha256": "0576072b93ad13d7dccadedf32559e6953ba770cf6d0e2b6114ad7f241c30582",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/plan.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/progress.json",
+      "bytes": 25020,
+      "sha256": "194b300ea601cd2387983b1f8beed4575ac4b14440700bd5c79a773bc136f93a",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/progress.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/publication_summary.json",
+      "bytes": 1649,
+      "sha256": "b8df48b693bf0ddf83f4e73fb5881b5ec1bb518f781200b4a50eff273df7afbf",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/publication_summary.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/report.json",
+      "bytes": 24504,
+      "sha256": "c05e22745896edde713e01366a20b4256a2bd6f4297a63ad157dc8c3d2756aee",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/publish/openai-terra-batch-wiki-brazil-1000-partial-20260724-01/metadata/report.json"
+    },
+    {
+      "source": "runs/openai-terra-batch-wiki-brazil-1000-20260724-01/report.json",
+      "bytes": 24504,
+      "sha256": "c05e22745896edde713e01366a20b4256a2bd6f4297a63ad157dc8c3d2756aee",
+      "location": "historico-local.tar.gz::runs/openai-terra-batch-wiki-brazil-1000-20260724-01/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/manifest.json",
+      "bytes": 2725,
+      "sha256": "922fcf95ead53e65e7517e77b0daa3fd44f18b1d81699a07e98d93ed121b58c8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/plan.json",
+      "bytes": 2359,
+      "sha256": "7084d3d6adc6229139b9eb21560d148e5a786b0e248c14d6a40a1e71ec371b85",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/progress.json",
+      "bytes": 4689,
+      "sha256": "f7ddef0b9612d310cf6c6fe2b7762b637239101d2994f4f416665b3280834ac7",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/report.json",
+      "bytes": 3561,
+      "sha256": "a39151299ffce9d87bd1237a44c3855eac42a9bf1d4513a28d9f44dea2f0d816",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-01/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/manifest.json",
+      "bytes": 2725,
+      "sha256": "5e266b683a699472db4a527adf53419526486fbc41ba6f762338b44a96d49b5f",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/plan.json",
+      "bytes": 2359,
+      "sha256": "42803ee8f936d9f0d0a27959c9288e805fb5033af3728e567776dd2acc5557b9",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/progress.json",
+      "bytes": 4789,
+      "sha256": "2c8c0a14c0cda5de00c52b336e9458d814b663521df1f7590da1082adb619423",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/report.json",
+      "bytes": 6814,
+      "sha256": "743a65f50188ec850790367167724c0d8fd64f25fdef8cee843c84a4ea75549b",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-02/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/README.md",
+      "bytes": 1661,
+      "sha256": "03a89b85ac80b9b640775b41f65ba0e8b826b67ece2aa13577204848fc8311d8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/README.md"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/manifest.json",
+      "bytes": 2721,
+      "sha256": "b962e6fb7dd6fa06e552c8efdff3faca4e15177cf496a3000f8b462021ab2bcc",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/plan.json",
+      "bytes": 2359,
+      "sha256": "55c83df84c212a002829043ad9abf2ea167a054a4573aab22445b69ac807151f",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/progress.json",
+      "bytes": 7479,
+      "sha256": "b51ec1c353d2191121290d639e1f7092287717e61170bf06f09cdc71cfdeb1be",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/report.json",
+      "bytes": 7826,
+      "sha256": "10f298b5e7621840244db79464f12fd63cf0a73199b4ed65f30bc240c7fc9223",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-03/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/manifest.json",
+      "bytes": 2721,
+      "sha256": "cd2477638e8cdd249e60bfb2d7b0187db42cfab85c249c89256629a0c097dcec",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/plan.json",
+      "bytes": 2359,
+      "sha256": "da94d9eb74282da73fb7c2f54ed69a2e23bd17802712002a694e31b212ce73b1",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/progress.json",
+      "bytes": 6233,
+      "sha256": "59fd569233ecdff85c347305d3ccf67a7eaf2afe1a644dbee67ec48adfebf56a",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/report.json",
+      "bytes": 3107,
+      "sha256": "f94016df72b3a0b33e9aaf5686879ce0fce9d993924ae578c5f58b67417c70cb",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-04/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/exports/README.md",
+      "bytes": 679,
+      "sha256": "6ef9ecae035df0a82e7e4271bb6d87399e55e44e10fa08467c4e45c3fc9d7fe4",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/exports/README.md"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/exports/generation_info.json",
+      "bytes": 1170,
+      "sha256": "e4f8ff61a12f67cbedf05bbc85ec237ca81d9bd0ae65080aed91634b4d17c860",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/exports/generation_info.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/manifest.json",
+      "bytes": 2723,
+      "sha256": "76ec564a44fa07eb371b2b8c99aa7d8ca103548b80a557cdca5d1787f5716740",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/plan.json",
+      "bytes": 2359,
+      "sha256": "be28e4800ec08e16b403fdccd47ffd9ba57b5a9f0e56bcff200cf5c911a2cef7",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/progress.json",
+      "bytes": 3280,
+      "sha256": "c5f71612573536448561663ea51b048e9087d59a5fb42062a9277fcfd231073b",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/report.json",
+      "bytes": 6538,
+      "sha256": "533ebe3b06a702ab17832565c1b225d7a16148512afe6288f036c2358f184eae",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-05/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/manifest.json",
+      "bytes": 2721,
+      "sha256": "36c20093d65342ac46d62d44015d8aca6827d3c761eab675835c2d63bac76817",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/plan.json",
+      "bytes": 2359,
+      "sha256": "cc5f9836184c780821789ea8bd9e66f12f0a9e4a3c034f21551a806580a84f4c",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/progress.json",
+      "bytes": 3914,
+      "sha256": "a7950a3f7f5e288a7795f3e3177ef6d4be03a5258ab32869a4ac2e7d36c30342",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/report.json",
+      "bytes": 7699,
+      "sha256": "57f38a7567805b84cdf11542a98202aae7fd0a3efe6e2ae490327b987b439820",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-06/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/manifest.json",
+      "bytes": 2725,
+      "sha256": "7abc2757a7a2631dfac438bb6fcad7c5d5f89399cc127165c1f5bd0c9a4dcf57",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/plan.json",
+      "bytes": 2359,
+      "sha256": "06e13fb29c3427ac734b1fc1d98aa1ddda9dc3c90f35bb448a82e70fb8f35132",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/progress.json",
+      "bytes": 11468,
+      "sha256": "ddfe571f308502c02e68b88d0e280a371b7b41cf54194a1de209f8619cc3683e",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/report.json",
+      "bytes": 3540,
+      "sha256": "96d97caf7b1f7937abe6c82b65bb14ed301ac7929c2b04974a18289ae069f436",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-07/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/manifest.json",
+      "bytes": 2725,
+      "sha256": "b0590419e99024c434100980cec3cf0c77abb11343f105eeb417fb94d0416c10",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/plan.json",
+      "bytes": 2359,
+      "sha256": "54100390d1b74b454e2bdc29beecbec88f33aef7d5e87b53447439266a85468e",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/progress.json",
+      "bytes": 10131,
+      "sha256": "0e70a9e73813ef987f6b26942a1adb59088a27c0d0347e4a0dd2047eb9503b3a",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/report.json",
+      "bytes": 3581,
+      "sha256": "fdffd18b86d0ba2a81cb46f40c0b2cf4809e45a32bb47219362b4de0f7a055a2",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-08/report.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/README.md",
+      "bytes": 1673,
+      "sha256": "9b1cfa7b0c44c816bbc41e611cc215cd09647ef04662042dcf51cd4b7b480dca",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/README.md"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/config.resolved.json",
+      "bytes": 3286,
+      "sha256": "7b612e959af479cbfb301bdf8bffbedf71727df7965ee6ac8ad1479f3c5419a8",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/exports/README.md",
+      "bytes": 679,
+      "sha256": "6ef9ecae035df0a82e7e4271bb6d87399e55e44e10fa08467c4e45c3fc9d7fe4",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/exports/README.md"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/exports/generation_info.json",
+      "bytes": 1170,
+      "sha256": "e4f8ff61a12f67cbedf05bbc85ec237ca81d9bd0ae65080aed91634b4d17c860",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/exports/generation_info.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/manifest.json",
+      "bytes": 2723,
+      "sha256": "13f2833bbb2c05b34af88ae9e259bd8c7fc5ce078071f1670840d896c59eefc4",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/manifest.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/plan.json",
+      "bytes": 2359,
+      "sha256": "011d3a5d77873a3a49f0a7726810460aa4762c27672484e94973444a29302f64",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/plan.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/progress.json",
+      "bytes": 2268,
+      "sha256": "29aebd33753580f499e9082ba1fbfa3b590a5ab4ed24cb7bbceed084c9c4fc3c",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/progress.json"
+    },
+    {
+      "source": "runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/report.json",
+      "bytes": 4233,
+      "sha256": "1540cc4c2cb20bd8e5e9944d15b610670f7e8f4d12241ac4cec77f3436cc70fa",
+      "location": "historico-local.tar.gz::runs/smoke-gemma4-matrix-brasil-25-v3-20260724-09/report.json"
+    },
+    {
+      "source": "runs/smoke-wiki-brazil-20docs-20260627-004221/config.resolved.json",
+      "bytes": 2942,
+      "sha256": "23d189fd9f0f676dc1ea83e0b43c511982b85a8e03448aa38bb5c694b86e8ce9",
+      "location": "historico-local.tar.gz::runs/smoke-wiki-brazil-20docs-20260627-004221/config.resolved.json"
+    },
+    {
+      "source": "runs/smoke-wiki-brazil-20docs-20260627-004221/exports/README.md",
+      "bytes": 631,
+      "sha256": "d8121bada99c37b75dd3b6527156eaf27bb241e5d5dbba35d2ac68499d427fcd",
+      "location": "historico-local.tar.gz::runs/smoke-wiki-brazil-20docs-20260627-004221/exports/README.md"
+    },
+    {
+      "source": "runs/smoke-wiki-brazil-20docs-20260627-004221/exports/generation_info.json",
+      "bytes": 312,
+      "sha256": "fe75f858cc05817b69c6e186d2957ca62e37e8d90c3704c33371c4bad02e38dc",
+      "location": "historico-local.tar.gz::runs/smoke-wiki-brazil-20docs-20260627-004221/exports/generation_info.json"
+    },
+    {
+      "source": "runs/smoke-wiki-brazil-20docs-20260627-004221/manifest.json",
+      "bytes": 2322,
+      "sha256": "dfd83ab9e39263af539261ddd95d65dae92d3e618211490f9925d95e91e5330f",
+      "location": "historico-local.tar.gz::runs/smoke-wiki-brazil-20docs-20260627-004221/manifest.json"
+    },
+    {
+      "source": "runs/smoke-wiki-brazil-20docs-20260627-004221/plan.json",
+      "bytes": 759,
+      "sha256": "cd2bd9e34a7485dbdf3eb4151b9d1567ac6cb5ffbc5e4708a7eb700aa8394aa8",
+      "location": "historico-local.tar.gz::runs/smoke-wiki-brazil-20docs-20260627-004221/plan.json"
+    },
+    {
+      "source": "runs/smoke-wiki-brazil-20docs-20260627-004221/progress.json",
+      "bytes": 1635,
+      "sha256": "705d66671d65c9b57dd0999c99c0a006fcacfaabf5ce9063918b3d8f3fef0faf",
+      "location": "historico-local.tar.gz::runs/smoke-wiki-brazil-20docs-20260627-004221/progress.json"
+    },
+    {
+      "source": "runs/smoke-wiki-brazil-20docs-20260627-004221/report.json",
+      "bytes": 2756,
+      "sha256": "96df05a4a9895674edcdf9c1f9fb6821adbe74f566292fe4301ff6a2151864e7",
+      "location": "historico-local.tar.gz::runs/smoke-wiki-brazil-20docs-20260627-004221/report.json"
+    },
+    {
+      "source": "runs/wiki-brazil-all-tasks-22596/config.resolved.json",
+      "bytes": 3139,
+      "sha256": "e72e1535e1272db99472cf4728deb6abea3bc38513010a18ea81b011c3c10c63",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-all-tasks-22596/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-brazil-all-tasks-22596/exports/README.md",
+      "bytes": 654,
+      "sha256": "b75364e12d2b876f56ccdbaa6bfc2fb3810295495c165e8acca172cb78ba2c56",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-all-tasks-22596/exports/README.md"
+    },
+    {
+      "source": "runs/wiki-brazil-all-tasks-22596/exports/generation_info.json",
+      "bytes": 335,
+      "sha256": "953b2727f42ad7af183bb6096b0e16f565efd252d74ed27b30a7cf66c488227e",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-all-tasks-22596/exports/generation_info.json"
+    },
+    {
+      "source": "runs/wiki-brazil-all-tasks-22596/manifest.json",
+      "bytes": 2281,
+      "sha256": "e92d994b428f62730348bdee63f4349f325c689deee0d133881eef4e48e6ef5f",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-all-tasks-22596/manifest.json"
+    },
+    {
+      "source": "runs/wiki-brazil-all-tasks-22596/report.json",
+      "bytes": 8896,
+      "sha256": "f6dc43690f56727a1ae4e6a157fd5faf8312ea70ec57262b97c8be85e754f906",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-all-tasks-22596/report.json"
+    },
+    {
+      "source": "runs/wiki-brazil-full-1000/config.resolved.json",
+      "bytes": 2877,
+      "sha256": "b2db82a622df0b96e67d4755e0a90c8a6ebd958307b4735c12a508272f9a87df",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-full-1000/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-brazil-full-1000/exports/README.md",
+      "bytes": 652,
+      "sha256": "952dacdb91a2dde46014c578d188db962ecbfe0669ad0e7020e9a441493da0da",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-full-1000/exports/README.md"
+    },
+    {
+      "source": "runs/wiki-brazil-full-1000/exports/generation_info.json",
+      "bytes": 333,
+      "sha256": "0ba8185e62bff56340ad5cd9843b60ddd449a5a04531aa95aa0340abdaf1549f",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-full-1000/exports/generation_info.json"
+    },
+    {
+      "source": "runs/wiki-brazil-full-1000/manifest.json",
+      "bytes": 2263,
+      "sha256": "c424a7e3fee462de9dc83c422402ac2874b7fc9cb3168b5108b1ff0a50300005",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-full-1000/manifest.json"
+    },
+    {
+      "source": "runs/wiki-brazil-full-1000/plan.json",
+      "bytes": 620055,
+      "sha256": "c193d9305b3bb2f59450cbc40e08bb31f24e96351bc61d6f8be4816a0a13758e",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-full-1000/plan.json"
+    },
+    {
+      "source": "runs/wiki-brazil-full-1000/report.json",
+      "bytes": 7754,
+      "sha256": "3a673af088ea4af1496b67544bd00e304993c9c2b65b1d6fc65d92d7723065c2",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-full-1000/report.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-15/config.resolved.json",
+      "bytes": 3495,
+      "sha256": "bb2cd5a2456a4e68023fb3e6bfec6d52a1741c434db93cf26cdb429041deb3d9",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-15/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-15/exports/README.md",
+      "bytes": 657,
+      "sha256": "137aafdef968faac739c05e10bb5476f9548ac54ec10a6fd270290e88f49c4fe",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-15/exports/README.md"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-15/exports/generation_info.json",
+      "bytes": 338,
+      "sha256": "dfa58a602d6576ab4a0789696355b3b16db90d44c2cf59197a03c8e18aee7266",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-15/exports/generation_info.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-15/manifest.json",
+      "bytes": 2260,
+      "sha256": "11931173f3b78772f18c3915570666482a1ff19c282177addff854b04283ef87",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-15/manifest.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-15/plan.json",
+      "bytes": 8728,
+      "sha256": "e0d4964d3a974ab8197b4952168edc615863214392d043b6bbe44bc232a8365c",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-15/plan.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-15/report.json",
+      "bytes": 5520,
+      "sha256": "5dc4c2189a784cfaf0c7f6c1abd49f6f8f00ce9bafc6ccae16d49e4c67577687",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-15/report.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-20/config.resolved.json",
+      "bytes": 2874,
+      "sha256": "84925a7249b5658adfafc982488974c2a2e2da5ac22ed5376b7f009a679aceb5",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-20/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-20/exports/README.md",
+      "bytes": 651,
+      "sha256": "f3092b2c59d44c5e1b6f1257d4c23069c8d6b5b500233e2cba8836bea6eff97f",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-20/exports/README.md"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-20/exports/generation_info.json",
+      "bytes": 332,
+      "sha256": "c7125b27f8d2d33c7d9e23ae59f1533668fd237027d85927f5dc629305e6286e",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-20/exports/generation_info.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-20/manifest.json",
+      "bytes": 2260,
+      "sha256": "680033eb4f53f92e6a00f560e45a349403e88a243dcd12a3894306163fbeb6e7",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-20/manifest.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-20/plan.json",
+      "bytes": 9609,
+      "sha256": "4fd440475aad0962dcdf78f699f4e3d92fc3d080017fc29be2cb6045dc2180be",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-20/plan.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-20/report.json",
+      "bytes": 5210,
+      "sha256": "1c0895a11aac36290c419958efdddec8b58924a1d32b0407d089703000b5b00b",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-20/report.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-200/config.resolved.json",
+      "bytes": 3216,
+      "sha256": "54a5c4bd1ab945dfc9ae85cb7ad4ce6d008e380324fd17bfa95240cdf3f2b20d",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-200/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-200/manifest.json",
+      "bytes": 2263,
+      "sha256": "c3fc7b9963559131d4c4e2247971b0fa45fc6feae6d4bad69b54446a4c01b551",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-200/manifest.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-200/plan.json",
+      "bytes": 725,
+      "sha256": "862e09956a057c07b9c2a0fbea80d0d921c6fb9b18ba0b1aa908809b61068e5f",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-200/plan.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-200/progress.json",
+      "bytes": 4618,
+      "sha256": "b1230aa920a30b04ccc9fd7c417d9540b184d042eff90f66baed404c5f67f42c",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-200/progress.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-200/report.json",
+      "bytes": 5575,
+      "sha256": "400d769615849d20082f4f58ed0db0ff4d074edab17e748fa7bb2c41cf224289",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-200/report.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-25-audit/config.resolved.json",
+      "bytes": 3214,
+      "sha256": "6611f7dad7d641970fbfa25dc10cdc48f0834feaa6c8b4cb405a95fcc493470c",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-25-audit/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-25-audit/manifest.json",
+      "bytes": 2278,
+      "sha256": "efb032132f0ad62a42cd0acee86e433bdbcbe55a21d39e976dbe59ed6b6f5cbc",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-25-audit/manifest.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-25-audit/plan.json",
+      "bytes": 731,
+      "sha256": "5b42c64422c77c06ab93b3577873c7891e7bf5e1cfaf7b5bdd7c980c37de21ff",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-25-audit/plan.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-25-audit/progress.json",
+      "bytes": 2192,
+      "sha256": "bcb2afd3893f08960659100c6ba0a91e56c67690d6f87ff65ea85bca440d1fe4",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-25-audit/progress.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-25-audit/report.json",
+      "bytes": 5241,
+      "sha256": "bb56a7c065e1b509ec152b9ca418b6dc0e6e069208906a6a1081de84e4c8a98c",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-25-audit/report.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-30-dashboard/config.resolved.json",
+      "bytes": 3214,
+      "sha256": "3af8c25f290a2816e5aa3dfd96e7079bc0ff4046041af64244be2473a0436d64",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-30-dashboard/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-30-dashboard/manifest.json",
+      "bytes": 2290,
+      "sha256": "96e3dabca4103303010fd4ad1ea1ef4fcd9f05fc35ad27ab20a41f6077d1141a",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-30-dashboard/manifest.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-30-dashboard/plan.json",
+      "bytes": 739,
+      "sha256": "803e15383fe57939a1a7c3b1b757fb3e2c4a0a8d7f1d470b67e098c7949de337",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-30-dashboard/plan.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-30-dashboard/progress.json",
+      "bytes": 2193,
+      "sha256": "324250d34e97507bda3fc68c6be43348457fcdce6f049586352244269bf952bc",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-30-dashboard/progress.json"
+    },
+    {
+      "source": "runs/wiki-brazil-smoke-30-dashboard/report.json",
+      "bytes": 5199,
+      "sha256": "8ed33ea27a50fde66ed5e9ad4c9d0d30b50cbe1fc0f9ac10b7310624ebf330a7",
+      "location": "historico-local.tar.gz::runs/wiki-brazil-smoke-30-dashboard/report.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-20pct-14tasks/config.resolved.json",
+      "bytes": 3329,
+      "sha256": "0a56bd9c97b5614b6f83bcad5bb03352dcd39e7d1f2f055025d890592665ff71",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-20pct-14tasks/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-20pct-14tasks/manifest.json",
+      "bytes": 2307,
+      "sha256": "9f8cca40f5651a90e507f1b607781a1237afcca18faff3aae05db04d65adff25",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-20pct-14tasks/manifest.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-20pct-14tasks/plan.json",
+      "bytes": 774,
+      "sha256": "6fa1b15b17615cebbfc129f53d7c133428b3a7c3017f531cd09ac991acac3f0a",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-20pct-14tasks/plan.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-20pct-14tasks/progress.json",
+      "bytes": 3788,
+      "sha256": "a40d7345f700f052bc216e14861bf78410fec649d7c0d20f83449b76635976d4",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-20pct-14tasks/progress.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/audit/README.md",
+      "bytes": 202,
+      "sha256": "76f5d16797947c7e0d80e177670369f0faa19f5d48b9c73b99bbc28acd724e56",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/audit/README.md"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/audit/codex_verdict.md",
+      "bytes": 2104,
+      "sha256": "543b23dbd226437dc2faaf11c0145d4f65a06653bc4a3a5e6b17f8bd4b174a47",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/audit/codex_verdict.md"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/config.resolved.json",
+      "bytes": 3566,
+      "sha256": "42389678b464684c83fa8aaf325744cf2d2ffbf3703215b914a66b9982c37770",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/exports/README.md",
+      "bytes": 666,
+      "sha256": "9ee27a86e5afd68de7316b049213874050a7225c5ffcb6e9d2ba4848fa30fb98",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/exports/README.md"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/exports/generation_info.json",
+      "bytes": 347,
+      "sha256": "ca9680aa7e55aa15c05054ef88e2f8503ae1706e79d6b2468158d02e60b31e3d",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/exports/generation_info.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/manifest.json",
+      "bytes": 2338,
+      "sha256": "819c8e821a737c5441edd746b32dfd69227b6ccbd51e0dadd40fedc8dfcc5209",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/manifest.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/plan.json",
+      "bytes": 791,
+      "sha256": "d0e515d27b7b221702de0166e1fb74a92f976515bf870fa264c12f3edb49ae15",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/plan.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/progress.json",
+      "bytes": 9764,
+      "sha256": "81247368c9796ea8ddd4ce84288f306af998e7aa09623fc8e7803c53a3ba2a6e",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/progress.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/codex_verdict.md",
+      "bytes": 2104,
+      "sha256": "543b23dbd226437dc2faaf11c0145d4f65a06653bc4a3a5e6b17f8bd4b174a47",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/codex_verdict.md"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/config.resolved.json",
+      "bytes": 3566,
+      "sha256": "42389678b464684c83fa8aaf325744cf2d2ffbf3703215b914a66b9982c37770",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/generation_info.json",
+      "bytes": 347,
+      "sha256": "ca9680aa7e55aa15c05054ef88e2f8503ae1706e79d6b2468158d02e60b31e3d",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/generation_info.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/publish_manifest.json",
+      "bytes": 990,
+      "sha256": "e5e174c45b641d00b3ea054a6766a546d2fdda413649b2a345925700d0e5c0bb",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/publish_manifest.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/report.json",
+      "bytes": 50264,
+      "sha256": "f4cc87fdad9c4bca1450cfc2c6cb48912e6ae51cec52645df4678a437826dc7b",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wiki-ptbr-extract-5kdocs-14tasks-eval-v1/metadata/report.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/README.md",
+      "bytes": 7745,
+      "sha256": "56611e76605e1d99352f9e3a1feb084f41a3f350f737e4895c3c07fe3417e108",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/README.md"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/codex_verdict.md",
+      "bytes": 2104,
+      "sha256": "543b23dbd226437dc2faaf11c0145d4f65a06653bc4a3a5e6b17f8bd4b174a47",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/codex_verdict.md"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/config.resolved.json",
+      "bytes": 3566,
+      "sha256": "42389678b464684c83fa8aaf325744cf2d2ffbf3703215b914a66b9982c37770",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/config.resolved.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/generation_info.json",
+      "bytes": 347,
+      "sha256": "ca9680aa7e55aa15c05054ef88e2f8503ae1706e79d6b2468158d02e60b31e3d",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/generation_info.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/publish_manifest.json",
+      "bytes": 1029,
+      "sha256": "e0cc3289839ceaa6b6c8a8008f62d38858ec2ff1d5a0c89b43ea250053295061",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/publish_manifest.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/report.json",
+      "bytes": 50264,
+      "sha256": "f4cc87fdad9c4bca1450cfc2c6cb48912e6ae51cec52645df4678a437826dc7b",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/publish/wikipedia-pt-br-instruct/metadata/report.json"
+    },
+    {
+      "source": "runs/wiki-ptbr-extract-calib-5kdocs-14tasks/report.json",
+      "bytes": 50264,
+      "sha256": "f4cc87fdad9c4bca1450cfc2c6cb48912e6ae51cec52645df4678a437826dc7b",
+      "location": "historico-local.tar.gz::runs/wiki-ptbr-extract-calib-5kdocs-14tasks/report.json"
+    },
+    {
+      "source": "runs/wikibooks-instruct/config.resolved.json",
+      "bytes": 3588,
+      "sha256": "a910a75505c66b64e34f63d1846f681d5134627f19cf4a6f8139e364de51e4da",
+      "location": "historico-local.tar.gz::runs/wikibooks-instruct/config.resolved.json"
+    },
+    {
+      "source": "runs/wikibooks-instruct/manifest.json",
+      "bytes": 2268,
+      "sha256": "47dca3186b775ce0e5855ece15726fcb27a8f4a7da2c49532fe00e1786c438fc",
+      "location": "historico-local.tar.gz::runs/wikibooks-instruct/manifest.json"
+    },
+    {
+      "source": "runs/wikibooks-instruct/plan.json",
+      "bytes": 740,
+      "sha256": "592b0a98bc918d0256c48b1e55761da735e06b4059c384fde646e667786146f4",
+      "location": "historico-local.tar.gz::runs/wikibooks-instruct/plan.json"
+    },
+    {
+      "source": "runs/wikibooks-instruct/progress.json",
+      "bytes": 14489,
+      "sha256": "a400a9257027c53e3b53c0e3fabaa836a422daa3b794f3f7b58a9f294be8a07d",
+      "location": "historico-local.tar.gz::runs/wikibooks-instruct/progress.json"
+    },
+    {
+      "source": "runs/wikibooks-instruct/report.json",
+      "bytes": 78673,
+      "sha256": "7070cb28dc5daf1259f3eae8e00e4f0b8bc64e332473b8664e1e2c27d0bf9ca2",
+      "location": "historico-local.tar.gz::runs/wikibooks-instruct/report.json"
+    }
+  ]
+}

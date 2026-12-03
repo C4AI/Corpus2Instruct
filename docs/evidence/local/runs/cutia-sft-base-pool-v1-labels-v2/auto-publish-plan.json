@@ -1,0 +1,88 @@
+{
+  "format": "dataset-task-labeler/auto-publish-plan-v1",
+  "prepared_at": "2026-11-30T02:12:44.611891+00:00",
+  "source_repo": "br-llm-data/cutia-sft-base-pool-v1",
+  "source_sha": "c493037939378c2f232b344e1c6b510f44b84aa1",
+  "work_dir": "runs/cutia-sft-base-pool-v1-labels-v2",
+  "split": "train",
+  "required_finalized_rows": 300000,
+  "branch": "main",
+  "allowed_commit_paths": [
+    "data/train-00000-of-00006.parquet",
+    "data/train-00001-of-00006.parquet",
+    "data/train-00002-of-00006.parquet",
+    "data/train-00003-of-00006.parquet",
+    "data/train-00004-of-00006.parquet",
+    "data/train-00005-of-00006.parquet",
+    "task_labels_manifests/train.json"
+  ],
+  "protected_split": "reserve",
+  "poll_interval_seconds": 60,
+  "token_env": "HF_ORG_TOKEN",
+  "destinations": [
+    {
+      "repo_id": "br-llm-data/cutia-sft-base-pool-v1",
+      "preflight_main_sha": "c493037939378c2f232b344e1c6b510f44b84aa1",
+      "read_access": "verified",
+      "train_source_hashes": "verified",
+      "reserve_files_at_preflight": {
+        "data/reserve-00000-of-00006.parquet": {
+          "sha256": "9beb8b945c210fa8cc62c85635fd760881a56829c39f71916dba40a308af380b",
+          "size": 72086789
+        },
+        "data/reserve-00001-of-00006.parquet": {
+          "sha256": "548fd64b8717be6b6215e3c9c5a86c1fa66c93080460097f6744bd6144be909c",
+          "size": 71842048
+        },
+        "data/reserve-00002-of-00006.parquet": {
+          "sha256": "ac4901a464abb5ed7ebd5a471127864e850dd7563f08b2adb322d3e0e0b2c4e3",
+          "size": 71501143
+        },
+        "data/reserve-00003-of-00006.parquet": {
+          "sha256": "64d9e7a4947f432e4f654243f5e7ec8e110a2920ef94c072e34116aa104b508f",
+          "size": 71212747
+        },
+        "data/reserve-00004-of-00006.parquet": {
+          "sha256": "50528d671591549677cb49c00790d944b9b3c8e79fbb6f3fbdadc82b3fbae65a",
+          "size": 71357101
+        },
+        "data/reserve-00005-of-00006.parquet": {
+          "sha256": "b7df68288a25a951a91b1d86d19807ee7186d747fd7c7ffa1971ef2e2ff1dc1b",
+          "size": 71389911
+        }
+      }
+    },
+    {
+      "repo_id": "costadev00/cutia-sft-base-pool-v1",
+      "preflight_main_sha": "192ed7f20c451ab73cdf13ea5c9b59ccf7477ca0",
+      "read_access": "verified",
+      "train_source_hashes": "verified",
+      "reserve_files_at_preflight": {
+        "data/reserve-00000-of-00006.parquet": {
+          "sha256": "9beb8b945c210fa8cc62c85635fd760881a56829c39f71916dba40a308af380b",
+          "size": 72086789
+        },
+        "data/reserve-00001-of-00006.parquet": {
+          "sha256": "548fd64b8717be6b6215e3c9c5a86c1fa66c93080460097f6744bd6144be909c",
+          "size": 71842048
+        },
+        "data/reserve-00002-of-00006.parquet": {
+          "sha256": "ac4901a464abb5ed7ebd5a471127864e850dd7563f08b2adb322d3e0e0b2c4e3",
+          "size": 71501143
+        },
+        "data/reserve-00003-of-00006.parquet": {
+          "sha256": "64d9e7a4947f432e4f654243f5e7ec8e110a2920ef94c072e34116aa104b508f",
+          "size": 71212747
+        },
+        "data/reserve-00004-of-00006.parquet": {
+          "sha256": "50528d671591549677cb49c00790d944b9b3c8e79fbb6f3fbdadc82b3fbae65a",
+          "size": 71357101
+        },
+        "data/reserve-00005-of-00006.parquet": {
+          "sha256": "b7df68288a25a951a91b1d86d19807ee7186d747fd7c7ffa1971ef2e2ff1dc1b",
+          "size": 71389911
+        }
+      }
+    }
+  ]
+}

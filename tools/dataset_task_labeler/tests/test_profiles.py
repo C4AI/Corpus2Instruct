@@ -18,7 +18,10 @@ def test_pool_profile_labels_the_published_train_and_preserves_reserve() -> None
     assert config.dataset.splits == ("train", "reserve")
     assert config.dataset.label_splits == ("train",)
     assert config.dataset.expected_rows == {"train": 300_000, "reserve": 300_000}
-    assert config.primary.name == "muse-glimmer-30b-fp8/named"
+    assert config.primary.name == "muse-glimmer-30b/named"
+    assert config.primary.model == "meta-models/Muse-Glimmer-30B"
+    assert config.primary.revision == "1297fd7dfeac4598948a5d15886968435c81c2b7"
+    assert config.candidate_models[config.primary.name] == config.primary
     assert config.primary.replicas == ((0, 1, 2, 3),)
     assert config.review.name == "gemma4-31b-qat/tp2x2"
     assert config.review.replicas == ((0, 1), (2, 3))

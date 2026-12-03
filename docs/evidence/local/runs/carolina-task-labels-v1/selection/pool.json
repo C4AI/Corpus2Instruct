@@ -1,0 +1,63 @@
+{
+  "settings": {
+    "size": 600000,
+    "alpha": 0.5,
+    "seed": 20261128,
+    "min_chars": 400,
+    "max_chars": 40000,
+    "format_weights": {}
+  },
+  "eligible_inputs": 5859981,
+  "topics_with_candidates": 4096,
+  "pool": {
+    "documents": 600000,
+    "distinct_units": 600000,
+    "repeated_units": 0,
+    "topics_covered": 4096,
+    "topic_entropy_bits": 11.959757359832544,
+    "largest_topic_share": 0.0006333333333333333,
+    "sources": {
+      "wikipedia_rephrase_pt": 241505,
+      "wikipedia": 226425,
+      "carolina": 132070
+    },
+    "median_chars": 2286
+  },
+  "random_sample_same_size": {
+    "documents": 600000,
+    "distinct_units": 442391,
+    "repeated_units": 157609,
+    "topics_covered": 4096,
+    "topic_entropy_bits": 11.538912523820644,
+    "largest_topic_share": 0.001835,
+    "sources": {
+      "wikipedia_rephrase_pt": 488242,
+      "carolina": 61117,
+      "wikipedia": 50641
+    },
+    "median_chars": 2415
+  },
+  "formats": {
+    "original": 226425,
+    "carolina:Instructional": 63149,
+    "carolina:Journalistic": 61383,
+    "table_pt": 26834,
+    "tutorial_pt": 26834,
+    "math_pt": 26834,
+    "article_pt": 26834,
+    "commentary_pt": 26834,
+    "discussion_pt": 26834,
+    "narrative_pt": 26834,
+    "explanation_pt": 26834,
+    "faq_pt": 26833,
+    "carolina:Virtual Forum": 4935,
+    "carolina:Academic": 1191,
+    "carolina:Pedagogical": 770,
+    "carolina:Entertainment": 236,
+    "carolina:Juridical": 210,
+    "carolina:Literary": 178,
+    "carolina:Commercial": 17,
+    "carolina:Legislative": 1
+  },
+  "created_at": "2026-11-28T18:34:11Z"
+}

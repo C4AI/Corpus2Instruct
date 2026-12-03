@@ -1,0 +1,78 @@
+{
+  "inputs": 5908023,
+  "rows": 5908040,
+  "sources": {
+    "carolina": {
+      "inputs": 622411,
+      "rows": 622425,
+      "chars": 2366949734,
+      "styles": {
+        "—": 622411
+      },
+      "genres": {
+        "Instructional": 453976,
+        "Journalistic": 146588,
+        "Virtual Forum": 15114,
+        "Academic": 2970,
+        "Pedagogical": 1864,
+        "Entertainment": 813,
+        "Juridical": 611,
+        "Literary": 388,
+        "Commercial": 46,
+        "Legislative": 41
+      },
+      "hosts": {
+        "pt.wikipedia.org": 446149,
+        "www.kaggle.com": 109549,
+        "jornal.usp.br": 19130,
+        "pt.wiktionary.org": 13537,
+        "pt.wikinews.org": 13385,
+        "pt.wikibooks.org": 7377,
+        "www.nilc.icmc.usp.br": 4366,
+        "pt.wikiversity.org": 3429,
+        "github.com": 1928,
+        "pt.wikivoyage.org": 1036,
+        "noticias.stf.jus.br": 815,
+        "www.wattpad.com": 378
+      }
+    },
+    "wikipedia": {
+      "inputs": 517566,
+      "rows": 517566,
+      "chars": 2686767168,
+      "styles": {
+        "—": 517566
+      },
+      "genres": {
+        "wikipedia": 517566
+      },
+      "hosts": {
+        "—": 517566
+      }
+    },
+    "wikipedia_rephrase_pt": {
+      "inputs": 4768046,
+      "rows": 4768049,
+      "chars": 13205647391,
+      "styles": {
+        "article_pt": 529921,
+        "narrative_pt": 529884,
+        "table_pt": 529854,
+        "explanation_pt": 529822,
+        "faq_pt": 529788,
+        "math_pt": 529759,
+        "commentary_pt": 529742,
+        "discussion_pt": 529655,
+        "tutorial_pt": 529621
+      },
+      "genres": {
+        "wikipedia_rephrase_pt": 4768046
+      },
+      "hosts": {
+        "—": 4768046
+      }
+    }
+  },
+  "dataset_revision": "795a07d1dbe6c80ce91000aef59577b878aff2aa",
+  "created_at": "2026-11-28T16:39:32Z"
+}

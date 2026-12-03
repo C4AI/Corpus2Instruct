@@ -1,0 +1,29 @@
+{
+  "reason": "Installed bytes differing from package RECORD after migration. Preserve collision winner build_backend.py and PyNvVideoCodec binaries. See migration validacao/bytes-*.json.",
+  "files": [
+    {
+      "source": ".venv/lib/python3.12/site-packages/build_backend.py",
+      "stored": ".venv/lib/python3.12/site-packages/build_backend.py",
+      "bytes": 5797,
+      "sha256": "d034bb09167e69d48f61ffbddf3a0f2e4f6b4233e76f295eaa11b38ac535b657"
+    },
+    {
+      "source": ".venv-muse-glimmer/lib/python3.12/site-packages/build_backend.py",
+      "stored": ".venv-muse-glimmer/lib/python3.12/site-packages/build_backend.py",
+      "bytes": 43743,
+      "sha256": "4bcbd8f68ef2ce1d09f0bee8e3c8f6e5f899da8bc228e6477caa0ccda36e6f69"
+    },
+    {
+      "source": ".venv-muse-glimmer/lib/python3.12/site-packages/PyNvVideoCodec/PyNvVideoCodec_121.cpython-312-x86_64-linux-gnu.so",
+      "stored": ".venv-muse-glimmer/lib/python3.12/site-packages/PyNvVideoCodec/PyNvVideoCodec_121.cpython-312-x86_64-linux-gnu.so",
+      "bytes": 2443232,
+      "sha256": "2fb85f8bcd33c13e240ef2a8c6277f4d5a0260b629ecf9a242a04f1403f582a8"
+    },
+    {
+      "source": ".venv-muse-glimmer/lib/python3.12/site-packages/PyNvVideoCodec/PyNvVideoCodec_130.cpython-312-x86_64-linux-gnu.so",
+      "stored": ".venv-muse-glimmer/lib/python3.12/site-packages/PyNvVideoCodec/PyNvVideoCodec_130.cpython-312-x86_64-linux-gnu.so",
+      "bytes": 2459616,
+      "sha256": "14f12a7977c2f681fb01693e41434308bfb5cf0e2c31ed2c29d1176337c86462"
+    }
+  ]
+}

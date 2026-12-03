@@ -1,0 +1,307 @@
+{
+  "format": "corpus2instruct/report-supplement-v1",
+  "date": "2026-12-03",
+  "source_scratchpad": "/tmp/claude-1012/-home-matheuscm-sft-dataset-creator/e19dd852-f9db-4616-aa10-b841267d0770/scratchpad",
+  "reason": "Scratchpad was outside project and absent from main snapshot; preserve exact report inputs and projection coordinates.",
+  "excluded": {
+    "umap-venv": "Recreatable environment; package versions and pyvenv configuration included.",
+    "upstream-probe": "Re-downloadable Hugging Face cache; repository revisions recorded.",
+    ".cache": "Download bookkeeping only.",
+    ".env": "Excluded."
+  },
+  "upstream_revisions": {
+    "br-llm-data/wikipedia_rephrase_pt": {
+      "main": "b483a3205e6370a7e1d93b95faf06b342e23f223"
+    }
+  },
+  "source_files": [
+    {
+      "source_relative_path": "check_tex.py",
+      "archive_path": "report-supplement/scratchpad/check_tex.py",
+      "bytes": 4818,
+      "sha256": "9175329e6a880633b7ff4fcd027b845755a7a393c0b1c40be8e1096dfe2bae3c"
+    },
+    {
+      "source_relative_path": "dl_dataset.py",
+      "archive_path": "report-supplement/scratchpad/dl_dataset.py",
+      "bytes": 679,
+      "sha256": "46ab7df5a34cf59d02261a70a7173cb324ec63175db0a9ab2e9965c58cb33b58"
+    },
+    {
+      "source_relative_path": "download_dataset.log",
+      "archive_path": "report-supplement/scratchpad/download_dataset.log",
+      "bytes": 722,
+      "sha256": "aae2452d09d2ce6cc565a52966bb331501571d25935fbdea49a2eaa8c6860c14"
+    },
+    {
+      "source_relative_path": "download_models.log",
+      "archive_path": "report-supplement/scratchpad/download_models.log",
+      "bytes": 1116,
+      "sha256": "250c5a66a9ac6cc4c3900333e8386fd91ced7696c46958c10ee66e1344409fb4"
+    },
+    {
+      "source_relative_path": "embed_probe.log",
+      "archive_path": "report-supplement/scratchpad/embed_probe.log",
+      "bytes": 15409,
+      "sha256": "d42df2724a93e2ceba09595e6fa6cfcb8bcb57611fab6c3cc733bbfc84d4ab5d"
+    },
+    {
+      "source_relative_path": "embed_probe.py",
+      "archive_path": "report-supplement/scratchpad/embed_probe.py",
+      "bytes": 2070,
+      "sha256": "1be0a59333e3bc3deed104327c8798e52b491550a7ad723e423934ec730defba"
+    },
+    {
+      "source_relative_path": "embed_probe2.log",
+      "archive_path": "report-supplement/scratchpad/embed_probe2.log",
+      "bytes": 13797,
+      "sha256": "fc9b19430915d2787420b93acf77059129f021253174ab7a49abe6f04b2de915"
+    },
+    {
+      "source_relative_path": "embed_probe2.py",
+      "archive_path": "report-supplement/scratchpad/embed_probe2.py",
+      "bytes": 1641,
+      "sha256": "92f7dbb4924ea6af5f2e466e07fda39e9e74938be1892f817aab85353d87486d"
+    },
+    {
+      "source_relative_path": "embedding-map/index.html",
+      "archive_path": "report-supplement/scratchpad/embedding-map/index.html",
+      "bytes": 19235,
+      "sha256": "6ddc39719fc810369e58e430f8390cc1c91a6c5980c3a3d8dd446d66632cb82e"
+    },
+    {
+      "source_relative_path": "embedding-map/macro_examples.json",
+      "archive_path": "report-supplement/scratchpad/embedding-map/macro_examples.json",
+      "bytes": 21638,
+      "sha256": "d05f387a12d44581cb20093af0693a7a014be8fe20c072e30acf6a27f8c8c009"
+    },
+    {
+      "source_relative_path": "embedding-map/macros.csv",
+      "archive_path": "report-supplement/scratchpad/embedding-map/macros.csv",
+      "bytes": 503,
+      "sha256": "cb42982601b3ff035a5e0b4789327b00d6c4a58cbc5a577c58e6833c67c0e71a"
+    },
+    {
+      "source_relative_path": "embedding-map/ops.json",
+      "archive_path": "report-supplement/scratchpad/embedding-map/ops.json",
+      "bytes": 20784,
+      "sha256": "27185ef89433376d7aeeb5ce5203def8ba019e03a046e6bcd07c9c6624a8d41b"
+    },
+    {
+      "source_relative_path": "embedding-map/points.csv",
+      "archive_path": "report-supplement/scratchpad/embedding-map/points.csv",
+      "bytes": 4900621,
+      "sha256": "a7ee94fe69f27d9b73be6efc7fec99aa806a359e86162c7fd0c992b303d8e530"
+    },
+    {
+      "source_relative_path": "embedding-map/points.json",
+      "archive_path": "report-supplement/scratchpad/embedding-map/points.json",
+      "bytes": 7522774,
+      "sha256": "823ca1c1bb672bb8b0907a6674956e2a8b13dd25dc150250b70fdd22841009b8"
+    },
+    {
+      "source_relative_path": "embedding_map.py",
+      "archive_path": "report-supplement/scratchpad/embedding_map.py",
+      "bytes": 6092,
+      "sha256": "9b35ebac8f6cf56fac48a151ea16ad44d149d1715057dfca2d5df9a2f4f62fad"
+    },
+    {
+      "source_relative_path": "fix_report.py",
+      "archive_path": "report-supplement/scratchpad/fix_report.py",
+      "bytes": 20167,
+      "sha256": "438f5967689fa715a8d47e6809a40754db2326450291fdd0fc7a6d686fa024c8"
+    },
+    {
+      "source_relative_path": "format_probe.json",
+      "archive_path": "report-supplement/scratchpad/format_probe.json",
+      "bytes": 3694,
+      "sha256": "2962202d1c862679b496d40dfd1b1c9ed5c4dbe4fcf58225379da45e3f9b5fb0"
+    },
+    {
+      "source_relative_path": "format_probe.log",
+      "archive_path": "report-supplement/scratchpad/format_probe.log",
+      "bytes": 24515,
+      "sha256": "9a631728fedc02bccbdf7a7cb3a2063ef2a491f3645f0f5dbd0aee78b3252d4a"
+    },
+    {
+      "source_relative_path": "format_probe.py",
+      "archive_path": "report-supplement/scratchpad/format_probe.py",
+      "bytes": 4418,
+      "sha256": "183ff109be3b51a3de9ab19505aa3ffb61c2267b9a32359f580a4a04416de4db"
+    },
+    {
+      "source_relative_path": "hfprobe/README.md",
+      "archive_path": "report-supplement/scratchpad/hfprobe/README.md",
+      "bytes": 783,
+      "sha256": "12c30d100854cb2465b6aba2f2ce324717d1c1fafe6d8bad841ba2e7d4d34a0f"
+    },
+    {
+      "source_relative_path": "inspect_predictions.py",
+      "archive_path": "report-supplement/scratchpad/inspect_predictions.py",
+      "bytes": 2655,
+      "sha256": "fc6fcdfd4f259c9da0a8c4bdcb507f7df08e4fcdd5af15084a011f069b3cd88a"
+    },
+    {
+      "source_relative_path": "inspect_topics.py",
+      "archive_path": "report-supplement/scratchpad/inspect_topics.py",
+      "bytes": 3233,
+      "sha256": "345cd28a3517c89be79471ac17975b1ecd317e1bb8e9daf420a7aeff376dd5a4"
+    },
+    {
+      "source_relative_path": "muse_backend_probe.log",
+      "archive_path": "report-supplement/scratchpad/muse_backend_probe.log",
+      "bytes": 31272,
+      "sha256": "42ce68b3edbacac42614da78fb68a78cf2a12a6859b6300b5dc5709e5a932d20"
+    },
+    {
+      "source_relative_path": "muse_backend_probe.py",
+      "archive_path": "report-supplement/scratchpad/muse_backend_probe.py",
+      "bytes": 2940,
+      "sha256": "8dcc545993c9fff0e9b61ad2f94256d7e0c085c10e50211f3d0d9c03f3b6410f"
+    },
+    {
+      "source_relative_path": "muse_v2_smoke.log",
+      "archive_path": "report-supplement/scratchpad/muse_v2_smoke.log",
+      "bytes": 31699,
+      "sha256": "f2249bb62613929621228048fa74f42282c4f8c2544297a3551b3eb5467ad747"
+    },
+    {
+      "source_relative_path": "muse_v2_smoke.py",
+      "archive_path": "report-supplement/scratchpad/muse_v2_smoke.py",
+      "bytes": 2954,
+      "sha256": "2a0aa5d5cfb586eab1116fe39f350dcf92272e6931fe3ac3a016863c67db371c"
+    },
+    {
+      "source_relative_path": "nccl_probe.py",
+      "archive_path": "report-supplement/scratchpad/nccl_probe.py",
+      "bytes": 750,
+      "sha256": "280919cd7e743b975c761fa04bd34ea46204f9fbd84cd8646c5c294ebf6acb48"
+    },
+    {
+      "source_relative_path": "neighbour_arrays.npz",
+      "archive_path": "report-supplement/scratchpad/neighbour_arrays.npz",
+      "bytes": 880705,
+      "sha256": "4023b01e3ebd1cb5474a9c9c3265200451723152b53885d7a0a6d98a99e3dd0b"
+    },
+    {
+      "source_relative_path": "neighbour_arrays.py",
+      "archive_path": "report-supplement/scratchpad/neighbour_arrays.py",
+      "bytes": 4249,
+      "sha256": "7b19a809aaff79e60fa91ed30324abbab0efb784c277ddc6fdba3a6a401cee4e"
+    },
+    {
+      "source_relative_path": "neighbour_similarity.py",
+      "archive_path": "report-supplement/scratchpad/neighbour_similarity.py",
+      "bytes": 3779,
+      "sha256": "8285b742766e04e48b4550997bea85835f62c5fe78749347b26d737f9f5ce05e"
+    },
+    {
+      "source_relative_path": "pytest.log",
+      "archive_path": "report-supplement/scratchpad/pytest.log",
+      "bytes": 160,
+      "sha256": "1e4ea318dc8d7d919a3ee028c8a7470cec31c209a53ca3565d057d410fd546ea"
+    },
+    {
+      "source_relative_path": "pytest2.log",
+      "archive_path": "report-supplement/scratchpad/pytest2.log",
+      "bytes": 167,
+      "sha256": "651ea516f42572a17c3b15dd2a2780a467aacd35ddc8cf1a6fff6ccda2d7652d"
+    },
+    {
+      "source_relative_path": "pytest3.log",
+      "archive_path": "report-supplement/scratchpad/pytest3.log",
+      "bytes": 167,
+      "sha256": "651ea516f42572a17c3b15dd2a2780a467aacd35ddc8cf1a6fff6ccda2d7652d"
+    },
+    {
+      "source_relative_path": "pytest4.log",
+      "archive_path": "report-supplement/scratchpad/pytest4.log",
+      "bytes": 1880,
+      "sha256": "1d847d2fae3301ae54756aa455f554cd5fafa656a8eb9e482655e1a68823db6f"
+    },
+    {
+      "source_relative_path": "pytest5.log",
+      "archive_path": "report-supplement/scratchpad/pytest5.log",
+      "bytes": 167,
+      "sha256": "651ea516f42572a17c3b15dd2a2780a467aacd35ddc8cf1a6fff6ccda2d7652d"
+    },
+    {
+      "source_relative_path": "pytest6.log",
+      "archive_path": "report-supplement/scratchpad/pytest6.log",
+      "bytes": 167,
+      "sha256": "1fc50f62eefb57fb7098e261195b580d254fb6c5121d21b14e06a1517c77813b"
+    },
+    {
+      "source_relative_path": "report_data.json",
+      "archive_path": "report-supplement/scratchpad/report_data.json",
+      "bytes": 135349,
+      "sha256": "a0d8bf97d1c293a9aa20513eef924c817484cdca5e0d66e6ad7dfe1e53a74f9b"
+    },
+    {
+      "source_relative_path": "report_data.py",
+      "archive_path": "report-supplement/scratchpad/report_data.py",
+      "bytes": 7842,
+      "sha256": "92860aba2e898d7b9fafd87159f1b160a6dcf2973eb7aebd14e96d53b68dbb3b"
+    },
+    {
+      "source_relative_path": "report_figures.py",
+      "archive_path": "report-supplement/scratchpad/report_figures.py",
+      "bytes": 19083,
+      "sha256": "8e8bc50402f1ede3d8e89de2a2a17b5aea8ea293cc2604b74141c86407568a91"
+    },
+    {
+      "source_relative_path": "smoke_gpu.py",
+      "archive_path": "report-supplement/scratchpad/smoke_gpu.py",
+      "bytes": 1767,
+      "sha256": "7b55ae9bea833b5a1941f470e04198dc04cecab0f7c85267ea163229fe3889d8"
+    },
+    {
+      "source_relative_path": "smoke_qwen8b.log",
+      "archive_path": "report-supplement/scratchpad/smoke_qwen8b.log",
+      "bytes": 6682,
+      "sha256": "a44cb9e9be6d59dda01a07c2eadde3b211092d199c5ae4bb6c95d0c22246d757"
+    }
+  ],
+  "source_files_count": 41,
+  "source_bytes": 13723143,
+  "archive": {
+    "path": "report-supplement.tar.zst",
+    "bytes": 4332981,
+    "sha256": "6955b8f6afa4231c11d692342dff95cf3abf46f87f8f8b3638a2e500f9f90610",
+    "compression": "tar+zstd",
+    "layout": "report-supplement/ (relative path)"
+  },
+  "private_repo_id": "costadev00/corpus2instruct-cluster-backup-2026-12-03",
+  "publication_status": "published_and_verified",
+  "validation": {
+    "source_payload_hashes_checked": 41,
+    "env_members": 0,
+    "projection_points_csv_rows": 40000,
+    "neighbour_arrays_shapes": {
+      "original_to_article": [
+        100000
+      ],
+      "carolina_wp_to_wiki": [
+        100000
+      ],
+      "carolina_other_to_wiki": [
+        100000
+      ],
+      "article_to_article": [
+        100000
+      ],
+      "original_to_original": [
+        100000
+      ]
+    },
+    "archive_sha256_checked": true
+  },
+  "remote": {
+    "repo_id": "costadev00/corpus2instruct-cluster-backup-2026-12-03",
+    "revision": "36adce322c23e171219761a28865922797629605",
+    "path": "report-supplement.tar.zst",
+    "private": true,
+    "bytes": 4332981,
+    "sha256": "6955b8f6afa4231c11d692342dff95cf3abf46f87f8f8b3638a2e500f9f90610"
+  }
+}

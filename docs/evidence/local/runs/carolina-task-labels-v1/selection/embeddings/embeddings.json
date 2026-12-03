@@ -1,0 +1,11 @@
+{
+  "model": "Qwen/Qwen3-Embedding-0.6B",
+  "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+  "max_tokens": 512,
+  "backend": "vllm",
+  "representatives": 1697638,
+  "chunks": 43,
+  "calibration_pairs": 5000,
+  "dimension": 1024,
+  "created_at": "2026-11-28T18:29:52Z"
+}
