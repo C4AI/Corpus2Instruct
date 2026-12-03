@@ -1,45 +1,21 @@
 # Corpus2Instruct
 
-Construção de datasets base em português: seleção por diversidade,
-classificação de tarefas e geração rastreável de SFT.
+Framework para construir datasets de SFT em português a partir de corpora:
+seleção de documentos por diversidade, classificação das tarefas aplicáveis a
+cada documento e geração rastreável de pares instrução–resposta.
 
 ```mermaid
 flowchart LR
-    A[Corpus de origem] --> B[Famílias, temas e quase duplicatas]
-    B --> C[Pool: 600 mil documentos]
-    C --> D[Muse FP8 + revisão Gemma]
-    D --> E[Documentos com tarefas v2 no HF]
-    P[Piloto de classificadores v1] --> D
-    P -. Experimento posterior .-> F[BERTimbau v1]
-    E -. Etapa posterior .-> G[Geração de instruções SFT]
+    A[Corpus de origem] --> B[Seleção: famílias, temas e quase duplicatas]
+    B --> C[Pool ordenado de documentos]
+    C --> D[Classificação das tarefas aplicáveis]
+    D --> E[Geração por par documento–tarefa]
+    E --> F[Validação e exports SFT]
 ```
 
-**Construção concluída em 03/12/2026:** o
-[cutia-sft-base-pool-v1](https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1)
-contém dois splits rotulados de 300 mil documentos, com **11.771.839 pares
-possíveis** (5.863.803 em `train`). Os rótulos publicados foram produzidos por
-**Muse FP8 + Gemma**, sem validação humana. A geração SFT completa ainda depende
-da escolha do gerador. **BERTimbau foi avaliado depois, somente como experimento
-v1**; não produziu nem certifica os rótulos v2 publicados.
+## Instalar
 
-## Escrever o relatório
-
-| Leitura | Conteúdo |
-|---|---|
-| **[Comece pelo roteiro](docs/relatorio-classificador-dataset.md)** | Estrutura, resultados, limites e fonte primária de cada seção |
-| [Seleção e agrupamento](docs/separacao-dataset-base.md) | Famílias, embeddings, temas, cotas e comparação com amostra aleatória |
-| [Formatos do classificador](docs/formatos-resposta-rotulador.md) | `mask`, `ids`, `named`, referência e decisão do piloto |
-| [Experimento BERTimbau](docs/bertimbau-teste.md) | Método, métricas por tarefa, comparação e limitações |
-| [Inventário de evidências](docs/evidence/README.md) | Manifestos, hashes, fontes preservadas e backup privado |
-| [Retomada em outra máquina](docs/retomada.md) | Instalação, recuperação dos estados e caminhos |
-
-O roteiro e as evidências pequenas bastam para escrever; os bancos completos
-ficam no backup privado. O [LaTeX](report.tex) é um rascunho histórico, anterior
-à conclusão da rotulagem e ao teste BERTimbau.
-
-## Clonar e preparar
-
-Python 3.11+ (recomendado: 3.12); acesso ao repositório privado no GitHub.
+Python 3.11+ (recomendado: 3.12).
 
 ```bash
 git clone https://github.com/C4AI/Corpus2Instruct.git
@@ -48,11 +24,19 @@ python3 tools/bootstrap.py
 .venv/bin/corpus2instruct --help
 ```
 
-Restaure sua `.env` salva na raiz para operações autenticadas. O bootstrap
-instala os três comandos em CPU; modelos e inferência GPU são opcionais.
-Verificação: `python3 tools/bootstrap.py --test`.
-Próximas etapas: [geração CutIA](docs/geracao-cutia.md),
-[tarefas e contratos](docs/assigned-pairs.md), [rotulagem Muse](docs/rotulagem-muse.md).
+O bootstrap instala os três comandos (gerador, rotulador e reconstrutor) em
+CPU; modelos e inferência em GPU são opcionais. Para operações autenticadas no
+Hugging Face ou em APIs, crie uma `.env` na raiz a partir de
+[.env.example](.env.example). Verificação: `python3 tools/bootstrap.py --test`.
+
+## Usar
+
+| Etapa | Guia |
+|---|---|
+| Executar e configurar o gerador | [Execução](docs/running.md) · [Arquitetura](docs/architecture.md) |
+| Selecionar o pool e classificar tarefas | [Rotulador](tools/dataset_task_labeler/README.md) · [Rotulagem com Muse](docs/rotulagem-muse.md) |
+| Gerar SFT a partir de documentos rotulados | [Geração](docs/geracao-cutia.md) · [Tarefas e contratos](docs/assigned-pairs.md) |
+| Retomar runs em outra máquina | [Retomada](docs/retomada.md) · [Migração 0.4.0](docs/migracao-corpus2instruct.md) |
 
 ## Citação e licença
 
