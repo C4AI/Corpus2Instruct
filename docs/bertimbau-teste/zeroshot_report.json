@@ -1,0 +1,169 @@
+{
+ "model": ".cache/sft-dataset-creator/models/models--Qwen--Qwen3-Embedding-0.6B/snapshots/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+ "instruction": "Given a criterion describing what a document must contain for a task, retrieve documents that satisfy the criterion",
+ "document_max_tokens": 8192,
+ "test": {
+  "conservative_macro_precision": 0.9100964343807427,
+  "conservative_macro_recall": 0.9596550467331404,
+  "coverage": 1.0,
+  "discriminative_precision": 0.7502678732798412,
+  "discriminative_recall": 0.9069008750717317,
+  "mean_tasks_marked": 23.40487804878049,
+  "per_task": {
+   "definition": {
+    "precision": 1.0,
+    "recall": 0.9560975609756097,
+    "auc": null
+   },
+   "closed_qa": {
+    "precision": 1.0,
+    "recall": 0.9853658536585366,
+    "auc": null
+   },
+   "summarization": {
+    "precision": 1.0,
+    "recall": 0.9951219512195122,
+    "auc": null
+   },
+   "information_extraction": {
+    "precision": 1.0,
+    "recall": 0.9902439024390244,
+    "auc": null
+   },
+   "comparison": {
+    "precision": 1.0,
+    "recall": 0.9951219512195122,
+    "auc": null
+   },
+   "classification": {
+    "precision": 1.0,
+    "recall": 0.9902439024390244,
+    "auc": null
+   },
+   "timeline": {
+    "precision": 0.6385542168674698,
+    "recall": 0.9814814814814815,
+    "auc": 0.8182512409316534
+   },
+   "rewrite": {
+    "precision": 1.0,
+    "recall": 0.9951219512195122,
+    "auc": null
+   },
+   "concept_explanation": {
+    "precision": 0.925,
+    "recall": 0.9736842105263158,
+    "auc": 0.6480701754385965
+   },
+   "structured_extraction": {
+    "precision": 1.0,
+    "recall": 0.9951219512195122,
+    "auc": null
+   },
+   "fact_checking": {
+    "precision": 1.0,
+    "recall": 0.9902439024390244,
+    "auc": null
+   },
+   "taxonomy": {
+    "precision": 0.8743718592964824,
+    "recall": 0.9666666666666667,
+    "auc": 0.5111111111111111
+   },
+   "short_answer": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "auc": null
+   },
+   "didactic_explanation": {
+    "precision": 0.9458128078817734,
+    "recall": 0.9896907216494846,
+    "auc": 0.5946579194001874
+   },
+   "reasoning": {
+    "precision": 1.0,
+    "recall": 0.9804878048780488,
+    "auc": null
+   },
+   "multiple_choice_exact": {
+    "precision": 0.8917525773195877,
+    "recall": 0.9611111111111111,
+    "auc": 0.6286666666666667
+   },
+   "binary_qa_exact": {
+    "precision": 1.0,
+    "recall": 0.9902439024390244,
+    "auc": null
+   },
+   "textual_entailment": {
+    "precision": 1.0,
+    "recall": 0.9902439024390244,
+    "auc": null
+   },
+   "semantic_similarity": {
+    "precision": 1.0,
+    "recall": 0.9902439024390244,
+    "auc": null
+   },
+   "extractive_qa": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "auc": null
+   },
+   "causal_multiple_choice": {
+    "precision": 0.7853658536585366,
+    "recall": 1.0,
+    "auc": 0.6112365894974591
+   },
+   "brazilian_cultural_choice": {
+    "precision": 0.6538461538461539,
+    "recall": 0.4473684210526316,
+    "auc": 0.8566025843050741
+   },
+   "fact_verification_exact": {
+    "precision": 1.0,
+    "recall": 0.9853658536585366,
+    "auc": null
+   },
+   "sentiment_exact": {
+    "precision": 0.6274509803921569,
+    "recall": 1.0,
+    "auc": 0.5503246753246753
+   },
+   "intent_classification": {
+    "precision": 0.41025641025641024,
+    "recall": 0.8421052631578947,
+    "auc": 0.6740106079151367
+   }
+  }
+ },
+ "auc_mean_all": 0.6547701745100621,
+ "auc_mean_discriminative": 0.6547701745100621,
+ "thresholds": {
+  "definition": 0.08054112643003464,
+  "closed_qa": 0.1436711698770523,
+  "summarization": 0.10737793892621994,
+  "information_extraction": 0.07119006663560867,
+  "comparison": 0.05334404483437538,
+  "classification": 0.027905110269784927,
+  "timeline": 0.18222850561141968,
+  "rewrite": 0.08096583932638168,
+  "concept_explanation": 0.07411238551139832,
+  "structured_extraction": 0.06854462623596191,
+  "fact_checking": 0.0889410525560379,
+  "taxonomy": 0.07342368364334106,
+  "short_answer": 0.017884021624922752,
+  "didactic_explanation": 0.0596747100353241,
+  "reasoning": 0.11286789178848267,
+  "multiple_choice_exact": 0.131005197763443,
+  "binary_qa_exact": 0.12158100306987762,
+  "textual_entailment": 0.07165481150150299,
+  "semantic_similarity": 0.0749797448515892,
+  "extractive_qa": 0.08181457221508026,
+  "causal_multiple_choice": 0.11338924616575241,
+  "brazilian_cultural_choice": 0.3580215573310852,
+  "fact_verification_exact": 0.0887381061911583,
+  "sentiment_exact": 0.04931850731372833,
+  "intent_classification": 0.1606193333864212
+ }
+}

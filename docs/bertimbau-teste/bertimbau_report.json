@@ -1,0 +1,1043 @@
+{
+ "model": "/tmp/claude-1012/s/694244402430/scratchpad/bert/hf/models--neuralmind--bert-base-portuguese-cased/snapshots/94d69c95f98f7d5b2a8700c420230ae10def0baa",
+ "max_len": 512,
+ "epochs": 3,
+ "batch": 16,
+ "lr": 5e-05,
+ "seed": 20261203,
+ "train_documents": 9733,
+ "heldout_documents": 512,
+ "teacher": "muse-glimmer-30b-fp8/named (v1, pilot bench+warmup, reference docs excluded)",
+ "train_seconds": 347.2,
+ "inference_docs_per_second_one_gpu": 319.6,
+ "reference_inference_seconds": 1.4,
+ "agreement_with_muse_heldout": {
+  "definition": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "closed_qa": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "summarization": {
+   "teacher_rate": 0.998046875,
+   "student_rate": 1.0,
+   "precision_vs_muse": 0.998046875,
+   "recall_vs_muse": 1.0,
+   "accuracy": 0.998046875
+  },
+  "information_extraction": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "comparison": {
+   "teacher_rate": 0.634765625,
+   "student_rate": 0.6484375,
+   "precision_vs_muse": 0.8373493975903614,
+   "recall_vs_muse": 0.8553846153846154,
+   "accuracy": 0.802734375
+  },
+  "classification": {
+   "teacher_rate": 0.96875,
+   "student_rate": 0.986328125,
+   "precision_vs_muse": 0.9742574257425742,
+   "recall_vs_muse": 0.9919354838709677,
+   "accuracy": 0.966796875
+  },
+  "timeline": {
+   "teacher_rate": 0.482421875,
+   "student_rate": 0.517578125,
+   "precision_vs_muse": 0.8830188679245283,
+   "recall_vs_muse": 0.9473684210526315,
+   "accuracy": 0.9140625
+  },
+  "rewrite": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "concept_explanation": {
+   "teacher_rate": 0.826171875,
+   "student_rate": 0.81640625,
+   "precision_vs_muse": 0.9497607655502392,
+   "recall_vs_muse": 0.9385342789598109,
+   "accuracy": 0.908203125
+  },
+  "structured_extraction": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "fact_checking": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "taxonomy": {
+   "teacher_rate": 0.802734375,
+   "student_rate": 0.828125,
+   "precision_vs_muse": 0.9221698113207547,
+   "recall_vs_muse": 0.9513381995133819,
+   "accuracy": 0.896484375
+  },
+  "short_answer": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "didactic_explanation": {
+   "teacher_rate": 0.873046875,
+   "student_rate": 0.87890625,
+   "precision_vs_muse": 0.9555555555555556,
+   "recall_vs_muse": 0.9619686800894854,
+   "accuracy": 0.927734375
+  },
+  "reasoning": {
+   "teacher_rate": 0.951171875,
+   "student_rate": 0.962890625,
+   "precision_vs_muse": 0.9797160243407708,
+   "recall_vs_muse": 0.9917864476386037,
+   "accuracy": 0.97265625
+  },
+  "multiple_choice_exact": {
+   "teacher_rate": 0.666015625,
+   "student_rate": 0.669921875,
+   "precision_vs_muse": 0.8979591836734694,
+   "recall_vs_muse": 0.9032258064516129,
+   "accuracy": 0.8671875
+  },
+  "binary_qa_exact": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "textual_entailment": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "semantic_similarity": {
+   "teacher_rate": 0.99609375,
+   "student_rate": 1.0,
+   "precision_vs_muse": 0.99609375,
+   "recall_vs_muse": 1.0,
+   "accuracy": 0.99609375
+  },
+  "extractive_qa": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "causal_multiple_choice": {
+   "teacher_rate": 0.564453125,
+   "student_rate": 0.55859375,
+   "precision_vs_muse": 0.8986013986013986,
+   "recall_vs_muse": 0.889273356401384,
+   "accuracy": 0.880859375
+  },
+  "brazilian_cultural_choice": {
+   "teacher_rate": 0.1796875,
+   "student_rate": 0.17578125,
+   "precision_vs_muse": 0.9444444444444444,
+   "recall_vs_muse": 0.9239130434782609,
+   "accuracy": 0.9765625
+  },
+  "fact_verification_exact": {
+   "teacher_rate": 1.0,
+   "student_rate": 1.0,
+   "precision_vs_muse": 1.0,
+   "recall_vs_muse": 1.0,
+   "accuracy": 1.0
+  },
+  "sentiment_exact": {
+   "teacher_rate": 0.203125,
+   "student_rate": 0.171875,
+   "precision_vs_muse": 0.8636363636363636,
+   "recall_vs_muse": 0.7307692307692307,
+   "accuracy": 0.921875
+  },
+  "intent_classification": {
+   "teacher_rate": 0.41015625,
+   "student_rate": 0.384765625,
+   "precision_vs_muse": 0.7868020304568528,
+   "recall_vs_muse": 0.7380952380952381,
+   "accuracy": 0.810546875
+  }
+ },
+ "results": {
+  "bertimbau_t0.5": {
+   "calibration": {
+    "conservative_macro_precision": 0.9560562678706033,
+    "conservative_macro_recall": 0.9147686804689314,
+    "macro_precision": 0.9565004334359637,
+    "macro_recall": 0.9149588499344632,
+    "coverage": 0.9994146341463415,
+    "discriminative_conservative_precision": 0.8801020990985595,
+    "discriminative_conservative_recall": 0.799878228772886,
+    "per_task": {
+     "definition": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "closed_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "summarization": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "information_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "comparison": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.7438423645320197,
+      "support": 203
+     },
+     "classification": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "timeline": {
+      "conservative_precision": 0.7185185185185186,
+      "conservative_recall": 0.9509803921568627,
+      "support": 102
+     },
+     "rewrite": {
+      "conservative_precision": 0.9902439024390244,
+      "conservative_recall": 1.0,
+      "support": 203
+     },
+     "concept_explanation": {
+      "conservative_precision": 0.9939759036144579,
+      "conservative_recall": 0.8461538461538461,
+      "support": 195
+     },
+     "structured_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "fact_checking": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "taxonomy": {
+      "conservative_precision": 0.9619565217391305,
+      "conservative_recall": 0.9414893617021277,
+      "support": 188
+     },
+     "short_answer": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "didactic_explanation": {
+      "conservative_precision": 0.9882352941176471,
+      "conservative_recall": 0.865979381443299,
+      "support": 194
+     },
+     "reasoning": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9264705882352942,
+      "support": 204
+     },
+     "multiple_choice_exact": {
+      "conservative_precision": 0.9814814814814815,
+      "conservative_recall": 0.8688524590163934,
+      "support": 183
+     },
+     "binary_qa_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "textual_entailment": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "semantic_similarity": {
+      "conservative_precision": 0.9902439024390244,
+      "conservative_recall": 1.0,
+      "support": 203
+     },
+     "extractive_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "causal_multiple_choice": {
+      "conservative_precision": 0.9763779527559056,
+      "conservative_recall": 0.7654320987654321,
+      "support": 161
+     },
+     "brazilian_cultural_choice": {
+      "conservative_precision": 0.7551020408163265,
+      "conservative_recall": 0.8809523809523809,
+      "support": 42
+     },
+     "fact_verification_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "sentiment_exact": {
+      "conservative_precision": 0.9782608695652174,
+      "conservative_recall": 0.3358208955223881,
+      "support": 134
+     },
+     "intent_classification": {
+      "conservative_precision": 0.5670103092783505,
+      "conservative_recall": 0.7432432432432432,
+      "support": 74
+     }
+    }
+   },
+   "test": {
+    "conservative_macro_precision": 0.9585573823436887,
+    "conservative_macro_recall": 0.9051748460673759,
+    "macro_precision": 0.9585573823436887,
+    "macro_recall": 0.9051748460673759,
+    "coverage": 1.0,
+    "discriminative_conservative_precision": 0.8848816176213575,
+    "discriminative_conservative_recall": 0.7767051957156103,
+    "per_task": {
+     "definition": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "closed_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "summarization": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "information_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "comparison": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.697560975609756,
+      "support": 205
+     },
+     "classification": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "timeline": {
+      "conservative_precision": 0.7851851851851852,
+      "conservative_recall": 0.9814814814814815,
+      "support": 108
+     },
+     "rewrite": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "concept_explanation": {
+      "conservative_precision": 0.9759036144578314,
+      "conservative_recall": 0.8526315789473684,
+      "support": 190
+     },
+     "structured_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "fact_checking": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "taxonomy": {
+      "conservative_precision": 0.953757225433526,
+      "conservative_recall": 0.9166666666666666,
+      "support": 180
+     },
+     "short_answer": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "didactic_explanation": {
+      "conservative_precision": 0.9885057471264368,
+      "conservative_recall": 0.8865979381443299,
+      "support": 194
+     },
+     "reasoning": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9463414634146341,
+      "support": 205
+     },
+     "multiple_choice_exact": {
+      "conservative_precision": 0.961038961038961,
+      "conservative_recall": 0.8222222222222222,
+      "support": 180
+     },
+     "binary_qa_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "textual_entailment": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "semantic_similarity": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "extractive_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "causal_multiple_choice": {
+      "conservative_precision": 0.9758064516129032,
+      "conservative_recall": 0.7515527950310559,
+      "support": 161
+     },
+     "brazilian_cultural_choice": {
+      "conservative_precision": 0.7555555555555555,
+      "conservative_recall": 0.8947368421052632,
+      "support": 38
+     },
+     "fact_verification_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "sentiment_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.2265625,
+      "support": 128
+     },
+     "intent_classification": {
+      "conservative_precision": 0.5681818181818182,
+      "conservative_recall": 0.6578947368421053,
+      "support": 76
+     }
+    }
+   }
+  },
+  "bertimbau_calibrated": {
+   "calibration": {
+    "conservative_macro_precision": 0.9539975470821987,
+    "conservative_macro_recall": 0.9668903023095287,
+    "macro_precision": 0.9546357749642452,
+    "macro_recall": 0.9668903023095287,
+    "coverage": 0.9994146341463415,
+    "discriminative_conservative_precision": 0.8738804384193171,
+    "discriminative_conservative_recall": 0.9140494166507158,
+    "per_task": {
+     "definition": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "closed_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "summarization": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "information_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "comparison": {
+      "conservative_precision": 0.9948186528497409,
+      "conservative_recall": 0.9458128078817734,
+      "support": 203
+     },
+     "classification": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "timeline": {
+      "conservative_precision": 0.8108108108108109,
+      "conservative_recall": 0.8823529411764706,
+      "support": 102
+     },
+     "rewrite": {
+      "conservative_precision": 0.9950980392156863,
+      "conservative_recall": 1.0,
+      "support": 203
+     },
+     "concept_explanation": {
+      "conservative_precision": 0.9689119170984456,
+      "conservative_recall": 0.958974358974359,
+      "support": 195
+     },
+     "structured_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "fact_checking": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "taxonomy": {
+      "conservative_precision": 0.9393939393939394,
+      "conservative_recall": 0.9893617021276596,
+      "support": 188
+     },
+     "short_answer": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "didactic_explanation": {
+      "conservative_precision": 0.9642857142857143,
+      "conservative_recall": 0.9742268041237113,
+      "support": 194
+     },
+     "reasoning": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 204
+     },
+     "multiple_choice_exact": {
+      "conservative_precision": 0.9378238341968912,
+      "conservative_recall": 0.9890710382513661,
+      "support": 183
+     },
+     "binary_qa_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "textual_entailment": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "semantic_similarity": {
+      "conservative_precision": 0.9950980392156863,
+      "conservative_recall": 1.0,
+      "support": 203
+     },
+     "extractive_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "causal_multiple_choice": {
+      "conservative_precision": 0.9612903225806452,
+      "conservative_recall": 0.9254658385093167,
+      "support": 161
+     },
+     "brazilian_cultural_choice": {
+      "conservative_precision": 0.8333333333333334,
+      "conservative_recall": 0.8333333333333334,
+      "support": 42
+     },
+     "fact_verification_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "sentiment_exact": {
+      "conservative_precision": 0.875,
+      "conservative_recall": 0.835820895522388,
+      "support": 134
+     },
+     "intent_classification": {
+      "conservative_precision": 0.5740740740740741,
+      "conservative_recall": 0.8378378378378378,
+      "support": 74
+     }
+    }
+   },
+   "test": {
+    "conservative_macro_precision": 0.9491528507829564,
+    "conservative_macro_recall": 0.960776965392455,
+    "macro_precision": 0.9491528507829564,
+    "macro_recall": 0.960776965392455,
+    "coverage": 1.0,
+    "discriminative_conservative_precision": 0.8587579188415456,
+    "discriminative_conservative_recall": 0.8975511911308032,
+    "per_task": {
+     "definition": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "closed_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "summarization": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "information_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "comparison": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9463414634146341,
+      "support": 205
+     },
+     "classification": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "timeline": {
+      "conservative_precision": 0.8559322033898306,
+      "conservative_recall": 0.9351851851851852,
+      "support": 108
+     },
+     "rewrite": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "concept_explanation": {
+      "conservative_precision": 0.9591836734693877,
+      "conservative_recall": 0.9894736842105263,
+      "support": 190
+     },
+     "structured_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "fact_checking": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "taxonomy": {
+      "conservative_precision": 0.9166666666666666,
+      "conservative_recall": 0.9777777777777777,
+      "support": 180
+     },
+     "short_answer": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "didactic_explanation": {
+      "conservative_precision": 0.9796954314720813,
+      "conservative_recall": 0.9948453608247423,
+      "support": 194
+     },
+     "reasoning": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "multiple_choice_exact": {
+      "conservative_precision": 0.9239130434782609,
+      "conservative_recall": 0.9444444444444444,
+      "support": 180
+     },
+     "binary_qa_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "textual_entailment": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "semantic_similarity": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "extractive_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "causal_multiple_choice": {
+      "conservative_precision": 0.9363057324840764,
+      "conservative_recall": 0.9130434782608695,
+      "support": 161
+     },
+     "brazilian_cultural_choice": {
+      "conservative_precision": 0.7804878048780488,
+      "conservative_recall": 0.8421052631578947,
+      "support": 38
+     },
+     "fact_verification_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 1.0,
+      "support": 205
+     },
+     "sentiment_exact": {
+      "conservative_precision": 0.8292682926829268,
+      "conservative_recall": 0.796875,
+      "support": 128
+     },
+     "intent_classification": {
+      "conservative_precision": 0.5473684210526316,
+      "conservative_recall": 0.6842105263157895,
+      "support": 76
+     }
+    }
+   },
+   "thresholds": {
+    "definition": 0.05,
+    "closed_qa": 0.05,
+    "summarization": 0.05,
+    "information_extraction": 0.05,
+    "comparison": 0.05,
+    "classification": 0.05,
+    "timeline": 0.85,
+    "rewrite": 0.95,
+    "concept_explanation": 0.05,
+    "structured_extraction": 0.05,
+    "fact_checking": 0.05,
+    "taxonomy": 0.15,
+    "short_answer": 0.05,
+    "didactic_explanation": 0.05,
+    "reasoning": 0.1,
+    "multiple_choice_exact": 0.05,
+    "binary_qa_exact": 0.05,
+    "textual_entailment": 0.05,
+    "semantic_similarity": 0.75,
+    "extractive_qa": 0.05,
+    "causal_multiple_choice": 0.15,
+    "brazilian_cultural_choice": 0.7999999999999999,
+    "fact_verification_exact": 0.05,
+    "sentiment_exact": 0.05,
+    "intent_classification": 0.44999999999999996
+   }
+  },
+  "muse_rescored": {
+   "calibration": {
+    "conservative_macro_precision": 0.9553803666069041,
+    "conservative_macro_recall": 0.9174805468230208,
+    "macro_precision": 0.9561541559983495,
+    "macro_recall": 0.9174805468230208,
+    "coverage": 0.9994146341463415,
+    "discriminative_conservative_precision": 0.8771458985268032,
+    "discriminative_conservative_recall": 0.8193646144199732,
+    "per_task": {
+     "definition": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "closed_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "summarization": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9853658536585366,
+      "support": 205
+     },
+     "information_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "comparison": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.7487684729064039,
+      "support": 203
+     },
+     "classification": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "timeline": {
+      "conservative_precision": 0.7384615384615385,
+      "conservative_recall": 0.9411764705882353,
+      "support": 102
+     },
+     "rewrite": {
+      "conservative_precision": 0.9901960784313726,
+      "conservative_recall": 0.9950738916256158,
+      "support": 203
+     },
+     "concept_explanation": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.8461538461538461,
+      "support": 195
+     },
+     "structured_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "fact_checking": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "taxonomy": {
+      "conservative_precision": 0.9608938547486033,
+      "conservative_recall": 0.9148936170212766,
+      "support": 188
+     },
+     "short_answer": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "didactic_explanation": {
+      "conservative_precision": 0.9881656804733728,
+      "conservative_recall": 0.8608247422680413,
+      "support": 194
+     },
+     "reasoning": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9019607843137255,
+      "support": 204
+     },
+     "multiple_choice_exact": {
+      "conservative_precision": 0.9567901234567902,
+      "conservative_recall": 0.8469945355191257,
+      "support": 183
+     },
+     "binary_qa_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "textual_entailment": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "semantic_similarity": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9852216748768473,
+      "support": 203
+     },
+     "extractive_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "causal_multiple_choice": {
+      "conservative_precision": 0.9919354838709677,
+      "conservative_recall": 0.7639751552795031,
+      "support": 161
+     },
+     "brazilian_cultural_choice": {
+      "conservative_precision": 0.7407407407407407,
+      "conservative_recall": 0.9523809523809523,
+      "support": 42
+     },
+     "fact_verification_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "sentiment_exact": {
+      "conservative_precision": 0.9846153846153847,
+      "conservative_recall": 0.47761194029850745,
+      "support": 134
+     },
+     "intent_classification": {
+      "conservative_precision": 0.5327102803738317,
+      "conservative_recall": 0.7702702702702703,
+      "support": 74
+     }
+    }
+   },
+   "test": {
+    "conservative_macro_precision": 0.9563243024900221,
+    "conservative_macro_recall": 0.9040518776755238,
+    "macro_precision": 0.9563243024900221,
+    "macro_recall": 0.9040518776755238,
+    "coverage": 1.0,
+    "discriminative_conservative_precision": 0.8786786180278393,
+    "discriminative_conservative_recall": 0.7876779799929863,
+    "per_task": {
+     "definition": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "closed_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "summarization": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "information_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "comparison": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.6878048780487804,
+      "support": 205
+     },
+     "classification": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9707317073170731,
+      "support": 205
+     },
+     "timeline": {
+      "conservative_precision": 0.803030303030303,
+      "conservative_recall": 0.9814814814814815,
+      "support": 108
+     },
+     "rewrite": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "concept_explanation": {
+      "conservative_precision": 0.9878048780487805,
+      "conservative_recall": 0.8526315789473684,
+      "support": 190
+     },
+     "structured_extraction": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "fact_checking": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "taxonomy": {
+      "conservative_precision": 0.9520958083832335,
+      "conservative_recall": 0.8833333333333333,
+      "support": 180
+     },
+     "short_answer": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "didactic_explanation": {
+      "conservative_precision": 0.9940828402366864,
+      "conservative_recall": 0.865979381443299,
+      "support": 194
+     },
+     "reasoning": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.926829268292683,
+      "support": 205
+     },
+     "multiple_choice_exact": {
+      "conservative_precision": 0.9545454545454546,
+      "conservative_recall": 0.8166666666666667,
+      "support": 180
+     },
+     "binary_qa_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "textual_entailment": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "semantic_similarity": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9853658536585366,
+      "support": 205
+     },
+     "extractive_qa": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "causal_multiple_choice": {
+      "conservative_precision": 0.9836065573770492,
+      "conservative_recall": 0.7453416149068323,
+      "support": 161
+     },
+     "brazilian_cultural_choice": {
+      "conservative_precision": 0.7446808510638298,
+      "conservative_recall": 0.9210526315789473,
+      "support": 38
+     },
+     "fact_verification_exact": {
+      "conservative_precision": 1.0,
+      "conservative_recall": 0.9951219512195122,
+      "support": 205
+     },
+     "sentiment_exact": {
+      "conservative_precision": 0.9782608695652174,
+      "conservative_recall": 0.3515625,
+      "support": 128
+     },
+     "intent_classification": {
+      "conservative_precision": 0.51,
+      "conservative_recall": 0.6710526315789473,
+      "support": 76
+     }
+    }
+   },
+   "missing_predictions": 2
+  }
+ }
+}

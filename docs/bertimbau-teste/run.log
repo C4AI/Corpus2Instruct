@@ -1,0 +1,44 @@
+train docs 10245 read in 8s
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 88803.76it/s]
+[transformers] [1mBertForSequenceClassification LOAD REPORT[0m from: /tmp/claude-1012/s/694244402430/scratchpad/bert/hf/models--neuralmind--bert-base-portuguese-cased/snapshots/94d69c95f98f7d5b2a8700c420230ae10def0baa
+Key                                        | Status     | 
+-------------------------------------------+------------+-
+cls.predictions.transform.LayerNorm.weight | UNEXPECTED | 
+cls.predictions.transform.dense.bias       | UNEXPECTED | 
+cls.seq_relationship.bias                  | UNEXPECTED | 
+cls.seq_relationship.weight                | UNEXPECTED | 
+cls.predictions.transform.dense.weight     | UNEXPECTED | 
+cls.predictions.bias                       | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.bias   | UNEXPECTED | 
+cls.predictions.decoder.weight             | UNEXPECTED | 
+classifier.bias                            | MISSING    | 
+classifier.weight                          | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+epoch 0 step 0 loss 0.6987 40.1 docs/s
+epoch 0 step 100 loss 0.3104 84.9 docs/s
+epoch 0 step 200 loss 0.2288 85.2 docs/s
+epoch 0 step 300 loss 0.1555 85.1 docs/s
+epoch 0 step 400 loss 0.1738 85.0 docs/s
+epoch 0 step 500 loss 0.1551 84.9 docs/s
+epoch 0 step 600 loss 0.1702 84.7 docs/s
+epoch 1 step 0 loss 0.1073 84.7 docs/s
+epoch 1 step 100 loss 0.1359 84.6 docs/s
+epoch 1 step 200 loss 0.1534 84.5 docs/s
+epoch 1 step 300 loss 0.1260 84.5 docs/s
+epoch 1 step 400 loss 0.1173 84.4 docs/s
+epoch 1 step 500 loss 0.1155 84.3 docs/s
+epoch 1 step 600 loss 0.0932 84.3 docs/s
+epoch 2 step 0 loss 0.0991 84.3 docs/s
+epoch 2 step 100 loss 0.0969 84.3 docs/s
+epoch 2 step 200 loss 0.0924 84.2 docs/s
+epoch 2 step 300 loss 0.0953 84.2 docs/s
+epoch 2 step 400 loss 0.1013 84.2 docs/s
+epoch 2 step 500 loss 0.0834 84.1 docs/s
+epoch 2 step 600 loss 0.0845 84.1 docs/s
+bertimbau_t0.5: test P_cons 0.9586 R_cons 0.9052 cov 1.000 | 9 tarefas P 0.8849 R 0.7767
+bertimbau_calibrated: test P_cons 0.9492 R_cons 0.9608 cov 1.000 | 9 tarefas P 0.8588 R 0.8976
+muse_rescored: test P_cons 0.9563 R_cons 0.9041 cov 1.000 | 9 tarefas P 0.8787 R 0.7877
+train 347s, inference 319.6 docs/s on one GPU

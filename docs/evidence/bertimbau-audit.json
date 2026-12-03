@@ -1,0 +1,15 @@
+{
+ "created_at": "2026-12-03",
+ "question": "Test documents of the GPT reference that share a heuristic unit or a family with BERTimbau training documents",
+ "test_documents": 205,
+ "training_documents": 10245,
+ "test_sharing_unit_with_training": 2,
+ "test_sharing_family_with_training": 1,
+ "method": "input_id -> family_id (families.parquet) -> unit_id (topics.parquet, tau=0.92); exclusion in training was by input_id only",
+ "sources": [
+  "runs/carolina-task-labels-v1/pilot/annotation/sample.jsonl",
+  "runs/carolina-task-labels-v1/pilot/predictions/candidate_muse-glimmer-30b-fp8_named.jsonl",
+  "runs/carolina-task-labels-v1/selection/families.parquet",
+  "runs/carolina-task-labels-v1/selection/topics.parquet"
+ ]
+}

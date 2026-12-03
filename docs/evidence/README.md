@@ -15,6 +15,7 @@ flowchart LR
 
 | Arquivo/pasta | Conteúdo |
 | --- | --- |
+| [bertimbau-audit.json](bertimbau-audit.json) | Auditoria do experimento posterior: números, fontes e independência das amostras |
 | [local/](local/) | 27 fontes locais integrais: piloto, modelos, seleção, recibos e preparação da geração |
 | [local-metadata-manifest.json](local-metadata-manifest.json) | Origem, tamanho, SHA-256 e localização de 433 arquivos locais |
 | [historico-local.tar.gz](historico-local.tar.gz) | Demais metadados, configurações, resultados históricos e validação da migração; ~1,4 MB |
@@ -23,9 +24,13 @@ flowchart LR
 | [bootstrap-validation.json](bootstrap-validation.json) | Instalação limpa em CPU: três CLIs, dependências e 781 testes aprovados |
 | [cluster-backup.json](cluster-backup.json) / [auditoria](cluster-backup-audit.json) | Backup privado completo, revisão e SHA-256; cobertura e integridade conferidas |
 | [session-drafts.json](session-drafts.json) | Rascunhos históricos e resultados brutos de outras sessões, preservados no backup privado |
-| [cluster-backup-audit.json](cluster-backup-audit.json) | Cobertura do snapshot privado, hardlinks, hashes de amostras e integridade SQLite |
 | [report-supplement.json](report-supplement.json) | Índice e hashes dos dados históricos das figuras e da projeção UMAP preservados no suplemento privado |
 | `relatorio-hf-*` / `relatorio-resumo.json` | Snapshot remoto e métricas extraídas usados no relatório, com revisões e hashes |
+
+O teste BERTimbau está preservado em [../bertimbau-teste/](../bertimbau-teste/):
+script, métricas por tarefa, zero-shot e log. Ele não integra a rotulagem publicada.
+[bertimbau-audit.json](bertimbau-audit.json) registra a sobreposição entre o
+teste do GPT e o treino: 2 de 205 documentos por unidade, 1 por família.
 
 Os recibos locais de publicação são históricos. O estado final de `train` e
 `reserve` está documentado no snapshot remoto e no resumo do relatório.

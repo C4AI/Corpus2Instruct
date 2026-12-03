@@ -1,23 +1,41 @@
 # Corpus2Instruct
 
-Seleção de documentos, classificação de tarefas e geração rastreável de SFT em português.
+Construção de datasets base em português: seleção por diversidade,
+classificação de tarefas e geração rastreável de SFT.
 
 ```mermaid
 flowchart LR
-    A[Corpus de origem] --> B[Famílias e diversidade]
-    B --> C[Pool de 600 mil documentos]
+    A[Corpus de origem] --> B[Famílias, temas e quase duplicatas]
+    B --> C[Pool: 600 mil documentos]
     C --> D[Muse FP8 + revisão Gemma]
-    D --> E[25 tarefas por aplicabilidade]
-    E --> F[Geração local por par documento–tarefa]
-    F --> G[Validação de formato e duplicatas]
-    G --> H[Exports SFT]
+    D --> E[Documentos com tarefas v2 no HF]
+    P[Piloto de classificadores v1] --> D
+    P -. Experimento posterior .-> F[BERTimbau v1]
+    E -. Etapa posterior .-> G[Geração de instruções SFT]
 ```
 
-**Estado em 03/12/2026:** [pool base](https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1)
-publicado e rotulado nos dois splits de 300 mil documentos. São **11.771.839 pares
-atribuídos**, dos quais 5.863.803 em `train`. A geração SFT completa ainda depende
-da escolha do checkpoint. Rótulos automáticos sem validação humana; os filtros
-do gerador verificam formato e duplicatas, sem certificar veracidade factual.
+**Construção concluída em 03/12/2026:** o
+[cutia-sft-base-pool-v1](https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1)
+contém dois splits rotulados de 300 mil documentos, com **11.771.839 pares
+possíveis** (5.863.803 em `train`). Os rótulos publicados foram produzidos por
+**Muse FP8 + Gemma**, sem validação humana. A geração SFT completa ainda depende
+da escolha do gerador. **BERTimbau foi avaliado depois, somente como experimento
+v1**; não produziu nem certifica os rótulos v2 publicados.
+
+## Escrever o relatório
+
+| Leitura | Conteúdo |
+|---|---|
+| **[Comece pelo roteiro](docs/relatorio-classificador-dataset.md)** | Estrutura, resultados, limites e fonte primária de cada seção |
+| [Seleção e agrupamento](docs/separacao-dataset-base.md) | Famílias, embeddings, temas, cotas e comparação com amostra aleatória |
+| [Formatos do classificador](docs/formatos-resposta-rotulador.md) | `mask`, `ids`, `named`, referência e decisão do piloto |
+| [Experimento BERTimbau](docs/bertimbau-teste.md) | Método, métricas por tarefa, comparação e limitações |
+| [Inventário de evidências](docs/evidence/README.md) | Manifestos, hashes, fontes preservadas e backup privado |
+| [Retomada em outra máquina](docs/retomada.md) | Instalação, recuperação dos estados e caminhos |
+
+O roteiro e as evidências pequenas bastam para escrever; os bancos completos
+ficam no backup privado. O [LaTeX](report.tex) é um rascunho histórico, anterior
+à conclusão da rotulagem e ao teste BERTimbau.
 
 ## Clonar e preparar
 
@@ -32,30 +50,9 @@ python3 tools/bootstrap.py
 
 Restaure sua `.env` salva na raiz para operações autenticadas. O bootstrap
 instala os três comandos em CPU; modelos e inferência GPU são opcionais.
-Para verificar a instalação: `python3 tools/bootstrap.py --test`.
-
-## Retomar o trabalho
-
-| Objetivo | Documento |
-|---|---|
-| Terminar o relatório: método, métricas e limitações | [Síntese do classificador e do dataset](docs/relatorio-classificador-dataset.md) |
-| Recuperar estados, ambientes e artefatos do cluster | [Retomada em outra máquina](docs/retomada.md) |
-| Conferir o que foi preservado e onde | [Inventário e evidências](docs/evidence/README.md) |
-| Consultar detalhes da seleção e agrupamento | [Dossiê do dataset base](docs/separacao-dataset-base.md) |
-| Gerar SFT a partir do `train` rotulado | [Geração CutIA](docs/geracao-cutia.md) |
-| Reproduzir a classificação ou avaliar outro checkpoint | [Rotulagem Muse](docs/rotulagem-muse.md) |
-| Consultar tarefas e contratos | [Receita assigned-v1](docs/assigned-pairs.md) |
-
-```mermaid
-flowchart LR
-    A[GitHub: código e síntese] --> D[Novo checkout]
-    B[Hugging Face: pool com revisão fixa] --> D
-    C[Backup privado: estados completos] --> D
-    D --> E[plan → run → checkpoints]
-    E --> F[ChatML]
-    E --> G[ShareGPT]
-    E --> H[Alpaca]
-```
+Verificação: `python3 tools/bootstrap.py --test`.
+Próximas etapas: [geração CutIA](docs/geracao-cutia.md),
+[tarefas e contratos](docs/assigned-pairs.md), [rotulagem Muse](docs/rotulagem-muse.md).
 
 ## Citação e licença
 
