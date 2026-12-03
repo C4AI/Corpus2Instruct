@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 
+from click import unstyle
 from typer.testing import CliRunner
 
 from corpus2instruct.cli import (
@@ -191,7 +192,7 @@ def test_cli_run_with_fake_backend_without_input_config(corpus_path, tmp_path) -
 def test_cli_run_requires_exactly_one_selection_volume(corpus_path) -> None:
     result = runner.invoke(app, ["run", "--dataset", str(corpus_path), "--source", "local"])
     assert result.exit_code != 0
-    assert "provide exactly one of --documents or --selection-fraction" in result.output
+    assert "provide exactly one of --documents or --selection-fraction" in unstyle(result.output)
 
 
 def test_cli_run_rejects_discontinued_legacy_planning_flags(corpus_path) -> None:
@@ -256,7 +257,7 @@ def test_cli_run_rejects_multiple_selection_sizes(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "provide exactly one of --documents or --selection-fraction" in result.output
+    assert "provide exactly one of --documents or --selection-fraction" in unstyle(result.output)
 
 
 def test_cli_run_rejects_unknown_task(corpus_path) -> None:
@@ -275,7 +276,7 @@ def test_cli_run_rejects_unknown_task(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "unknown --task value: not-a-task" in result.output
+    assert "unknown --task value: not-a-task" in unstyle(result.output)
 
 
 def test_cli_run_rejects_weighted_task_filter(corpus_path) -> None:
@@ -294,8 +295,8 @@ def test_cli_run_rejects_weighted_task_filter(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "--task is a filter and accepts NAME only" in result.output
-    assert "NAME=WEIGHT values are not supported" in result.output
+    assert "--task is a filter and accepts NAME only" in unstyle(result.output)
+    assert "NAME=WEIGHT values are not supported" in unstyle(result.output)
 
 
 def test_cli_run_rejects_duplicate_task_filter(corpus_path) -> None:
@@ -316,7 +317,7 @@ def test_cli_run_rejects_duplicate_task_filter(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "duplicate --task value: closed_qa" in result.output
+    assert "duplicate --task value: closed_qa" in unstyle(result.output)
 
 
 def test_cli_preflight_computes_matrix_from_document_count(corpus_path) -> None:
@@ -419,7 +420,7 @@ def test_cli_preflight_rejects_multiple_selection_sizes(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "provide exactly one of --documents or --selection-fraction" in result.output
+    assert "provide exactly one of --documents or --selection-fraction" in unstyle(result.output)
 
 
 def test_cli_preflight_rejects_zero_selection_fraction(corpus_path) -> None:
@@ -436,7 +437,7 @@ def test_cli_preflight_rejects_zero_selection_fraction(corpus_path) -> None:
         ],
     )
     assert result.exit_code != 0
-    assert "--selection-fraction must be greater than zero" in result.output
+    assert "--selection-fraction must be greater than zero" in unstyle(result.output)
 
 
 def test_cli_tune_writes_profile_artifacts(project_config, tmp_path) -> None:

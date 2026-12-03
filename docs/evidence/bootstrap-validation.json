@@ -39,5 +39,43 @@
     "typer": "0.29.3"
   },
   "compatibility_fix": "Pydantic 2.14 changes boolean discriminator mapping keys; pydantic<2.14 preserves the reviewed prompt schemas.",
-  "requirements_snapshot": "environments/bootstrap-cpu-requirements.txt"
+  "requirements_snapshot": "environments/bootstrap-cpu-requirements.txt",
+  "ci_color_verification": {
+    "date": "2026-12-03",
+    "python": "3.12.13",
+    "source": "working tree; imports verified through explicit PYTHONPATH",
+    "initial_failed_run": "https://github.com/C4AI/Corpus2Instruct/actions/runs/47178146406",
+    "initial_ci_failure": {
+      "failed_cli_message_tests": 7,
+      "passed_core_tests": 573
+    },
+    "environment": {
+      "FORCE_COLOR": "1",
+      "GITHUB_ACTIONS": "true",
+      "TERM": "xterm-256color",
+      "NO_COLOR": null,
+      "HF_HUB_OFFLINE": "1",
+      "HF_DATASETS_OFFLINE": "1"
+    },
+    "fixes": [
+      "Compare visible human CLI messages using click.unstyle; retain messages and exit-code assertions.",
+      "Emit preflight --shell with typer.echo; retain exact raw stdout assertion, including under forced color.",
+      "Strip ANSI only from the human annotation progress assertion (3/410)."
+    ],
+    "cli_tests_passed": 23,
+    "core": {
+      "passed": 580,
+      "deselected_gpu": 1
+    },
+    "labeler": {
+      "passed_initial": 191,
+      "failed_initial": 1,
+      "failed_case_rerun_passed": 1,
+      "cli_module_passed_after_fix": 3
+    },
+    "unchunker": {
+      "passed": 9
+    },
+    "note": "No global color suppression; no exceptions or existing checks removed."
+  }
 }

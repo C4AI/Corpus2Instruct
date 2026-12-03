@@ -575,7 +575,7 @@ def preflight_command(
         f"MAX_REQUESTS={result.max_requests}",
     ]
     if shell:
-        console.print("\n".join(lines))
+        typer.echo("\n".join(lines))
         return
 
     table = Table(title="Preflight")

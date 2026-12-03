@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from click import unstyle
 from typer.testing import CliRunner
 
 from dataset_task_labeler.cli import app
@@ -28,7 +29,7 @@ def test_annotation_cli_runs_a_limited_resumable_sample(monkeypatch, tmp_path: P
     assert calls[0][0] == tmp_path
     assert calls[0][1].budget_usd == 100
     assert calls[0][2] == 3
-    assert "3/410" in result.output
+    assert "3/410" in unstyle(result.output)
 
 
 def test_annotation_cli_reports_budget_stop(monkeypatch, tmp_path: Path) -> None:
