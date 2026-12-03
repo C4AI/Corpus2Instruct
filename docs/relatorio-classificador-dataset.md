@@ -196,6 +196,7 @@ como medidas. Os pesos BERT treinados não foram salvos.
 | Entrega v2 | Manifestos [train](evidence/relatorio-hf-train.json)/[reserve](evidence/relatorio-hf-reserve.json), [card e hashes](evidence/relatorio-hf-sources.json) | Cobertura publicada; qualidade v2 segue não validada. |
 | BERTimbau | [JSON por tarefa](bertimbau-teste/bertimbau_report.json), [script](bertimbau-teste/bertimbau_probe.py), [log](bertimbau-teste/run.log), [zero-shot](bertimbau-teste/zeroshot_report.json), [auditoria](evidence/bertimbau-audit.json) | Distilação exploratória v1; sem equivalência demonstrada ou benchmark comum de custo. |
 | Contas e proveniência | [Resumo verificável](evidence/relatorio-resumo.json) | Valores exatos dos resultados históricos; BERT tem JSON próprio. |
+| Card do HF | [Publicado (retrato)](evidence/relatorio-hf-card.md), [proposta revisada](hf-card-proposta.md) | A proposta ainda não foi aplicada no HF: ajusta a frase sobre repetição e acrescenta limitações. |
 | Recuperação | [Inventário](evidence/README.md), [retomada](retomada.md) | Fontes preservadas; não é necessário baixar bancos para escrever. |
 
 Priorize **manifestos/JSON e código** para fatos; use dossiês como explicação,
