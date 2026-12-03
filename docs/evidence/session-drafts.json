@@ -1,0 +1,82 @@
+{
+  "format": "corpus2instruct/session-drafts-v1",
+  "date": "2026-12-03",
+  "archive": {
+    "path": "rascunhos-sessoes-claude-2026-11.tar.gz",
+    "bytes": 1220689,
+    "sha256": "deb6efc0391d0d5617e9d4179073f98d89878b359b3f91cfd53b8b340ae8bf4c",
+    "compression": "tar+gzip"
+  },
+  "remote": {
+    "repo_id": "costadev00/corpus2instruct-cluster-backup-2026-12-03",
+    "revision": "7086e19819527522c9b80886fd95ab51824fad90",
+    "path": "rascunhos-sessoes-claude-2026-11.tar.gz",
+    "private": true
+  },
+  "scope": "170 historical draft files, including experimental SQLite, JSONL corpora and raw outputs; kept outside the Git code checkout",
+  "audit": {
+    "files_checked": [
+      "docs/formatos-resposta-rotulador.md",
+      "docs/formatos-resposta-rotulador/format_probe.py",
+      "docs/formatos-resposta-rotulador/format_probe.json"
+    ],
+    "archive": "docs/rascunhos-sessoes-claude-2026-11.tar.gz",
+    "archive_sha256": "deb6efc0391d0d5617e9d4179073f98d89878b359b3f91cfd53b8b340ae8bf4c",
+    "archive_members": 170,
+    "archive_uncompressed_bytes": 3361468,
+    "archive_file_types": {
+      ".bak": 2,
+      ".json": 31,
+      ".py": 19,
+      ".output": 59,
+      ".patch": 1,
+      ".npz": 1,
+      ".log": 14,
+      ".jsonl": 31,
+      ".db": 4,
+      ".html": 1,
+      ".csv": 1,
+      ".db-shm": 1,
+      ".db-wal": 1,
+      ".md": 4
+    },
+    "potential_secret_paths": [],
+    "env_members": [],
+    "unsafe_paths_or_links": [],
+    "public_python_ast_valid": true,
+    "public_json_valid": true,
+    "public_markdown_local_links": [
+      {
+        "target": "formatos-resposta-rotulador/format_probe.py",
+        "exists": true
+      },
+      {
+        "target": "formatos-resposta-rotulador/format_probe.json",
+        "exists": true
+      },
+      {
+        "target": "separacao-dataset-base/dados/report_data.json",
+        "exists": true
+      },
+      {
+        "target": "../report.tex",
+        "exists": true
+      },
+      {
+        "target": "formatos-resposta-rotulador/",
+        "exists": true
+      },
+      {
+        "target": "relatorio-classificador-dataset.md",
+        "exists": true
+      }
+    ],
+    "raw_corpus_sample_members": [
+      "./-home-matheuscm-sft-dataset-creator/3a90f426-2c6f-440e-816b-c1f86050576a/scratchpad/real_row/openai_body.json",
+      "./-home-matheuscm-sft-dataset-creator/3a90f426-2c6f-440e-816b-c1f86050576a/scratchpad/smoke1/run/corpus-selected/documents-000000.jsonl",
+      "./-home-matheuscm-sft-dataset-creator/3a90f426-2c6f-440e-816b-c1f86050576a/scratchpad/cli/run/corpus-selected/documents-000000.jsonl",
+      "./-home-matheuscm-sft-dataset-creator/3a90f426-2c6f-440e-816b-c1f86050576a/scratchpad/real_row/plan-only/corpus-selected/documents-000000.jsonl",
+      "./-home-matheuscm-sft-dataset-creator/3a90f426-2c6f-440e-816b-c1f86050576a/scratchpad/real_row/scripted/corpus-selected/documents-000000.jsonl"
+    ]
+  }
+}

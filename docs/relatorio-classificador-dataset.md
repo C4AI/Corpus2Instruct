@@ -174,3 +174,6 @@ incorporada à organização. Para citar o estado com ambos os splits, use
   [rotulador](../tools/dataset_task_labeler/README.md),
   [taxonomia](../tools/dataset_task_labeler/dataset_task_labeler/taxonomy.py),
   [prompts](../tools/dataset_task_labeler/dataset_task_labeler/prompts.py).
+
+Detalhes adicionais: [seleção e agrupamento](separacao-dataset-base.md) ·
+[formatos de resposta do classificador](formatos-resposta-rotulador.md).

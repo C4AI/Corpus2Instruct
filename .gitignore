@@ -29,3 +29,5 @@ tmp/
 # Small, selected run metadata shipped with the documentation.
 !docs/evidence/local/runs/
 !docs/evidence/local/runs/**
+# Raw session corpora/SQLite are preserved in the private backup (see evidence).
+/docs/rascunhos-sessoes-claude-2026-11.tar.gz

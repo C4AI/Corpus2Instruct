@@ -22,6 +22,7 @@ flowchart LR
 | [environments/](environments/) | Versões instaladas e registro das exceções dos ambientes do cluster |
 | [bootstrap-validation.json](bootstrap-validation.json) | Instalação limpa em CPU: três CLIs, dependências e 781 testes aprovados |
 | [cluster-backup.json](cluster-backup.json) / [auditoria](cluster-backup-audit.json) | Backup privado completo, revisão e SHA-256; cobertura e integridade conferidas |
+| [session-drafts.json](session-drafts.json) | Rascunhos históricos e resultados brutos de outras sessões, preservados no backup privado |
 | [cluster-backup-audit.json](cluster-backup-audit.json) | Cobertura do snapshot privado, hardlinks, hashes de amostras e integridade SQLite |
 | [report-supplement.json](report-supplement.json) | Índice e hashes dos dados históricos das figuras e da projeção UMAP preservados no suplemento privado |
 | `relatorio-hf-*` / `relatorio-resumo.json` | Snapshot remoto e métricas extraídas usados no relatório, com revisões e hashes |
