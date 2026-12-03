@@ -23,7 +23,6 @@ flowchart LR
     E --> F["Pool: 600.000 documentos"]
     F --> G["Muse FP8 + revisão Gemma"]
     G --> H["Documentos com tarefas v2 no HF"]
-    I["Piloto v1 + rótulos Muse"] --> J["BERTimbau: experimento posterior"]
 ```
 
 | Seção do relatório | Pergunta e evidência principal |
