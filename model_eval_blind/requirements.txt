@@ -1,0 +1,8 @@
+huggingface_hub>=0.30,<2
+python-dotenv>=1,<2
+openai>=2,<3
+numpy>=2,<3
+# replay-provenance: leitura do shard e importação do gerador histórico fixado
+pyarrow>=15
+pydantic>=2,<3
+psutil>=5
