@@ -1,0 +1,33 @@
+# CPU image: tests, planning, preflight, export and the fake backend.
+# No CUDA, no vLLM — this is what CI and a laptop run.
+FROM python:3.12-slim
+
+# PyPI read timeouts from the compute node failed validation job 10999 at
+# pip's 15 s default; wait longer and retry more before giving up.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DEFAULT_TIMEOUT=60 \
+    PIP_RETRIES=10
+
+WORKDIR /workspace
+
+# Dependency layer first so source edits do not reinstall the world. pyproject
+# names README.md as the long description; an empty stand-in keeps a README
+# edit from invalidating this layer. The build backend is installed here too,
+# so the source layer below needs no network at all.
+COPY pyproject.toml ./
+COPY corpus2instruct/__init__.py corpus2instruct/__init__.py
+RUN touch README.md \
+    && pip install 'setuptools>=75' wheel \
+    && pip install -e '.[dev,hf,openai,dashboard]' \
+    && rm -rf corpus2instruct.egg-info
+
+# The egg-info would shadow the installed metadata for anything run from here.
+COPY . .
+RUN pip install --no-deps --no-build-isolation -e . && rm -rf corpus2instruct.egg-info
+
+# Same entrypoint as the CUDA image, so one command line works on both.
+# For a shell instead:  docker run --entrypoint /bin/bash ... -lc "..."
+ENTRYPOINT ["corpus2instruct"]
+CMD ["--help"]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import pytest
 from pydantic import ValidationError
 
@@ -26,7 +27,9 @@ def supported_document() -> Document:
             "A interiorização ocorreu porque a capital foi construída no Planalto Central. "
             "Em 1988, a Constituição Federal entrou em vigor. "
             "A cultura brasileira reúne samba, carnaval, literatura, culinária e tradições regionais. "
-            "A geografia inclui Amazônia, Cerrado, Caatinga, Mata Atlântica, Pantanal e Pampa."
+            "A geografia inclui Amazônia, Cerrado, Caatinga, Mata Atlântica, Pantanal e Pampa. "
+            # Balanced sentiment slots may ask for either polarity.
+            "Uma obra foi aclamada como excelente, enquanto outra recebeu avaliação terrível e negativa."
         ),
     )
 
@@ -358,3 +361,69 @@ def test_fake_failure_counters_are_scoped_to_document_task_pair(
         _parse(backend, "closed_qa", supported_document, slot="slot-a"),
         InapplicableTaskResult,
     )
+
+
+def test_data_parallel_routing_keeps_the_tasks_of_a_document_on_one_rank() -> None:
+    """Each data parallel rank has its own prefix cache: the 20-odd tasks of a
+    document must share one, and new documents go to the least loaded rank."""
+    from collections import OrderedDict
+
+    from corpus2instruct.backends import VLLMLocalBackend
+
+    backend = object.__new__(VLLMLocalBackend)
+    backend._dp_size = 2
+    backend._dp_inflight = [0, 0]
+    backend._dp_document_rank = OrderedDict()
+
+    first = backend._data_parallel_rank("doc-a")
+    backend._dp_inflight[first] += 5
+    second = backend._data_parallel_rank("doc-b")
+
+    assert second != first
+    assert backend._data_parallel_rank("doc-a") == first
+    assert backend._data_parallel_rank("doc-b") == second
+
+
+
+def test_an_expert_parallel_engine_gets_its_own_flashinfer_autotune_cache(monkeypatch) -> None:
+    """A cache saved by rank 0 on the previous start deadlocked DP8 + EP (job 14282)."""
+    from corpus2instruct.backends import _isolate_flashinfer_autotune_cache
+
+    # Empty counts as unset; monkeypatch restores the variable afterwards.
+    monkeypatch.setenv("VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR", "")
+    _isolate_flashinfer_autotune_cache({"tensor_parallel_size": 1, "data_parallel_size": 8, "enable_expert_parallel": True})
+    first = os.environ["VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR"]
+    assert first and os.path.isdir(first)
+    os.rmdir(first)
+
+    # A directory chosen by the operator is kept.
+    monkeypatch.setenv("VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR", "/cache/flashinfer")
+    _isolate_flashinfer_autotune_cache({"tensor_parallel_size": 1, "data_parallel_size": 8, "enable_expert_parallel": True})
+    assert os.environ["VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR"] == "/cache/flashinfer"
+
+
+def test_engines_without_expert_parallel_keep_the_shared_autotune_cache(monkeypatch) -> None:
+    from corpus2instruct.backends import _isolate_flashinfer_autotune_cache
+
+    monkeypatch.setenv("VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR", "")
+    _isolate_flashinfer_autotune_cache({"tensor_parallel_size": 4})
+    _isolate_flashinfer_autotune_cache({"tensor_parallel_size": 1, "enable_expert_parallel": True})
+    assert os.environ["VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR"] == ""
+
+
+def test_older_documents_get_the_higher_priority() -> None:
+    """vLLM serves lower priority values first: a document's siblings keep the
+    order of its first task, ahead of documents that arrived later (job 14284)."""
+    from collections import OrderedDict
+
+    from corpus2instruct.backends import VLLMLocalBackend
+
+    backend = object.__new__(VLLMLocalBackend)
+    backend._document_order = OrderedDict()
+    backend._next_document_order = 0
+
+    a = backend._document_priority("doc-a")
+    b = backend._document_priority("doc-b")
+    assert a < b
+    assert backend._document_priority("doc-a") == a
+    assert backend._document_priority("doc-c") > b

@@ -55,3 +55,34 @@ def test_preflight_requires_exactly_one_volume_mechanism(
             selection_fraction=selection_fraction,
             task_names=["definition"],
         )
+
+
+def test_running_a_frozen_plan_does_not_require_the_source_libraries(monkeypatch) -> None:
+    """The GPU image lacks `datasets` (its pins clash with vLLM's). A frozen plan
+    reads its own snapshot, so running one must not demand the source reader."""
+    import importlib.util
+
+    from corpus2instruct import doctor
+    from corpus2instruct.config import (
+        CorpusSelection,
+        GenerationConfig,
+        MatrixProjectConfig,
+        SourceConfig,
+    )
+
+    real_find_spec = importlib.util.find_spec
+    monkeypatch.setattr(
+        doctor.importlib.util,
+        "find_spec",
+        lambda name, *args: None if name == "datasets" else real_find_spec(name, *args),
+    )
+    config = MatrixProjectConfig(
+        name="hf-plan",
+        source=SourceConfig(plugin="huggingface", params={"dataset": "org/corpus", "revision": "abc"}),
+        selection=CorpusSelection(count=1),
+        generation=GenerationConfig(plugin="fake", model="fake-generator"),
+    )
+    reading = doctor.collect_doctor_report(config, reads_source=True)
+    frozen = doctor.collect_doctor_report(config, reads_source=False)
+    assert any("datasets is not installed" in error for error in reading["errors"])
+    assert not any("datasets" in error for error in frozen["errors"])

@@ -72,7 +72,8 @@ def test_cli_run_help_has_no_judge_options() -> None:
         assert option not in result.output
 
 
-def test_gemma_vllm_defaults_use_31b_qat_fp8_kv_cache(tmp_path) -> None:
+def test_vllm_params_no_longer_pin_a_host_shaped_preset(tmp_path) -> None:
+    """Engine sizing and host paths are resolved at run time, not written into the plan."""
     params = _model_params(
         [],
         "--generator-param",
@@ -81,14 +82,16 @@ def test_gemma_vllm_defaults_use_31b_qat_fp8_kv_cache(tmp_path) -> None:
         cache_dir=tmp_path,
     )
     assert DEFAULT_MODEL == "google/gemma-4-31B-it-qat-w4a16-ct"
-    assert params["tensor_parallel_size"] == 4
-    assert params["quantization"] == "compressed-tensors"
-    assert params["kv_cache_dtype"] == "fp8"
-    assert params["max_num_batched_tokens"] == 16_384
-    assert params["max_num_seqs"] == 1
-    assert params["enable_chunked_prefill"] is True
-    assert params["enable_prefix_caching"] is True
-    assert params["download_dir"] == str((tmp_path / "models").resolve())
+    # Neither engine sizing nor this host's absolute model path belongs in a
+    # plan: both are resolved on the host that runs it.
+    assert "download_dir" not in params
+    for derived in ("tensor_parallel_size", "max_num_seqs", "max_model_len", "kv_cache_dtype"):
+        assert derived not in params
+    explicit = _model_params(
+        ["download_dir=/data/models"], "--generator-param",
+        plugin="vllm_local", model=DEFAULT_MODEL, cache_dir=tmp_path,
+    )
+    assert explicit["download_dir"] == "/data/models"
     assert _model_token_limits(DEFAULT_MODEL) == (
         GEMMA_4_CONTEXT_WINDOW,
         GEMMA_4_MAX_INPUT_TOKENS,

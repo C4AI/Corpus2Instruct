@@ -1113,3 +1113,126 @@ def test_audit_sample_reviews_the_conversation_without_evidence(tmp_path: Path) 
     rows = _rows(create_audit_sample(tmp_path / "run", size=5))
     assert len(rows) == 5
     assert all("evidence" not in row and row["messages"][0]["role"] == "system" for row in rows)
+
+
+def test_resume_evaluates_every_waiting_candidate_before_generating(tmp_path: Path) -> None:
+    """An interrupted round may leave more unevaluated candidates than one batch.
+
+    Rounds can be larger than the config's batch (SFT_SCHEDULER_BATCH_SIZE), so
+    the recovery evaluation must drain them all; one batch left the rest's
+    slots pending, and they were generated again.
+    """
+    log = tmp_path / "log.jsonl"
+    rows = [_row(f"d{i}", ["definition"], text=f"Documento {i} com texto distinto o bastante para gerar.") for i in range(5)]
+    base = _write_base(tmp_path / "base.jsonl", rows)
+    config = _config(tmp_path, base, params={"request_log_path": str(log)}, scheduler_batch_size=1)
+    run_dir = tmp_path / "run"
+    plan = build_plan(config, run_dir)
+    assert execute_plan(plan, config, run_dir=run_dir).status == "completed"
+    calls_before = len(_logged_requests(log))
+    with RunState(run_dir / "run.db") as state:
+        accepted = state.connection.execute("SELECT COUNT(*) FROM slots WHERE status = 'accepted'").fetchone()[0]
+        assert accepted == 5
+        # Back to "generated, not yet evaluated", as a stop mid-round leaves it.
+        state.connection.execute("UPDATE attempts SET status = 'generated', evaluation_json = NULL WHERE status = 'accept'")
+        state.connection.execute("UPDATE slots SET status = 'pending', accepted_candidate = NULL WHERE status = 'accepted'")
+        state.connection.execute("DELETE FROM accepted_fingerprints")
+        state.connection.commit()
+
+    report = execute_plan(plan, config, run_dir=run_dir)
+
+    assert report.status == "completed"
+    assert len(_logged_requests(log)) == calls_before
+    with RunState(run_dir / "run.db") as state:
+        assert state.connection.execute("SELECT COUNT(*) FROM slots WHERE status = 'accepted'").fetchone()[0] == 5
+
+
+def test_candidates_are_evaluated_while_the_round_is_still_generating(tmp_path: Path, monkeypatch) -> None:
+    """Evaluated only after the round, candidates left the GPUs idle for about a
+    minute per 16,384-request round (CutIA run, 02/12/2026). The verdicts must not
+    change: every candidate is still evaluated once and every slot is settled."""
+    from corpus2instruct import engine as engine_module
+
+    rows = [_row(f"d{i}", ["definition"], text=f"Documento {i} com texto distinto o bastante para gerar.") for i in range(6)]
+    base = _write_base(tmp_path / "base.jsonl", rows)
+    config = _config(tmp_path, base)
+    run_dir = tmp_path / "run"
+    plan = build_plan(config, run_dir)
+    monkeypatch.setattr(engine_module, "INLINE_EVALUATION_BATCH", 2)
+    calls: list[tuple[bool, int]] = []
+    original = engine_module._evaluate_generated
+
+    def spy(*args, **kwargs):
+        result = original(*args, **kwargs)
+        calls.append((bool(kwargs.get("inline", False)), int(result.get("candidates", 0))))
+        return result
+
+    monkeypatch.setattr(engine_module, "_evaluate_generated", spy)
+
+    report = execute_plan(plan, config, run_dir=run_dir)
+
+    assert report.status == "completed"
+    assert sum(count for inline, count in calls if inline) >= 4
+    with RunState(run_dir / "run.db") as state:
+        assert state.connection.execute("SELECT COUNT(*) FROM slots WHERE status = 'accepted'").fetchone()[0] == 6
+        assert state.connection.execute("SELECT COUNT(*) FROM attempts WHERE status = 'generated'").fetchone()[0] == 0
+        evaluated = state.connection.execute(
+            "SELECT COUNT(*) FROM attempts WHERE evaluation_json IS NOT NULL"
+        ).fetchone()[0]
+        assert evaluated == state.connection.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
+
+
+def test_requests_are_prepared_in_the_feeder_thread_as_the_engine_takes_them(tmp_path: Path, monkeypatch) -> None:
+    """Prepared up front, a round kept the GPUs idle while the main thread built
+    every request. The feeder thread now prepares them as the engine takes them,
+    on its own SQLite connection; the run must end exactly as before."""
+    import threading
+
+    from corpus2instruct import engine as engine_module
+
+    threads: list[str] = []
+    original = engine_module._request_stream
+
+    def spy(*args, **kwargs):
+        threads.append(threading.current_thread().name)
+        yield from original(*args, **kwargs)
+
+    monkeypatch.setattr(engine_module, "_request_stream", spy)
+    rows = [_row(f"d{i}", ["definition"], text=f"Documento {i} com texto distinto o bastante para gerar.") for i in range(6)]
+    base = _write_base(tmp_path / "base.jsonl", rows)
+    config = _config(tmp_path, base)
+    run_dir = tmp_path / "run"
+    plan = build_plan(config, run_dir)
+
+    report = execute_plan(plan, config, run_dir=run_dir)
+
+    assert report.status == "completed"
+    assert threads and all(name.startswith("backend-feeder") for name in threads)
+    with RunState(run_dir / "run.db") as state:
+        assert state.connection.execute("SELECT COUNT(*) FROM slots WHERE status = 'accepted'").fetchone()[0] == 6
+        statuses = dict(state.connection.execute("SELECT status, COUNT(*) FROM attempts GROUP BY status").fetchall())
+        assert set(statuses) == {"accept"}
+
+
+def test_requests_are_prepared_up_front_when_lazy_preparation_is_off(tmp_path: Path, monkeypatch) -> None:
+    import threading
+
+    from corpus2instruct import engine as engine_module
+
+    monkeypatch.setenv("SFT_LAZY_PREPARATION", "0")
+    threads: list[str] = []
+    original = engine_module._request_stream
+
+    def spy(*args, **kwargs):
+        threads.append(threading.current_thread().name)
+        yield from original(*args, **kwargs)
+
+    monkeypatch.setattr(engine_module, "_request_stream", spy)
+    rows = [_row(f"d{i}", ["definition"], text=f"Documento {i} com texto distinto o bastante para gerar.") for i in range(3)]
+    base = _write_base(tmp_path / "base.jsonl", rows)
+    config = _config(tmp_path, base)
+    run_dir = tmp_path / "run"
+    plan = build_plan(config, run_dir)
+
+    assert execute_plan(plan, config, run_dir=run_dir).status == "completed"
+    assert threads and all(name == "MainThread" for name in threads)

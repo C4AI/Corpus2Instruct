@@ -1,0 +1,43 @@
+{
+  "planning_mode": "document_task_matrix",
+  "name": "exp-moe-bdtd4",
+  "language": "pt-BR",
+  "source": {
+    "plugin": "local",
+    "params": {
+      "path": "runs/samples/bdtd-4.jsonl",
+      "format": "jsonl"
+    }
+  },
+  "selection": {
+    "count": 4,
+    "seed": 42
+  },
+  "target": {
+    "max_attempts_per_slot": 3
+  },
+  "generation": {
+    "plugin": "vllm_local",
+    "model": "google/gemma-4-26B-A4B-it",
+    "context_window": 131072,
+    "max_input_tokens": 126464,
+    "max_output_tokens": 4096,
+    "params": {
+      "disable_log_stats": false,
+      "quantization": "fp8"
+    }
+  },
+  "output": {
+    "formats": [
+      "messages",
+      "prompt_completion",
+      "alpaca"
+    ],
+    "containers": [
+      "jsonl"
+    ]
+  },
+  "runtime": {
+    "store_model_io": true
+  }
+}

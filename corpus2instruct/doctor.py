@@ -83,7 +83,19 @@ def _smoke_backend(config) -> dict[str, Any]:
     return {"ok": response.payload.get("ok") is True, "model": response.model, "backend": response.backend}
 
 
-def collect_doctor_report(config: AnyProjectConfig | None = None, *, smoke_models: bool = False) -> dict[str, Any]:
+def collect_doctor_report(
+    config: AnyProjectConfig | None = None,
+    *,
+    smoke_models: bool = False,
+    reads_source: bool = True,
+) -> dict[str, Any]:
+    """Check this environment against a configuration.
+
+    ``reads_source`` is False when the run works from a frozen plan: executing
+    or resuming a plan reads the snapshot in the run directory, never the
+    original source, so the libraries that read the source are not needed. The
+    GPU image deliberately lacks `datasets`, whose pins clash with vLLM's.
+    """
     report: dict[str, Any] = {
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -122,7 +134,7 @@ def collect_doctor_report(config: AnyProjectConfig | None = None, *, smoke_model
         for item in report["paths"]:
             if not item["writable"]:
                 report["errors"].append(f"path is not writable: {item['nearest_existing']}")
-        if config.source.plugin == "huggingface" and not report["packages"]["datasets"]:
+        if reads_source and config.source.plugin == "huggingface" and not report["packages"]["datasets"]:
             report["errors"].append("datasets is not installed; install the 'hf' extra")
         if config.source.plugin == "huggingface" and not config.source.params.get("revision"):
             report["warnings"].append(

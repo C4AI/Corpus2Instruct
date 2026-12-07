@@ -177,3 +177,37 @@ def test_recent_successes_are_dashboard_friendly(project_config, tmp_path) -> No
     assert items[0]["question"]
     assert items[0]["answer"]
     assert "candidate_json" not in items[0]
+
+
+def test_checkpoint_catch_up_survives_a_concurrent_writer(project_config, tmp_path) -> None:
+    """A replica resuming while its sibling commits must not die on a stale snapshot.
+
+    catch_up used to write while its SELECT cursor was open: the connection kept
+    the cursor's snapshot, so after the sibling's commit every BEGIN IMMEDIATE
+    failed with SQLITE_BUSY_SNAPSHOT (CutIA run, job 14195_1).
+    """
+    import sqlite3
+
+    run_dir = tmp_path / "catch-up"
+    plan = build_plan(project_config, run_dir)
+    assert execute_plan(plan, project_config, run_dir=run_dir).status == "completed"
+    for path in (run_dir / "checkpoints").rglob("*.jsonl"):
+        path.unlink()
+    with RunState(run_dir / "run.db") as state:
+        state.connection.execute("DELETE FROM checkpoint_items")
+        state.connection.execute("DELETE FROM checkpoint_shards")
+        state.connection.commit()
+        accepted = sum(1 for _ in state.accepted_candidates())
+        sibling = sqlite3.connect(run_dir / "run.db")
+        original = state.checkpoint_item_exists
+
+        def exists_while_sibling_commits(*args, **kwargs):
+            sibling.execute("INSERT INTO run_metadata(key, value) VALUES ('sibling', '1') "
+                            "ON CONFLICT(key) DO UPDATE SET value = value + 1")
+            sibling.commit()
+            return original(*args, **kwargs)
+
+        state.checkpoint_item_exists = exists_while_sibling_commits
+        written = CheckpointWriter(run_dir, state, project_config).catch_up()
+        sibling.close()
+    assert written == accepted > 0

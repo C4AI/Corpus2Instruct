@@ -9,14 +9,18 @@ from pathlib import Path
 from typing import Any, Literal
 
 from corpus2instruct.backends import BackendProcess, create_token_counter
-from corpus2instruct.config import BatchingConfig, GenerationConfig, ProjectConfig, save_config
+from corpus2instruct.config import AnyProjectConfig, BatchingConfig, GenerationConfig, save_config
 from corpus2instruct.doctor import collect_doctor_report
 from corpus2instruct.metrics import GPUMonitor, stage_metrics
 from corpus2instruct.models import Document, GenerationRequest
 from corpus2instruct.registry import create
 
 
+# Starts at 2 so a card that cannot hold eight sequences still gets a usable
+# answer instead of falling back to serial.
 PROFILE_CANDIDATES = (
+    {"name": "async-2", "max_inflight": 2, "batched_tokens": 4_096, "memory": 0.90},
+    {"name": "async-4", "max_inflight": 4, "batched_tokens": 8_192, "memory": 0.90},
     {"name": "async-8", "max_inflight": 8, "batched_tokens": 8_192, "memory": 0.90},
     {"name": "async-16", "max_inflight": 16, "batched_tokens": 16_384, "memory": 0.92},
     {"name": "async-32", "max_inflight": 32, "batched_tokens": 32_768, "memory": 0.92},
@@ -24,7 +28,7 @@ PROFILE_CANDIDATES = (
 )
 
 
-def _sample_documents(config: ProjectConfig, samples: int) -> list[Document]:
+def _sample_documents(config: AnyProjectConfig, samples: int) -> list[Document]:
     source = create("sources", config.source.plugin, config.source)
     documents = [document for document in islice(source.iter_documents(), samples) if document.text.strip()]
     if not documents:
@@ -36,20 +40,39 @@ def _distribution_names(values: dict[str, Any] | None, fallback: str) -> list[st
     return sorted(values) if values else [fallback]
 
 
+def _task_names(project: AnyProjectConfig) -> list[str]:
+    """Tasks to benchmark, for either configuration shape.
+
+    Matrix (v3) configs have no `composition`; reading it unconditionally made
+    `corpus2instruct tune` raise AttributeError on every current configuration, so
+    the one tool that could size the engine never ran on the path that needs it.
+    """
+    names = getattr(project, "task_names", None)
+    if names:
+        return list(names)
+    composition = getattr(project, "composition", None)
+    if composition is not None:
+        return _distribution_names(composition.tasks.counts or composition.tasks.weights, "closed_qa")
+    return ["closed_qa"]
+
+
+def _difficulty_names(project: AnyProjectConfig) -> list[str]:
+    composition = getattr(project, "composition", None)
+    if composition is not None:
+        return _distribution_names(
+            composition.difficulties.counts or composition.difficulties.weights, "medium"
+        )
+    return ["easy", "medium", "hard"]
+
+
 def _generation_requests(
-    project: ProjectConfig,
+    project: AnyProjectConfig,
     model_config: GenerationConfig,
     documents: list[Document],
     samples: int,
 ) -> list[GenerationRequest]:
-    task_names = _distribution_names(
-        project.composition.tasks.counts or project.composition.tasks.weights,
-        "closed_qa",
-    )
-    difficulties = _distribution_names(
-        project.composition.difficulties.counts or project.composition.difficulties.weights,
-        "medium",
-    )
+    task_names = _task_names(project)
+    difficulties = _difficulty_names(project)
     counter = create_token_counter(model_config)
     requests: list[GenerationRequest] = []
     for index, (document, task_name, difficulty) in enumerate(
@@ -172,6 +195,8 @@ def _tune_stage(base: GenerationConfig, requests: list[GenerationRequest]) -> tu
         trial = _benchmark(candidate_config, requests, str(profile["name"]))
         trials.append(trial)
         if not trial["stable"]:
+            # One profile failing to fit says nothing about the smaller ones
+            # already measured, so keep the best stable result found so far.
             break
         throughput = float(trial["metrics"]["requests_per_minute"])
         best_throughput = (
@@ -217,12 +242,12 @@ def _tune_stage(base: GenerationConfig, requests: list[GenerationRequest]) -> tu
 
 
 def tune_project(
-    config: ProjectConfig,
+    config: AnyProjectConfig,
     output: str | Path,
     *,
     stage: Literal["generation"] = "generation",
     samples: int = 32,
-) -> tuple[ProjectConfig, Path]:
+) -> tuple[AnyProjectConfig, Path]:
     if samples < 2:
         raise ValueError("tuning samples must be at least 2")
     if stage != "generation":

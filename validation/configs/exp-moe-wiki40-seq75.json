@@ -1,0 +1,44 @@
+{
+  "planning_mode": "document_task_matrix",
+  "name": "exp-moe-wiki40-seq75",
+  "language": "pt-BR",
+  "source": {
+    "plugin": "local",
+    "params": {
+      "path": "runs/samples/wiki-40.jsonl",
+      "format": "jsonl"
+    }
+  },
+  "selection": {
+    "count": 40,
+    "seed": 42
+  },
+  "target": {
+    "max_attempts_per_slot": 3
+  },
+  "generation": {
+    "plugin": "vllm_local",
+    "model": "google/gemma-4-26B-A4B-it",
+    "context_window": 32768,
+    "max_input_tokens": 28160,
+    "max_output_tokens": 4096,
+    "params": {
+      "disable_log_stats": false,
+      "quantization": "fp8",
+      "max_num_seqs": 75
+    }
+  },
+  "output": {
+    "formats": [
+      "messages",
+      "prompt_completion",
+      "alpaca"
+    ],
+    "containers": [
+      "jsonl"
+    ]
+  },
+  "runtime": {
+    "store_model_io": true
+  }
+}

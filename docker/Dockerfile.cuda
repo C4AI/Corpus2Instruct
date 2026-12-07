@@ -1,0 +1,60 @@
+# GPU image: local generation and local judging with vLLM.
+#
+# The CPU image (Dockerfile.cpu) covers planning, preflight, export and the
+# tests. Use this one only where there are NVIDIA GPUs.
+#
+# Build:
+#   docker build -f docker/Dockerfile.cuda -t corpus2instruct:cuda .
+#   docker build -f docker/Dockerfile.cuda --build-arg VLLM_VERSION=0.30.0 ...
+#
+# Run (the run script and the sbatch do this for you):
+#   docker run --rm --gpus '"device=0"' --ipc=host --user "$(id -u):$(id -g)" \
+#     -e HOME=/tmp -v "$PWD":/work -w /work corpus2instruct:cuda hardware
+
+# Built on the official vLLM image rather than on a bare CUDA base: vLLM, torch
+# and the CUDA runtime ship already matched, including the sm_120 kernels that
+# Blackwell cards (RTX 5090, RTX PRO 6000) need. Installing vLLM with pip on top
+# of a CUDA base is where torch/CUDA mismatches come from.
+#
+# Pinned, never a range. vLLM changes engine APIs between minors and this
+# project imports vllm.v1.engine.async_llm directly. Verify a bump with
+# `corpus2instruct hardware` and a short real run before rolling it out.
+ARG VLLM_VERSION=0.29.0
+FROM vllm/vllm-openai:v${VLLM_VERSION}
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_BREAK_SYSTEM_PACKAGES=1 \
+    # Weights land here; mount host storage over /cache so a rebuild or a new
+    # container does not download tens of gigabytes again.
+    HF_HOME=/cache/huggingface
+
+WORKDIR /workspace
+
+# Freeze what the base image ships and install against it as a constraint. If
+# our dependency ranges disagree with vLLM's, the build fails here, loudly,
+# instead of pip quietly swapping a library vLLM was compiled against.
+#
+# No `datasets` here: no release of it accepts the fsspec and dill that vLLM
+# pins (validation job 10955). It is only needed to read a Hugging Face source,
+# which happens at plan time in the CPU image; this image runs frozen plans. It
+# keeps pyarrow for Parquet exports.
+COPY pyproject.toml README.md ./
+COPY corpus2instruct/__init__.py corpus2instruct/__init__.py
+RUN pip freeze | grep -v -E '^(-e |corpus2instruct)' > /tmp/vllm-constraints.txt \
+    && pip install -c /tmp/vllm-constraints.txt -e '.[openai]' 'pyarrow>=18,<24'
+
+COPY . .
+RUN pip install -c /tmp/vllm-constraints.txt --no-deps -e .
+
+# Containers run as the host user so run directories on a mounted volume are
+# not left root-owned; these must be writable by any uid.
+RUN mkdir -p /cache /output && chmod 1777 /cache /output
+
+RUN python3 -c "import vllm; from vllm.v1.engine.async_llm import AsyncLLM; \
+from vllm.engine.arg_utils import AsyncEngineArgs; import corpus2instruct; \
+print('vllm', vllm.__version__, '| AsyncLLM import ok')"
+
+ENTRYPOINT ["corpus2instruct"]
+CMD ["--help"]

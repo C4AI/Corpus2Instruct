@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -23,6 +24,10 @@ def _friendly_attempt_reason(error: str | None, issues: list[str], status: str) 
         return ", ".join(issues)
     return status
 
+
+# Retries for claiming a checkpoint file index while replicas compete for it.
+_CHECKPOINT_INDEX_ATTEMPTS = 20
+_CHECKPOINT_INDEX_BACKOFF = 0.05
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS slots (
@@ -183,6 +188,24 @@ ATTEMPT_OUTCOMES = (
 )
 
 
+def _shard_clause(table: str, shard_index: int, shard_count: int) -> tuple[str, str, list[int]]:
+    """SQL fragments restricting a table to one shard's documents.
+
+    Returns (join, predicate, params). Both are empty for an unsharded run so
+    the single-worker query stays exactly what it was.
+    """
+    if shard_count < 1 or not 0 <= shard_index < shard_count:
+        raise ValueError(f"invalid shard {shard_index}/{shard_count}")
+    if shard_count == 1:
+        return "", "", []
+    return (
+        f" JOIN documents ON documents.id = {table}.document_id",
+        " AND documents.ordinal % ? = ?",
+        [shard_count, shard_index],
+    )
+
+
+
 class RunState:
     def __init__(self, path: str | Path, *, read_only: bool = False) -> None:
         self.path = Path(path)
@@ -249,6 +272,12 @@ class RunState:
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_slots_attempt_count ON slots(attempt_count)")
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_attempts_status ON attempts(status)")
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_attempts_slot_attempt ON attempts(slot_id, attempt_no)")
+            # record_attempt and record_skip look the attempt up by request_id
+            # once per backend result. Without this index each lookup scans
+            # every attempt row with its JSON: 634 ms at 156k attempts in the
+            # CutIA run, growing with the run, and the main thread fell behind
+            # the GPUs. With it, 0.03 ms.
+            self.connection.execute("CREATE INDEX IF NOT EXISTS idx_attempts_request_id ON attempts(request_id)")
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_documents_role_ordinal ON documents(role, ordinal)")
             self.connection.execute("CREATE INDEX IF NOT EXISTS idx_checkpoint_items_format ON checkpoint_items(format, split)")
 
@@ -296,17 +325,59 @@ class RunState:
                 ],
             )
 
-    def pending_slots(self, max_attempts: int, limit: int | None = None) -> list[tuple[PlannedSlot, int]]:
-        suffix = " ORDER BY ordinal"
+    def pending_slots(
+        self,
+        max_attempts: int,
+        limit: int | None = None,
+        shard_index: int = 0,
+        shard_count: int = 1,
+    ) -> list[tuple[PlannedSlot, int]]:
+        """Pending slots in plan order, optionally restricted to one shard.
+
+        Shards are cut on the document, never on the slot, so every task of a
+        document lands on the same worker and keeps sharing its prompt prefix
+        in the engine's cache.
+        """
+        if shard_count < 1 or not 0 <= shard_index < shard_count:
+            raise ValueError(f"invalid shard {shard_index}/{shard_count}")
         params: list[int] = [max_attempts]
+        if shard_count > 1:
+            query = (
+                "SELECT slots.* FROM slots "
+                "JOIN documents ON documents.id = slots.document_id "
+                "WHERE slots.status = 'pending' AND slots.attempt_count < ? "
+                "AND documents.ordinal % ? = ?"
+            )
+            params.extend([shard_count, shard_index])
+            suffix = " ORDER BY slots.ordinal"
+        else:
+            query = "SELECT * FROM slots WHERE status = 'pending' AND attempt_count < ?"
+            suffix = " ORDER BY ordinal"
         if limit is not None:
             suffix += " LIMIT ?"
             params.append(limit)
-        rows = self.connection.execute(
-            "SELECT * FROM slots WHERE status = 'pending' AND attempt_count < ?" + suffix,
-            params,
-        ).fetchall()
+        rows = self.connection.execute(query + suffix, params).fetchall()
         return [(slot_from_row(row), int(row["attempt_count"]) + 1) for row in rows]
+
+    def shard_progress(self, max_attempts: int, shard_index: int, shard_count: int) -> dict[str, int]:
+        """Slot counts for one shard, so a worker can judge its own slice.
+
+        Run-wide counts cannot answer this: a worker that finished its
+        documents is done even while its siblings still have work.
+        """
+        if shard_count < 1 or not 0 <= shard_index < shard_count:
+            raise ValueError(f"invalid shard {shard_index}/{shard_count}")
+        row = self.connection.execute(
+            "SELECT "
+            "SUM(CASE WHEN slots.status = 'pending' AND slots.attempt_count < ? THEN 1 ELSE 0 END) AS pending, "
+            "SUM(CASE WHEN slots.status = 'pending' AND slots.attempt_count >= ? THEN 1 ELSE 0 END) AS exhausted, "
+            "SUM(CASE WHEN slots.status IN ('accepted', 'skipped') THEN 1 ELSE 0 END) AS terminal, "
+            "COUNT(*) AS total "
+            "FROM slots JOIN documents ON documents.id = slots.document_id "
+            "WHERE documents.ordinal % ? = ?",
+            (max_attempts, max_attempts, shard_count, shard_index),
+        ).fetchone()
+        return {key: int(row[key] or 0) for key in ("pending", "exhausted", "terminal", "total")}
 
     def slots(self, limit: int | None = None) -> list[PlannedSlot]:
         suffix = " ORDER BY ordinal"
@@ -838,13 +909,34 @@ class RunState:
         for row in rows:
             yield SFTCandidate.model_validate_json(row["candidate_json"])
 
-    def generated_candidates_batch(self, limit: int) -> Iterator[SFTCandidate]:
-        rows = self.connection.execute(
-            "SELECT a.candidate_json FROM attempts a JOIN slots s ON s.id = a.slot_id "
-            "WHERE a.status = 'generated' AND a.candidate_json IS NOT NULL "
-            "ORDER BY s.ordinal, a.attempt_no LIMIT ?",
-            (limit,),
-        )
+    def generated_candidates_batch(
+        self, limit: int, shard_index: int = 0, shard_count: int = 1
+    ) -> Iterator[SFTCandidate]:
+        """Candidates awaiting evaluation, restricted to this worker's documents.
+
+        Without the shard filter a worker evaluates and checkpoints candidates
+        another worker generated, and the same candidate reaches two checkpoint
+        files.
+        """
+        if shard_count < 1 or not 0 <= shard_index < shard_count:
+            raise ValueError(f"invalid shard {shard_index}/{shard_count}")
+        if shard_count > 1:
+            rows = self.connection.execute(
+                "SELECT a.candidate_json FROM attempts a "
+                "JOIN slots s ON s.id = a.slot_id "
+                "JOIN documents d ON d.id = s.document_id "
+                "WHERE a.status = 'generated' AND a.candidate_json IS NOT NULL "
+                "AND d.ordinal % ? = ? "
+                "ORDER BY s.ordinal, a.attempt_no LIMIT ?",
+                (shard_count, shard_index, limit),
+            )
+        else:
+            rows = self.connection.execute(
+                "SELECT a.candidate_json FROM attempts a JOIN slots s ON s.id = a.slot_id "
+                "WHERE a.status = 'generated' AND a.candidate_json IS NOT NULL "
+                "ORDER BY s.ordinal, a.attempt_no LIMIT ?",
+                (limit,),
+            )
         for row in rows:
             yield SFTCandidate.model_validate_json(row["candidate_json"])
 
@@ -892,9 +984,12 @@ class RunState:
                     (candidate_fingerprint(candidate.instruction, candidate.input, candidate.output), candidate.id),
                 )
 
-    def accepted_candidates(self) -> Iterator[SFTCandidate]:
+    def accepted_candidates(self, shard_index: int = 0, shard_count: int = 1) -> Iterator[SFTCandidate]:
+        join, where, params = _shard_clause("slots", shard_index, shard_count)
         rows = self.connection.execute(
-            "SELECT accepted_candidate FROM slots WHERE status = 'accepted' ORDER BY ordinal"
+            "SELECT slots.accepted_candidate FROM slots" + join
+            + " WHERE slots.status = 'accepted'" + where + " ORDER BY slots.ordinal",
+            params,
         )
         for row in rows:
             yield SFTCandidate.model_validate_json(row["accepted_candidate"])
@@ -905,17 +1000,29 @@ class RunState:
             counts[candidate.document_id] = counts.get(candidate.document_id, 0) + 1
         return counts
 
-    def counts(self) -> dict[str, int]:
+    def counts(self, shard_index: int = 0, shard_count: int = 1) -> dict[str, int]:
+        """Slot and attempt totals, optionally for one shard only.
+
+        A worker's report must describe its own slice; run-wide numbers make a
+        replica look as if it did the whole run.
+        """
+        slot_join, slot_where, slot_params = _shard_clause("slots", shard_index, shard_count)
+        attempt_join, attempt_where, attempt_params = _shard_clause("attempts", shard_index, shard_count)
         slots = self.connection.execute(
-            "SELECT COUNT(*) total, SUM(status = 'accepted') accepted, SUM(status = 'skipped') skipped, "
-            "SUM(status = 'pending') pending FROM slots"
+            "SELECT COUNT(*) total, SUM(slots.status = 'accepted') accepted, "
+            "SUM(slots.status = 'skipped') skipped, SUM(slots.status = 'pending') pending "
+            "FROM slots" + slot_join + " WHERE 1 = 1" + slot_where,
+            slot_params,
         ).fetchone()
         attempts = self.connection.execute(
-            "SELECT COUNT(*) total, SUM(status = 'reject') rejected, SUM(status = 'review') reviewed, "
-            "SUM(status = 'error') errors, SUM(status = 'generated') generated, "
-            "SUM(dispatched = 1) dispatched_calls, "
-            "SUM(backend_result_received = 1) completed_calls, "
-            "SUM(speculative = 1) speculative FROM attempts"
+            "SELECT COUNT(*) total, SUM(attempts.status = 'reject') rejected, "
+            "SUM(attempts.status = 'review') reviewed, SUM(attempts.status = 'error') errors, "
+            "SUM(attempts.status = 'generated') generated, "
+            "SUM(attempts.dispatched = 1) dispatched_calls, "
+            "SUM(attempts.backend_result_received = 1) completed_calls, "
+            "SUM(attempts.speculative = 1) speculative "
+            "FROM attempts" + attempt_join + " WHERE 1 = 1" + attempt_where,
+            attempt_params,
         ).fetchone()
         plan = self.get_metadata("plan", {})
         # Assigned runs never invoke a judge. Keep the historical JSON scan
@@ -923,7 +1030,9 @@ class RunState:
         llm_judged = 0
         if not isinstance(plan, dict) or plan.get("recipe") != "assigned-v1":
             llm_judged = self.connection.execute(
-                "SELECT COUNT(*) FROM attempts WHERE evaluation_json LIKE '%\"selected_for_llm\":true%'"
+                "SELECT COUNT(*) FROM attempts" + attempt_join +
+                " WHERE attempts.evaluation_json LIKE '%\"selected_for_llm\":true%'" + attempt_where,
+                attempt_params,
             ).fetchone()[0]
         return {
             "target": int(slots["total"] or 0),
@@ -941,26 +1050,36 @@ class RunState:
             "llm_judged": int(llm_judged or 0),
         }
 
-    def progress_counts(self, max_attempts: int) -> dict[str, int]:
-        counts = self.counts()
+    def progress_counts(
+        self, max_attempts: int, shard_index: int = 0, shard_count: int = 1
+    ) -> dict[str, int]:
+        counts = self.counts(shard_index, shard_count)
+        join, where, params = _shard_clause("slots", shard_index, shard_count)
         exhausted = self.connection.execute(
-            "SELECT COUNT(*) FROM slots WHERE status = 'pending' AND attempt_count >= ?",
-            (max_attempts,),
+            "SELECT COUNT(*) FROM slots" + join +
+            " WHERE slots.status = 'pending' AND slots.attempt_count >= ?" + where,
+            [max_attempts, *params],
         ).fetchone()[0]
         pending = self.connection.execute(
-            "SELECT COUNT(*) FROM slots WHERE status = 'pending' AND attempt_count < ?",
-            (max_attempts,),
+            "SELECT COUNT(*) FROM slots" + join +
+            " WHERE slots.status = 'pending' AND slots.attempt_count < ?" + where,
+            [max_attempts, *params],
         ).fetchone()[0]
         counts["exhausted"] = int(exhausted or 0)
         counts["pending"] = int(pending or 0)
         counts["finalized"] = counts["accepted"] + counts["skipped"]
         return counts
 
-    def token_totals(self) -> dict[str, int | float]:
+    def token_totals(self, shard_index: int = 0, shard_count: int = 1) -> dict[str, int | float]:
+        join, where, params = _shard_clause("attempts", shard_index, shard_count)
         row = self.connection.execute(
-            "SELECT SUM(input_tokens) input_tokens, SUM(cached_input_tokens) cached_input_tokens, "
-            "SUM(cache_write_tokens) cache_write_tokens, SUM(output_tokens) output_tokens, "
-            "SUM(reasoning_tokens) reasoning_tokens FROM attempts"
+            "SELECT SUM(attempts.input_tokens) input_tokens, "
+            "SUM(attempts.cached_input_tokens) cached_input_tokens, "
+            "SUM(attempts.cache_write_tokens) cache_write_tokens, "
+            "SUM(attempts.output_tokens) output_tokens, "
+            "SUM(attempts.reasoning_tokens) reasoning_tokens "
+            "FROM attempts" + join + " WHERE 1 = 1" + where,
+            params,
         ).fetchone()
         input_tokens = int(row["input_tokens"] or 0)
         cached_tokens = int(row["cached_input_tokens"] or 0)
@@ -975,19 +1094,26 @@ class RunState:
             "cache_hit_rate": round(cached_tokens / input_tokens, 6) if input_tokens else 0.0,
         }
 
-    def cost_totals(self) -> dict[str, int | float]:
+    def cost_totals(self, shard_index: int = 0, shard_count: int = 1) -> dict[str, int | float]:
+        join, where, params = _shard_clause("attempts", shard_index, shard_count)
         row = self.connection.execute(
-            "SELECT COALESCE(SUM(actual_cost_microusd), 0) actual, "
-            "COALESCE(SUM(estimated_cost_microusd), 0) estimated, "
-            "COALESCE(SUM(CASE WHEN status IN ('reserved', 'prepared', 'inflight') "
-            "AND actual_cost_microusd IS NULL THEN estimated_cost_microusd ELSE 0 END), 0) reserved "
-            "FROM attempts"
+            "SELECT COALESCE(SUM(attempts.actual_cost_microusd), 0) actual, "
+            "COALESCE(SUM(attempts.estimated_cost_microusd), 0) estimated, "
+            "COALESCE(SUM(CASE WHEN attempts.status IN ('reserved', 'prepared', 'inflight') "
+            "AND attempts.actual_cost_microusd IS NULL THEN attempts.estimated_cost_microusd "
+            "ELSE 0 END), 0) reserved "
+            "FROM attempts" + join + " WHERE 1 = 1" + where,
+            params,
         ).fetchone()
         actual = int(row["actual"] or 0)
         estimated = int(row["estimated"] or 0)
         reserved = int(row["reserved"] or 0)
+        slot_join, slot_where, slot_params = _shard_clause("slots", shard_index, shard_count)
         accepted = int(
-            self.connection.execute("SELECT COUNT(*) FROM slots WHERE status = 'accepted'").fetchone()[0]
+            self.connection.execute(
+                "SELECT COUNT(*) FROM slots" + slot_join + " WHERE slots.status = 'accepted'" + slot_where,
+                slot_params,
+            ).fetchone()[0]
         )
         return {
             "actual_cost_microusd": actual,
@@ -1003,13 +1129,17 @@ class RunState:
             ),
         }
 
-    def costs_by_task(self) -> dict[str, dict[str, int | float]]:
+    def costs_by_task(
+        self, shard_index: int = 0, shard_count: int = 1
+    ) -> dict[str, dict[str, int | float]]:
+        join, where, params = _shard_clause("a", shard_index, shard_count)
         rows = self.connection.execute(
             "SELECT s.task task, COUNT(*) calls, "
             "COALESCE(SUM(a.actual_cost_microusd), 0) actual, "
             "COALESCE(SUM(CASE WHEN a.status = 'accept' THEN 1 ELSE 0 END), 0) accepted "
-            "FROM attempts a JOIN slots s ON s.id = a.slot_id "
-            "GROUP BY s.task ORDER BY s.task"
+            "FROM attempts a JOIN slots s ON s.id = a.slot_id" + join +
+            " WHERE 1 = 1" + where + " GROUP BY s.task ORDER BY s.task",
+            params,
         ).fetchall()
         return {
             str(row["task"]): {
@@ -1158,18 +1288,25 @@ class RunState:
         ).fetchall()
         return {f"{row['task']}:{row['difficulty']}": int(row["count"]) for row in rows}
 
-    def skip_counts(self) -> tuple[dict[str, int], dict[str, int]]:
+    def skip_counts(
+        self, shard_index: int = 0, shard_count: int = 1
+    ) -> tuple[dict[str, int], dict[str, int]]:
+        join, where, params = _shard_clause("slots", shard_index, shard_count)
         by_task = {
             str(row["task"]): int(row["count"])
             for row in self.connection.execute(
-                "SELECT task, COUNT(*) count FROM slots WHERE status = 'skipped' GROUP BY task ORDER BY task"
+                "SELECT slots.task task, COUNT(*) count FROM slots" + join +
+                " WHERE slots.status = 'skipped'" + where + " GROUP BY slots.task ORDER BY slots.task",
+                params,
             )
         }
         by_reason = {
             str(row["skip_reason"]): int(row["count"])
             for row in self.connection.execute(
-                "SELECT skip_reason, COUNT(*) count FROM slots "
-                "WHERE status = 'skipped' GROUP BY skip_reason ORDER BY skip_reason"
+                "SELECT slots.skip_reason skip_reason, COUNT(*) count FROM slots" + join +
+                " WHERE slots.status = 'skipped'" + where +
+                " GROUP BY slots.skip_reason ORDER BY slots.skip_reason",
+                params,
             )
         }
         return by_task, by_reason
@@ -1295,6 +1432,50 @@ class RunState:
         ).fetchone()
         value = row["value"]
         return (int(value) if value is not None else -1) + 1
+
+    def release_checkpoint_index(self, format_name: str, split: str, shard_index: int) -> None:
+        """Give back an index whose shard closed empty."""
+        with self.connection:
+            self.connection.execute(
+                "DELETE FROM checkpoint_shards WHERE format = ? AND split = ? AND shard_index = ? AND status = 'open'",
+                (format_name, split, shard_index),
+            )
+
+    def reserve_checkpoint_index(self, format_name: str, split: str) -> int:
+        """Claim the next checkpoint file index for this writer.
+
+        Reading MAX+1 and inserting later is a race once replicas share a run:
+        two writers pick the same index and one overwrites the other's shard.
+        Claiming the row inside one transaction serialises them on SQLite's
+        write lock, so every writer leaves with a distinct index.
+        """
+        # BEGIN IMMEDIATE, not the default deferred transaction: deferred takes
+        # the write lock only at the INSERT, so two writers can both read the
+        # same MAX and the loser hits a UNIQUE violation.
+        for _attempt in range(_CHECKPOINT_INDEX_ATTEMPTS):
+            try:
+                self.connection.execute("BEGIN IMMEDIATE")
+                row = self.connection.execute(
+                    "SELECT MAX(shard_index) value FROM checkpoint_shards WHERE format = ? AND split = ?",
+                    (format_name, split),
+                ).fetchone()
+                index = (int(row["value"]) if row["value"] is not None else -1) + 1
+                self.connection.execute(
+                    "INSERT INTO checkpoint_shards(format, split, shard_index, path, row_count, status) "
+                    "VALUES (?, ?, ?, '', 0, 'open')",
+                    (format_name, split, index),
+                )
+                self.connection.commit()
+                return index
+            except sqlite3.IntegrityError:
+                self.connection.rollback()
+            except sqlite3.OperationalError:
+                self.connection.rollback()
+                time.sleep(_CHECKPOINT_INDEX_BACKOFF)
+        raise RuntimeError(
+            f"could not reserve a checkpoint index for {format_name}/{split} after "
+            f"{_CHECKPOINT_INDEX_ATTEMPTS} attempts"
+        )
 
     def checkpoint_item_exists(self, candidate_id: str, format_name: str, split: str = "train") -> bool:
         row = self.connection.execute(
