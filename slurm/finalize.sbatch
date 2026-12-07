@@ -9,6 +9,10 @@
 # verify integrity, export, and only then copy. The scratch is removed only
 # after a verified copy, and marked so no cleanup can take it earlier.
 #
+# The export runs only once the run is completed (SFT_FINALIZE_EXPORT=auto). A
+# run that ends partial, with exhausted slots, is exported later from NFS by
+# slurm/export.sbatch.
+#
 # NAO usar '#!/bin/bash -l'.
 #SBATCH --job-name=sft-finalize
 #SBATCH --partition=dgx

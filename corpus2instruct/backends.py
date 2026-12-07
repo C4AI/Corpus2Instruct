@@ -1042,8 +1042,9 @@ class OpenAICompatibleBackend:
             close()
 
 
-# Documents remembered for data parallel routing. Far more than are ever in
-# flight at once, so the tasks of a document never lose their rank.
+# Documents remembered for data parallel routing and for the priority order.
+# Far more than are ever in flight at once, so the tasks of a document never
+# lose their rank nor their place in the queue.
 DP_DOCUMENT_MEMORY = 65_536
 
 

@@ -17,7 +17,7 @@ produz os mesmos exemplos.
 - Acesso ao Slurm, partição `dgx`. Jobs só de CPU também vão para ela.
 - Docker no nó de computação. As imagens são construídas lá mesmo, na primeira
   vez em que um job precisa delas.
-- `HF_TOKEN` em `~/.secrets/tokens`, para o pool e os modelos fechados.
+- `HF_TOKEN` em `~/.secrets/tokens`, para o pool, os modelos fechados e a publicação.
 - Uma base rotulada com `sft_applicable_tasks` (contrato `task-labels-v2`),
   dentro do projeto ou num caminho legível pelo host.
 
@@ -67,8 +67,11 @@ tokens de entrada, 77 % em cache, e 481 de saída):
 | Passo de 4.096 tokens | 4.096 | 293 mil tokens | 10,1 mil tokens/s |
 | Passo do tamanho do maior CUDA graph | 384 | 352 mil tokens | 13,1 mil tokens/s |
 
-Nesse ritmo saem 21 a 23 pares aceitos por segundo: os 5,86 milhões de pares
-do CutIA levam cerca de 3 dias.
+Na run inteira, a média ficou abaixo disso. O primeiro bloco fez ~14,5 pares
+aceitos por segundo, porque o motor estava meio vazio (ver *Manter o motor
+cheio*). Depois das correções foram 20,5 por segundo. Os 5,86 milhões de pares
+levaram ~4,5 dias (02/12 a 07/12/2026), contando as ~9 h da cauda final, em que
+os poucos documentos restantes não enchem o motor.
 
 **O passo não pode passar do maior CUDA graph.** Os ranks de DP executam cada
 passo juntos, porque em toda camada MoE trocam tokens entre si. O vLLM
@@ -129,8 +132,8 @@ requisições são preparadas pela thread que alimenta o motor, à medida que el
 as aceita, e os candidatos são avaliados enquanto o ciclo ainda gera. Antes,
 o ciclo inteiro era preparado antes de gerar e avaliado depois, com as GPUs
 paradas nos dois intervalos (≈ 8 % do tempo na run CutIA de 02/12/2026). Resta
-a cauda do ciclo, quando as últimas requisições terminam sem novas entrando;
-ciclos grandes (65.536 ou mais) a diluem.
+a cauda do ciclo, quando as últimas requisições terminam sem novas entrando.
+Ciclos grandes a diluem; no CutIA, 524.288 slots.
 
 ## Execução
 
@@ -156,6 +159,25 @@ SFT_TP_SIZE=1 SFT_DP_SIZE=8 SFT_EXPERT_PARALLEL=1 SFT_MAX_NUM_SEQS=192 \
 slurm/submit_generate.sh NOME --replicas 8
 slurm/submit_generate.sh NOME --replicas 8 --after-ok 14130   # esperar outro job
 ```
+
+O finalize só exporta quando a run termina `completed`. Uma run que termina
+`partial` precisa de export separado. Isso acontece quando sobram slots
+esgotados, ou seja, pares cujas `max_attempts_per_slot` tentativas foram todas
+reprovadas. O export separado é este:
+
+```bash
+# 5. Exportar uma run que já está no NFS (CPU). Copia só o run.db para o NVMe,
+#    gera os exports lá e devolve apenas exports/, substituindo a versão anterior.
+sbatch slurm/export.sbatch NOME
+
+# 6. Publicar no Hugging Face (Parquet, uma config por formato). O repositório é
+#    criado público e com acesso controlado manual; o controle de acesso é
+#    conferido no Hub antes do envio. Reenviar o job continua o envio.
+sbatch slurm/publish_hf.sbatch NOME br-llm-data/NOME-DO-DATASET docs/cards/NOME.md
+```
+
+A publicação roda na imagem CUDA. O OpenSSL 3.0 dela não é afetado pelo buraco
+negro de PMTU da rede do cluster, que trava o handshake TLS do OpenSSL ≥ 3.5.
 
 As variáveis `SFT_*` exportadas no shell chegam ao container: o `sbatch` leva o
 ambiente, e o `generate.sbatch` repassa cada uma com o valor explícito.
@@ -187,20 +209,23 @@ checkpoint do WAL e conferir a integridade do banco.
 runs/NOME/
   plan.json, config.resolved.json, manifest.json
   run.db                      slots, tentativas, eventos (inclui engine_plan por réplica)
-  report.shard-NNN.json       relatório de cada réplica: status da sua fatia, tokens, vazão
-  progress.shard-NNN.json
+  report.json                 relatório da run (com réplicas, report.shard-NNN.json por fatia)
+  progress.json               progresso (com réplicas, progress.shard-NNN.json)
   checkpoints/                aceitos gravados durante a run
   exports/messages|prompt_completion|alpaca/train.jsonl
 ```
 
-Uma réplica termina `completed` quando a sua fatia não tem mais pendências.
-Com réplicas, o status da run inteira é o do conjunto dos relatórios.
+Uma réplica termina `completed` quando todos os slots da sua fatia foram
+aceitos ou pulados. Se algum se esgotou sem ser aceito, termina `partial`. Com
+réplicas, o status da run inteira é o do conjunto dos relatórios.
 
 ## Integração com o pipeline
 
 A entrada é a base rotulada pelo `tools/dataset_task_labeler` (pool
 `br-llm-data/cutia-sft-base-pool-v1`, com o commit dos rótulos). A saída são os
-exports de `runs/NOME/exports/`, publicados no fim da fase. A bateria de
+exports de `runs/NOME/exports/`, publicados no fim da fase por
+`slurm/publish_hf.sbatch`. O card de cada publicação fica em `docs/cards/`. O
+CutIA está em `br-llm-data/cutia-sft-qwen235b-think-v1`. A bateria de
 validação em hardware real está em [`validation/README.md`](../validation/README.md).
 Rode-a depois de mudar `hardware.py`, `runtime_engine.py`, os scripts do Slurm
 ou a versão do vLLM.

@@ -34,7 +34,7 @@ configs:
 Este conjunto tem **5.687.426 exemplos sintéticos de instrução em português brasileiro**. Ele é
 destinado ao SFT dos modelos CutIA.
 
-- **Origem dos exemplos:** foram gerados com o Corpus2Instruct (C4AI)
+- **Origem dos exemplos:** foram gerados com o Corpus2Instruct, de Matheus Costa Monteiro (C4AI),
   a partir dos 300 mil documentos de
   [`br-llm-data/cutia-sft-base-pool-v1`](https://huggingface.co/datasets/br-llm-data/cutia-sft-base-pool-v1).
 - **Como as tarefas foram escolhidas:** cada documento recebeu tarefas atribuídas por um rotulador
@@ -52,6 +52,11 @@ destinado ao SFT dos modelos CutIA.
 | Aceitos | 5.687.426 (97,0%) |
 | Tokens processados | 13,6 bi de entrada (77% em cache de prefixo) e 3,4 bi de saída |
 | Hash da configuração | `d04f8198424ecbea61d0738b71b3358f38ef7f2a7ded13895f92b62b1fa4ff4e` |
+
+**Créditos:** o Corpus2Instruct é de autoria de **Matheus Costa Monteiro** (MONTEIRO, M. C.). Também
+são dele a receita `assigned-v1`, o catálogo de 25 tarefas com os seus prompts e validadores e o
+rotulador de tarefas (`dataset_task_labeler`). Se usar este conjunto, cite o Corpus2Instruct
+(ver [Créditos e citação](#créditos-e-citação)).
 
 ## Formatos
 
@@ -168,6 +173,26 @@ O conjunto é composto. O conteúdo derivado da Wikipedia e das suas reescritas 
 Wikipedia (CC BY-SA), que exige atribuição e compartilhamento pela mesma licença. O conteúdo
 derivado do Corpus Carolina segue a licença de cada documento de origem, registrada no pool. Confira
 a licença de cada componente antes de redistribuir. O acesso é liberado manualmente pelo grupo.
+
+## Créditos e citação
+
+- **Corpus2Instruct, receita, catálogo de tarefas, prompts, validadores e rotulador:** Matheus
+  Costa Monteiro ([ORCID 0009-0009-4542-6236](https://orcid.org/0009-0009-4542-6236),
+  [Lattes](https://lattes.cnpq.br/3420386831460864)), C4AI.
+- **Geração:** feita na DGX H100 do grupo, com a camada de execução em Slurm e Docker do
+  Corpus2Instruct.
+- **Documentos de origem:** autores da Wikipedia em português e do Corpus Carolina. Cada fonte
+  conserva os seus créditos e a sua licença.
+
+```bibtex
+@software{monteiro_corpus2instruct_2026,
+  author  = {Monteiro, Matheus Costa},
+  title   = {Corpus2Instruct: geração local de datasets para instruction tuning},
+  version = {0.4.0},
+  year    = {2026},
+  url     = {https://github.com/C4AI/Corpus2Instruct}
+}
+```
 
 ## Arquivos
 
