@@ -1,0 +1,42 @@
+{
+  "planning_mode": "document_task_matrix",
+  "name": "validation-t9-resume",
+  "language": "pt-BR",
+  "source": {
+    "plugin": "local",
+    "params": {
+      "path": "runs/validation-corpus.jsonl",
+      "format": "jsonl"
+    }
+  },
+  "selection": {
+    "count": 8,
+    "seed": 42,
+    "filters": {
+      "metadata.collection": "scielo"
+    }
+  },
+  "target": {
+    "max_attempts_per_slot": 3
+  },
+  "generation": {
+    "plugin": "vllm_local",
+    "model": "google/gemma-4-31B-it-qat-w4a16-ct",
+    "context_window": 32768,
+    "max_input_tokens": 28160,
+    "max_output_tokens": 4096
+  },
+  "output": {
+    "formats": [
+      "messages",
+      "prompt_completion",
+      "alpaca"
+    ],
+    "containers": [
+      "jsonl"
+    ]
+  },
+  "runtime": {
+    "store_model_io": false
+  }
+}

@@ -37,6 +37,7 @@ Hugging Face ou em APIs, crie uma `.env` na raiz a partir de
 | Selecionar o pool e classificar tarefas | [Rotulador](tools/dataset_task_labeler/README.md) · [Rotulagem com Muse](docs/rotulagem-muse.md) |
 | Gerar SFT a partir de documentos rotulados | [Geração](docs/geracao-cutia.md) · [Tarefas e contratos](docs/assigned-pairs.md) |
 | Retomar runs em outra máquina | [Retomada](docs/retomada.md) · [Migração 0.4.0](docs/migracao-corpus2instruct.md) |
+| Gerar na DGX (Slurm + Docker), exportar e publicar | [Execução na DGX](docs/execucao-dgx.md) |
 
 ## Citação e licença
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 
@@ -66,5 +67,11 @@ def candidate_source_reference(*values: str) -> str | None:
 
 
 def candidate_fingerprint(*values: str) -> str:
-    """Return a stable normalized representation of user-facing SFT content."""
-    return "\x1f".join(_normalize(value) for value in values)
+    """Stable identity of user-facing SFT content, as a digest.
+
+    This value is a PRIMARY KEY in accepted_fingerprints. Returning the joined
+    text made SQLite index every accepted example in full, storing the dataset a
+    second time inside a B-tree and comparing multi-kilobyte keys on insert.
+    """
+    joined = "\x1f".join(_normalize(value) for value in values)
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()

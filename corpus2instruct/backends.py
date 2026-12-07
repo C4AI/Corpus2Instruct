@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import inspect
 import json
+import math
 import multiprocessing
 import os
 import re
@@ -11,6 +12,7 @@ import threading
 import time
 import traceback
 import uuid
+from collections import OrderedDict
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
@@ -21,8 +23,14 @@ from corpus2instruct.prompts import without_evidence_payload
 from corpus2instruct.registry import create, register
 
 
+_THINK_BLOCK = re.compile(r"^\s*<think>.*?</think>\s*", re.DOTALL | re.IGNORECASE)
+
+
 def _parse_json(text: str) -> dict[str, Any]:
-    cleaned = text.strip()
+    # Reasoning models (Qwen3 thinking, mR3) emit <think>...</think> before the
+    # answer when the server runs without a reasoning parser. The block often
+    # contains braces, so it has to go before any brace-matching fallback.
+    cleaned = _THINK_BLOCK.sub("", text.strip()).strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s*```$", "", cleaned)
     try:
@@ -496,7 +504,100 @@ def _fake_legacy_task_payload(
     raise ValueError(f"fake backend does not implement legacy task {request.task!r}")
 
 
+def _fake_score_payload(request: GenerationRequest) -> dict[str, Any]:
+    """A deterministic rubric answer so the scoring pass is testable on CPU.
+
+    Scores vary with the candidate id instead of being constant, which keeps a
+    test from passing on a judge that always returns the same number.
+    """
+    payload = json.loads(request.messages[-1].content)
+    criteria = [str(item["criterio"]) for item in payload.get("rubric", [])]
+    seed = int(hashlib.sha256(str(request.metadata.get("candidate_id", "")).encode()).hexdigest()[:8], 16)
+    scores = {key: 2 + ((seed >> (index * 3)) % 4) for index, key in enumerate(criteria)}
+    weakest = min(scores, key=lambda key: (scores[key], key)) if scores else ""
+    return {
+        "scores": scores,
+        "weakest_criterion": weakest,
+        "justification": "Resposta sintetica do backend fake para teste do passe de pontuacao.",
+    }
+
+
+def _fake_mr3_payload(request: GenerationRequest) -> dict[str, Any]:
+    key = f"{request.metadata.get('candidate_id', '')}:{request.metadata.get('criterion', '')}"
+    seed = int(hashlib.sha256(key.encode()).hexdigest()[:8], 16)
+    return {"explanation": "Avaliacao sintetica do backend fake.", "score": str(2 + seed % 4)}
+
+
+# One utterance per intent that carries the cue task_contracts checks for.
+_FAKE_INTENT_UTTERANCES = {
+    "geral": "Ajude-me com uma tarefa.",
+    "data/hora": "Que horas são?",
+    "recomendação": "Recomende um passeio.",
+    "entrega": "Onde está minha entrega?",
+    "áudio": "Aumente o volume do áudio.",
+    "calendário": "Inclua uma reunião na agenda.",
+    "transporte": "Qual é a rota do ônibus?",
+    "listas": "Adicione arroz à lista.",
+    "clima": "Qual é a previsão do clima?",
+    "IoT": "Apague a luz do dispositivo IoT.",
+    "tocar/jogar": "Quero jogar uma partida.",
+    "culinária": "Mostre uma receita de bolo.",
+    "social": "Envie uma mensagem ao meu contato.",
+    "email": "Envie um email para a equipe.",
+    "perguntas e respostas": "Quero saber qual é a capital.",
+    "alarme": "Defina um alarme para amanhã.",
+    "notícias": "Leia as principais notícias.",
+    "música": "Toque uma música brasileira.",
+}
+
+
+def _required_answer_of(request: GenerationRequest) -> str | None:
+    """The balanced answer the prompt asked for, as a real model would read it."""
+    for message in reversed(request.messages):
+        if message.role != "user":
+            continue
+        try:
+            value = json.loads(message.content)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(value, dict) and value.get("required_answer") is not None:
+            return str(value["required_answer"])
+    return None
+
+
+def _polar_span(
+    sections: list[tuple[str, str]], polarity: str
+) -> tuple[str, dict[str, Any]] | None:
+    """A literal clause whose explicit polarity matches, for sentiment items."""
+    from corpus2instruct.task_contracts import (
+        _NEGATIVE_SENTIMENT,
+        _POSITIVE_SENTIMENT,
+        _normalize,
+    )
+
+    for section_id, text in sections:
+        for match in _SENTENCE.finditer(text):
+            sentence = match.group(0).strip()
+            for clause in [sentence, *(part.strip() for part in re.split(r"[,;]", sentence))]:
+                if len(clause) < 12 or clause not in text:
+                    continue
+                normalized = _normalize(clause)
+                positive = _POSITIVE_SENTIMENT.search(normalized) is not None
+                negative = _NEGATIVE_SENTIMENT.search(normalized) is not None
+                if (
+                    (polarity == "positiva" and positive and not negative)
+                    or (polarity == "negativa" and negative and not positive)
+                    or (polarity == "neutra" and positive == negative)
+                ):
+                    return clause, _evidence_for_text(section_id, text, clause)
+    return None
+
+
 def _fake_task_payload(request: GenerationRequest) -> dict[str, Any]:
+    if request.task == "score":
+        return _fake_score_payload(request)
+    if request.task == "score_criterion":
+        return _fake_mr3_payload(request)
     title, sections = _request_source(request)
     section_id, section = sections[0]
     passage = _first_sentence(section_id, section)
@@ -544,6 +645,8 @@ def _fake_task_payload(request: GenerationRequest) -> dict[str, Any]:
             "choices": choices_4,
             "answer": "A",
         }
+    # Balanced tasks: answer what the prompt required, as a real model must.
+    target = _required_answer_of(request)
     if request.task == "binary_qa_exact":
         return {
             "applicable": True,
@@ -551,28 +654,38 @@ def _fake_task_payload(request: GenerationRequest) -> dict[str, Any]:
             "risk": risk,
             "passage": passage,
             "question": f"{subject} é mencionado explicitamente?",
-            "answer": "Sim",
+            "answer": target or "Sim",
         }
     if request.task == "textual_entailment":
+        label = target or "Implicação"
+        quote = passage["quote"]
+        hypothesis = {
+            "Implicação": quote,
+            "Contradição": f"Não é verdade que {quote[:1].lower()}{quote[1:]}",
+            "Nenhuma": f"{subject} foi tema de um documentário exibido em 2031.",
+        }[label]
         return {
             "applicable": True,
             "system": system,
             "risk": risk,
             "premise": passage,
-            "hypothesis": passage["quote"],
-            "answer": "Implicação",
+            "hypothesis": hypothesis,
+            "answer": label,
             "evidence": [passage],
         }
     if request.task == "semantic_similarity":
+        if len(sentences) < 2:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        (first, first_evidence), (second, second_evidence) = sentences[0], sentences[1]
         return {
             "applicable": True,
             "system": system,
             "risk": risk,
-            "sentence_1": passage["quote"],
-            "sentence_2": passage["quote"],
-            "answer": "5",
-            "sentence_1_evidence": [passage],
-            "sentence_2_evidence": [passage],
+            "sentence_1": first,
+            "sentence_2": second,
+            "answer": target or "3",
+            "sentence_1_evidence": [first_evidence],
+            "sentence_2_evidence": [second_evidence],
         }
     if request.task == "extractive_qa":
         answer_match = _WORD.search(passage["quote"])
@@ -636,30 +749,42 @@ def _fake_task_payload(request: GenerationRequest) -> dict[str, Any]:
             "brazilian_evidence": [brazilian_evidence],
         }
     if request.task == "fact_verification_exact":
+        label = target or "Verdadeiro"
+        quote = passage["quote"]
+        claim = {
+            "Verdadeiro": quote,
+            "Falso": f"Não é verdade que {quote[:1].lower()}{quote[1:]}",
+            "Nenhum": f"{subject} recebeu um prêmio internacional em 2031.",
+        }[label]
         return {
             "applicable": True,
             "system": system,
             "risk": risk,
             "context": passage,
-            "claim": passage["quote"],
-            "answer": "Verdadeiro",
+            "claim": claim,
+            "answer": label,
         }
     if request.task == "sentiment_exact":
+        span = _polar_span(sections, target or "neutra")
+        if span is None:
+            return {"applicable": False, "reason": "insufficient_source_support"}
+        text_value, text_evidence = span
         return {
             "applicable": True,
             "system": system,
             "risk": risk,
-            "text": passage["quote"],
-            "answer": "neutra",
-            "evidence": [passage],
+            "text": text_value,
+            "answer": target or "neutra",
+            "evidence": [text_evidence],
         }
     if request.task == "intent_classification":
+        label = target or "perguntas e respostas"
         return {
             "applicable": True,
             "system": system,
             "risk": risk,
-            "utterance": f"Quero fazer uma pergunta sobre {subject}.",
-            "answer": "perguntas e respostas",
+            "utterance": _FAKE_INTENT_UTTERANCES[label],
+            "answer": label,
             "evidence": [passage],
         }
     raise ValueError(f"fake backend does not implement task {request.task!r}")
@@ -762,28 +887,68 @@ class FakeBackend:
 
 
 class OpenAICompatibleBackend:
+    """Any HTTP endpoint speaking Chat Completions: vLLM, SGLang, Ollama.
+
+    This is the portable path. A model served once over HTTP can be shared by
+    several runs, sit on a different GPU than the generator, or live on another
+    machine entirely, none of which an in-process engine allows.
+    """
+
     def __init__(self, config: GenerationConfig) -> None:
         try:
-            from openai import OpenAI
+            from openai import AsyncOpenAI, OpenAI
         except ImportError as exc:
             raise ImportError("OpenAI-compatible backends require the 'openai' extra") from exc
         self.config = config
         self.model = config.model
         params = config.params
         api_key = os.getenv(str(params.get("api_key_env") or "OPENAI_API_KEY"), "local-token")
-        self.client = OpenAI(
-            base_url=params.get("base_url"),
-            api_key=api_key,
-            timeout=float(params.get("timeout", 180)),
-        )
+        base_url = params.get("base_url")
+        timeout = float(params.get("timeout", 180))
+        self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+        # The async client is what lets max_inflight_requests mean anything:
+        # without it the worker falls back to one request at a time no matter
+        # how the batching is configured.
+        self.async_client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+        self._tokenizer = self._load_tokenizer(params)
+
+    @staticmethod
+    def _load_tokenizer(params: dict[str, Any]) -> Any | None:
+        """The served model's own tokenizer, when it can be loaded.
+
+        Counting characters is not good enough here: this number enforces
+        max_input_tokens, and Portuguese with diacritics does not tokenise at
+        the four-characters-per-token the old estimate assumed.
+        """
+        name = params.get("tokenizer")
+        if not name:
+            return None
+        try:
+            from transformers import AutoTokenizer
+
+            return AutoTokenizer.from_pretrained(
+                str(name),
+                revision=params.get("tokenizer_revision"),
+                trust_remote_code=bool(params.get("trust_remote_code", False)),
+                cache_dir=params.get("download_dir"),
+            )
+        except Exception:  # noqa: BLE001 - offline or gated: fall back, do not fail the run
+            return None
 
     def count_tokens(self, text: str) -> int:
-        return max(1, (len(text) + 3) // 4)
+        if self._tokenizer is not None:
+            return len(self._tokenizer.encode(text, add_special_tokens=False))
+        # Portuguese runs near 3.2 characters per token; 4.0 under-counts and
+        # lets a prompt overflow the window it was supposed to fit.
+        return max(1, math.ceil(len(text) / 3.2))
 
     def count_tokens_many(self, texts: Sequence[str]) -> list[int]:
-        return [self.count_tokens(text) for text in texts]
+        if self._tokenizer is None:
+            return [self.count_tokens(text) for text in texts]
+        encoded = self._tokenizer(list(texts), add_special_tokens=False)
+        return [len(ids) for ids in encoded["input_ids"]]
 
-    def generate_json(self, request: GenerationRequest) -> BackendResponse:
+    def _create_kwargs(self, request: GenerationRequest) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
             "model": self.model,
             "messages": [message.model_dump() for message in request.messages],
@@ -792,24 +957,36 @@ class OpenAICompatibleBackend:
         }
         if request.seed is not None:
             kwargs["seed"] = request.seed
-        try:
-            response = self.client.chat.completions.create(
-                **kwargs,
-                response_format={
-                    "type": "json_schema",
-                    "json_schema": {"name": "response", "strict": True, "schema": request.response_schema},
-                },
-            )
-        except TypeError:
-            kwargs.pop("seed", None)
-            response = self.client.chat.completions.create(**kwargs)
-        except Exception as exc:
-            status_code = getattr(exc, "status_code", None)
-            message = str(exc).lower()
-            if status_code == 400 and ("response_format" in message or "json_schema" in message):
-                response = self.client.chat.completions.create(**kwargs)
-            else:
-                raise
+        params = self.config.params
+        if params.get("top_p") is not None:
+            kwargs["top_p"] = float(params["top_p"])
+        # Server-specific sampling (vLLM top_k, min_p, chat template switches)
+        # travels in extra_body; Qwen3 thinking models degrade under greedy
+        # decoding and their authors ask for top_k sampling instead.
+        extra = dict(params.get("extra_body") or {})
+        for key in ("top_k", "min_p"):
+            if params.get(key) is not None:
+                extra[key] = params[key]
+        if extra:
+            kwargs["extra_body"] = extra
+        return kwargs
+
+    @staticmethod
+    def _schema_kwargs(request: GenerationRequest) -> dict[str, Any]:
+        return {
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "response", "strict": True, "schema": request.response_schema},
+            }
+        }
+
+    @staticmethod
+    def _is_schema_rejection(exc: BaseException) -> bool:
+        status_code = getattr(exc, "status_code", None)
+        message = str(exc).lower()
+        return status_code == 400 and ("response_format" in message or "json_schema" in message)
+
+    def _response_from(self, response: Any) -> BackendResponse:
         raw = response.choices[0].message.content or ""
         usage = getattr(response, "usage", None)
         return BackendResponse(
@@ -821,10 +998,81 @@ class OpenAICompatibleBackend:
             model=self.model,
         )
 
+    async def async_generate_json(self, request: GenerationRequest) -> BackendResponse:
+        kwargs = self._create_kwargs(request)
+        try:
+            response = await self.async_client.chat.completions.create(
+                **kwargs, **self._schema_kwargs(request)
+            )
+        except TypeError:
+            kwargs.pop("seed", None)
+            response = await self.async_client.chat.completions.create(**kwargs)
+        except Exception as exc:  # noqa: BLE001
+            if not self._is_schema_rejection(exc):
+                raise
+            # Some servers reject strict schemas; the payload is revalidated
+            # afterwards either way, so unconstrained output is still checked.
+            response = await self.async_client.chat.completions.create(**kwargs)
+        return self._response_from(response)
+
+    async def async_close(self) -> None:
+        close = getattr(self.async_client, "close", None)
+        if close:
+            result = close()
+            if inspect.isawaitable(result):
+                await result
+        self.close()
+
+    def generate_json(self, request: GenerationRequest) -> BackendResponse:
+        kwargs = self._create_kwargs(request)
+        try:
+            response = self.client.chat.completions.create(**kwargs, **self._schema_kwargs(request))
+        except TypeError:
+            kwargs.pop("seed", None)
+            response = self.client.chat.completions.create(**kwargs)
+        except Exception as exc:
+            if not self._is_schema_rejection(exc):
+                raise
+            response = self.client.chat.completions.create(**kwargs)
+        return self._response_from(response)
+
     def close(self) -> None:
         close = getattr(self.client, "close", None)
         if close:
             close()
+
+
+# Documents remembered for data parallel routing and for the priority order.
+# Far more than are ever in flight at once, so the tasks of a document never
+# lose their rank nor their place in the queue.
+DP_DOCUMENT_MEMORY = 65_536
+
+
+def _isolate_flashinfer_autotune_cache(llm_kwargs: dict[str, Any]) -> None:
+    """Give a multi-rank expert parallel engine its own FlashInfer autotune cache.
+
+    vLLM 0.29 tunes the FlashInfer MoE kernels at startup with every rank
+    together: per-tactic timings are averaged over the ranks so they all pick
+    the same tactic. Rank 0 broadcasts the cache file it saved on the previous
+    start, but under expert parallelism each rank profiles different MoE
+    shapes (its own experts, random dummy tokens). Rank 0 then hits the cache
+    and skips tuning, while the other ranks miss and wait for it in the
+    collective forever: job 14282 (DP8 + EP) hung for 10 minutes at "Tuning
+    trtllm::fused_moe::gemm1 0/21" on the second start with the same config.
+    A fresh directory per engine makes every rank tune together, which takes
+    about 3 s. vLLM leaves this path out of its compile cache key, so the
+    torch.compile cache is still reused.
+    """
+
+    if os.environ.get("VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR"):
+        return
+    ranks = int(llm_kwargs.get("data_parallel_size", 1) or 1) * int(llm_kwargs.get("tensor_parallel_size", 1) or 1)
+    if not llm_kwargs.get("enable_expert_parallel") or ranks <= 1:
+        return
+    import tempfile
+
+    # Engine cores and workers are spawned after this point and inherit it.
+    os.environ["VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR"] = tempfile.mkdtemp(prefix="flashinfer-autotune-")
 
 
 class VLLMLocalBackend:
@@ -840,6 +1088,12 @@ class VLLMLocalBackend:
         self._sampling_cls = SamplingParams
         params = dict(config.params)
         self.enable_thinking = bool(params.pop("enable_thinking", False))
+        # Extra chat-template variables (e.g. Muse Glimmer's reasoning_strength) and
+        # text appended after the generation prompt (" to=user<|message|>" opens
+        # Muse's final channel, so the answer starts with no reasoning block).
+        # Same knobs as the task labeler's model profiles.
+        self.chat_template_kwargs = dict(params.pop("chat_template_kwargs", None) or {})
+        self.answer_prefix = str(params.pop("answer_prefix", "") or "")
         self.async_mode = config.batching.mode != "sequential"
         # Recorded local paths (model, tokenizer, download_dir) may name an
         # old checkout root; the configuration keeps them for its hash.
@@ -876,10 +1130,53 @@ class VLLMLocalBackend:
             "disable_log_stats",
             "cpu_offload_gb",
             "kv_cache_memory_bytes",
+            "language_model_only",
+            "enable_expert_parallel",
+            "data_parallel_size",
+            "all2all_backend",
+            "async_scheduling",
+            "enable_dbo",
+            "speculative_config",
+            "max_cudagraph_capture_size",
+            "scheduling_policy",
         )
         for key in forwarded:
             if key in params and params[key] is not None:
                 llm_kwargs[key] = params.pop(key)
+        # Speculative decoding only changes speed: drafts are verified by the
+        # model itself and rejection sampling keeps its output distribution.
+        # Prompt lookup ({"method": "ngram", ...}) suits tasks that copy spans
+        # of the document. The plan's params win over the environment.
+        speculative = os.environ.get("SFT_SPECULATIVE_CONFIG", "").strip()
+        if speculative and "speculative_config" not in llm_kwargs:
+            try:
+                llm_kwargs["speculative_config"] = json.loads(speculative)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"SFT_SPECULATIVE_CONFIG is not valid JSON: {speculative!r}") from exc
+        # Data parallel ranks keep separate prefix caches. Every task of a
+        # document goes to the rank that took its first task, so the document
+        # prefill is shared as it is with one engine; a new document goes to
+        # the rank with the fewest requests in flight.
+        self._dp_size = int(llm_kwargs.get("data_parallel_size", 1) or 1)
+        self._dp_inflight = [0] * self._dp_size
+        self._dp_document_rank: OrderedDict[str, int] = OrderedDict()
+        self._stats_interval = float(os.environ.get("SFT_ENGINE_STATS_INTERVAL", "60") or 0)
+        self._stats_task: asyncio.Task[None] | None = None
+        # Under the priority policy every request carries the order in which
+        # its document first reached the engine, so the engine serves older
+        # documents first. vLLM admits waiting requests strictly in queue
+        # order and stops at the first one that does not fit the KV cache:
+        # first come, first served, a new document with a 12k-token excerpt
+        # at the head of the queue held back every sibling task whose prefix
+        # was already cached. Ranks fell to ~25 running sequences with 160
+        # waiting and the KV cache full, 12.5% of the engine's capacity over
+        # the first CutIA block (job 14284). Older documents first admits the
+        # cheap siblings and lets a new document in once there is room; when
+        # running sequences must be preempted, the newest document goes.
+        self._priority = llm_kwargs.get("scheduling_policy") == "priority"
+        self._document_order: OrderedDict[str, int] = OrderedDict()
+        self._next_document_order = 0
+        _isolate_flashinfer_autotune_cache(llm_kwargs)
         if llm_kwargs["revision"] is None:
             llm_kwargs.pop("revision")
         if self.async_mode:
@@ -936,11 +1233,12 @@ class VLLMLocalBackend:
                 self.tokenizer.apply_chat_template(
                     self._messages(request),
                     **kwargs,
+                    **self.chat_template_kwargs,
                     enable_thinking=self.enable_thinking,
                 )
-            )
+            ) + self.answer_prefix
         except TypeError:
-            return str(self.tokenizer.apply_chat_template(self._messages(request), **kwargs))
+            return str(self.tokenizer.apply_chat_template(self._messages(request), **kwargs)) + self.answer_prefix
 
     @staticmethod
     def _response_from_output(output: Any, model: str) -> BackendResponse:
@@ -951,6 +1249,10 @@ class VLLMLocalBackend:
             payload=_parse_json(raw),
             raw_text=raw,
             input_tokens=len(output.prompt_token_ids or []),
+            # Prompt tokens served from vLLM's prefix cache. Recorded per
+            # attempt so a run shows whether the 25 tasks of a document share
+            # its prefill (the BDTD speed run of 26/11/2026 suggested not).
+            cached_input_tokens=getattr(output, "num_cached_tokens", None),
             output_tokens=len(output.outputs[0].token_ids or []),
             backend="vllm_local",
             model=model,
@@ -965,22 +1267,74 @@ class VLLMLocalBackend:
             outputs = self.llm.chat(
                 messages,
                 sampling_params=sampling,
-                chat_template_kwargs={"enable_thinking": self.enable_thinking},
+                chat_template_kwargs={**self.chat_template_kwargs, "enable_thinking": self.enable_thinking},
             )
         except TypeError:
             outputs = self.llm.chat(messages, sampling_params=sampling)
         return self._response_from_output(outputs[0] if outputs else None, self.model)
 
+    def _data_parallel_rank(self, document_id: str) -> int:
+        rank = self._dp_document_rank.get(document_id)
+        if rank is None:
+            rank = min(range(self._dp_size), key=self._dp_inflight.__getitem__)
+            self._dp_document_rank[document_id] = rank
+            # Only recent documents matter: their tasks arrive together.
+            while len(self._dp_document_rank) > DP_DOCUMENT_MEMORY:
+                self._dp_document_rank.popitem(last=False)
+        else:
+            self._dp_document_rank.move_to_end(document_id)
+        return rank
+
+    def _document_priority(self, document_id: str) -> int:
+        order = self._document_order.get(document_id)
+        if order is None:
+            order = self._next_document_order
+            self._next_document_order += 1
+            self._document_order[document_id] = order
+            while len(self._document_order) > DP_DOCUMENT_MEMORY:
+                self._document_order.popitem(last=False)
+        return order
+
+    async def _log_stats_forever(self) -> None:
+        # In-process AsyncLLM only prints its throughput, KV usage and prefix
+        # cache hit rate when asked; the OpenAI server does this on a timer.
+        while True:
+            await asyncio.sleep(self._stats_interval)
+            try:
+                await self.llm.do_log_stats()
+            except Exception:  # noqa: BLE001 - statistics must never stop generation
+                return
+
     async def async_generate_json(self, request: GenerationRequest) -> BackendResponse:
         if not self.async_mode:
             return await asyncio.to_thread(self.generate_json, request)
+        if self._stats_task is None and self._stats_interval > 0 and hasattr(self.llm, "do_log_stats"):
+            self._stats_task = asyncio.create_task(self._log_stats_forever())
         final_output = None
         request_id = request.request_id or uuid.uuid4().hex
-        async for output in self.llm.generate(self._prompt(request), self._sampling(request), request_id):
-            final_output = output
+        # vLLM refuses a priority unless the engine runs the priority policy.
+        extra: dict[str, int] = (
+            {"priority": self._document_priority(request.document_id)} if getattr(self, "_priority", False) else {}
+        )
+        if self._dp_size <= 1:
+            async for output in self.llm.generate(self._prompt(request), self._sampling(request), request_id, **extra):
+                final_output = output
+            return self._response_from_output(final_output, self.model)
+        rank = self._data_parallel_rank(request.document_id)
+        self._dp_inflight[rank] += 1
+        try:
+            async for output in self.llm.generate(
+                self._prompt(request), self._sampling(request), request_id, data_parallel_rank=rank, **extra
+            ):
+                final_output = output
+        finally:
+            self._dp_inflight[rank] -= 1
         return self._response_from_output(final_output, self.model)
 
     async def async_close(self) -> None:
+        if self._stats_task is not None:
+            self._stats_task.cancel()
+            self._stats_task = None
         shutdown = getattr(self.llm, "shutdown", None)
         if shutdown:
             result = shutdown()

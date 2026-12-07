@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import statistics
 import subprocess
 import threading
@@ -16,6 +17,8 @@ def percentile(values: Sequence[float], fraction: float) -> float:
 
 
 class GPUMonitor:
+    max_consecutive_failures = 5
+
     def __init__(self, interval_seconds: float = 1.0) -> None:
         self.interval_seconds = interval_seconds
         self.samples: list[list[tuple[float, float]]] = []
@@ -27,11 +30,17 @@ class GPUMonitor:
         self._thread.start()
 
     def _run(self) -> None:
+        # nvidia-smi ignores CUDA_VISIBLE_DEVICES, so an unfiltered query on a
+        # shared node reports another job's GPUs as if they were ours.
         command = [
             "nvidia-smi",
             "--query-gpu=utilization.gpu,memory.used",
             "--format=csv,noheader,nounits",
         ]
+        visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+        if visible and visible.strip():
+            command.append(f"--id={visible.strip()}")
+        failures = 0
         while not self._stop.is_set():
             try:
                 output = subprocess.check_output(command, text=True, stderr=subprocess.DEVNULL, timeout=5)
@@ -41,8 +50,15 @@ class GPUMonitor:
                     sample.append((utilization, memory))
                 if sample:
                     self.samples.append(sample)
-            except (FileNotFoundError, subprocess.SubprocessError, ValueError):
-                return
+                failures = 0
+            except FileNotFoundError:
+                return  # no driver here; nothing to measure for the rest of the run
+            except (subprocess.SubprocessError, ValueError):
+                # A transient hiccup used to end monitoring silently for the
+                # whole run, leaving report.json with no GPU numbers at all.
+                failures += 1
+                if failures >= self.max_consecutive_failures:
+                    return
             self._stop.wait(self.interval_seconds)
 
     def stop(self) -> dict[str, Any]:

@@ -56,9 +56,11 @@ class OpenAIAPIParams(BaseModel):
     reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"] = "low"
     text_verbosity: Literal["low", "medium", "high"] = "low"
     poll_interval_seconds: float = Field(default=30.0, gt=0.0)
-    batch_max_requests: int = Field(default=100, ge=1, le=50_000)
+    # 100 x 2 was a pilot setting. At that size a 25k-pair run needs 125
+    # sequential waves, each against a 24h completion window.
+    batch_max_requests: int = Field(default=5_000, ge=1, le=50_000)
     batch_max_queued_tokens: int = Field(default=4_500_000, ge=1)
-    max_active_batches: int = Field(default=2, ge=1)
+    max_active_batches: int = Field(default=8, ge=1)
     token_estimate_margin: float = Field(default=1.10, ge=1.0)
     price_snapshot: dict[str, Any]
 

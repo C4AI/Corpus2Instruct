@@ -1,0 +1,28 @@
+# Keep run data, caches and credentials out of every image. The images are
+# published to a registry; anything copied into the build context can end up
+# in a layer someone else pulls.
+runs/
+outputs/
+logs/
+data/
+models/
+tmp/
+.cache/
+.venv/
+.git/
+.github/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+config.env
+.env
+*.db
+*.db-wal
+*.db-shm
+*.lock
+HANDOFF*.md

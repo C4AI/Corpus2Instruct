@@ -31,7 +31,11 @@ from corpus2instruct.config import (
     write_config_schema,
 )
 from corpus2instruct.doctor import attach_environment, collect_doctor_report
-from corpus2instruct.engine import execute_plan
+from corpus2instruct.backends import BackendProcess
+from corpus2instruct.document_store import SQLiteDocumentStore
+from corpus2instruct.engine import Shard, execute_plan
+from corpus2instruct.runtime_engine import EngineSizingError
+from corpus2instruct import context_profile, hardware
 from corpus2instruct.exporters import export_run
 from corpus2instruct.checkpoints import CheckpointWriter
 from corpus2instruct.paths import resolve_path
@@ -59,6 +63,22 @@ GEMMA_4_CONTEXT_WINDOW = 262_144
 GEMMA_4_MAX_INPUT_TOKENS = 258_048
 GEMMA_4_MAX_OUTPUT_TOKENS = 4_096
 DEFAULT_TASKS = CANONICAL_TASKS
+
+# Room left for the chat template and role scaffolding on top of the rendered
+# document, so a prompt sized to the window does not overflow it.
+CONTEXT_SAFETY_MARGIN_TOKENS = 512
+
+OPENAI_ONLINE_CONCURRENCY = 4
+
+# Judging is a short, structured answer over a small payload, so the judge needs
+# a fraction of the generator's window.
+JUDGE_CONTEXT_WINDOW = 32_768
+SCORE_FLUSH_EVERY = 200
+
+# Apache-2.0, trained across 72 languages including Portuguese, rubric-agnostic.
+# The "tgt-prompt" variant takes its instructions in the target language, which
+# matches our Portuguese rubric; "en-thinking" keeps its reasoning in English,
+# the mode its base model reasons best in. There is no bare "mR3-Qwen3-14B" repo.
 
 
 def _is_full_context_gemma_4(model: str) -> bool:
@@ -99,6 +119,21 @@ def _task_filter(values: list[str]) -> list[str]:
     return [name for name in CANONICAL_TASKS if name in selected]
 
 
+def _env_path(name: str) -> Path | None:
+    raw = os.environ.get(name, "").strip()
+    return Path(raw).expanduser() if raw else None
+
+
+def _env_int(name: str) -> int | None:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise typer.BadParameter(f"{name}={raw!r} is not an integer") from exc
+
+
 def _model_params(
     values: list[str],
     option: str,
@@ -107,22 +142,10 @@ def _model_params(
     model: str,
     cache_dir: Path,
 ) -> dict[str, Any]:
-    params = _key_values(values, option)
-    if plugin != "vllm_local":
-        return params
-    params.setdefault("download_dir", str((cache_dir / "models").resolve()))
-    model_name = model.casefold()
-    if "gemma-4" in model_name:
-        params.setdefault("max_num_batched_tokens", 16_384)
-    if _is_full_context_gemma_4(model):
-        params.setdefault("max_num_seqs", 1)
-        params.setdefault("enable_chunked_prefill", True)
-        params.setdefault("enable_prefix_caching", True)
-    if "gemma-4-31b" in model_name and "qat-w4a16-ct" in model_name:
-        params.setdefault("tensor_parallel_size", 4)
-        params.setdefault("quantization", "compressed-tensors")
-        params.setdefault("kv_cache_dtype", "fp8")
-    return params
+    # No download_dir is written here: an absolute path from the planning host
+    # does not exist on the host that runs the plan. Weights go to HF_HOME,
+    # which each run points at its own cache. An explicit value is kept.
+    return _key_values(values, option)
 
 
 def _model_token_limits(model: str) -> tuple[int, int, int]:
@@ -321,26 +344,40 @@ def _matrix_direct_config(
     default_context_window, default_max_input_tokens, default_max_output_tokens = (
         _model_token_limits(model)
     )
-    gemma_batching = _is_full_context_gemma_4(model)
+    resolved_output_tokens = max_output_tokens or default_max_output_tokens
+    task_names = _task_filter(task_values)
+
+    # The window is part of the plan: it decides how much of each document the
+    # prompt carries. It comes from the command line or SFT_CONTEXT_TOKENS (the
+    # corpus p99 from `context-profile`), never from whichever host happens to
+    # write the plan. Engine sizing is derived later, on the host that runs it.
+    env_window = _env_int("SFT_CONTEXT_TOKENS")
+    resolved_window = context_window or env_window or default_context_window
+    if max_input_tokens:
+        resolved_input_tokens = max_input_tokens
+    elif context_window or env_window:
+        resolved_input_tokens = resolved_window - resolved_output_tokens - CONTEXT_SAFETY_MARGIN_TOKENS
+    else:
+        resolved_input_tokens = default_max_input_tokens
+    local_batching = BatchingConfig()
+
     openai_batching = generator_plugin == "openai_api"
     generation = GenerationConfig(
         plugin=generator_plugin,
         model=model,
         params=generation_params,
-        context_window=context_window or default_context_window,
-        max_input_tokens=max_input_tokens or default_max_input_tokens,
-        max_output_tokens=max_output_tokens or default_max_output_tokens,
+        context_window=resolved_window,
+        max_input_tokens=resolved_input_tokens,
+        max_output_tokens=resolved_output_tokens,
         batching=(
-            BatchingConfig(max_inflight_requests=1)
-            if gemma_batching
-            else BatchingConfig(
+            BatchingConfig(
                 mode="async",
-                max_inflight_requests=4,
-                queue_capacity=8,
+                max_inflight_requests=OPENAI_ONLINE_CONCURRENCY,
+                queue_capacity=2 * OPENAI_ONLINE_CONCURRENCY,
                 request_timeout_seconds=900,
             )
             if openai_batching
-            else BatchingConfig()
+            else local_batching
         ),
     )
     return MatrixProjectConfig(
@@ -353,7 +390,7 @@ def _matrix_direct_config(
         target=MatrixTargetConfig(
             max_attempts_per_slot=max_attempts_per_slot,
         ),
-        task_names=_task_filter(task_values),
+        task_names=task_names,
         generation=generation,
         evaluation=EvaluationConfig(),
         output=OutputConfig(
@@ -427,11 +464,227 @@ def doctor(
     """Inspect plugins, storage, GPUs, dependencies, and optionally model loading."""
     value = load_config(config) if config else None
     if value is not None:
-        _configure_cache_environment(value.runtime.cache_dir)
+        _configure_cache_environment(_env_path("SFT_CACHE_DIR") or value.runtime.cache_dir)
     report = collect_doctor_report(value, smoke_models=smoke_models)
     _doctor_table(report)
     if not report["ready"]:
         raise typer.Exit(3)
+
+
+def _resolve_shard(shard_index: int | None, shard_count: int | None) -> Shard:
+    """Command line wins over the scheduler's environment."""
+    if shard_index is None and shard_count is None:
+        try:
+            return Shard.from_environment()
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+    if shard_index is None or shard_count is None:
+        raise typer.BadParameter("--shard-index and --shard-count must be given together")
+    try:
+        return Shard(index=shard_index, count=shard_count)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+
+@app.command("context-profile")
+def context_profile_command(  # noqa: PLR0913
+    dataset: Annotated[str, typer.Option("--dataset", help="Hugging Face dataset id or local corpus path")],
+    dataset_revision: Annotated[str | None, typer.Option("--dataset-revision")] = None,
+    source_plugin: Annotated[str, typer.Option("--source", help="huggingface or local")] = "huggingface",
+    subset: Annotated[str | None, typer.Option("--subset")] = None,
+    split: Annotated[str, typer.Option("--split")] = "train",
+    streaming: Annotated[bool, typer.Option("--streaming/--no-streaming")] = True,
+    source_format: Annotated[str | None, typer.Option("--source-format")] = None,
+    cache_dir: Annotated[Path, typer.Option("--cache-dir")] = Path(".cache/sft-dataset-creator"),
+    id_field: Annotated[str, typer.Option("--id-field")] = "id",
+    text_field: Annotated[str, typer.Option("--text-field")] = "text",
+    title_field: Annotated[str, typer.Option("--title-field")] = "title",
+    sections_field: Annotated[str, typer.Option("--sections-field")] = "sections",
+    license_field: Annotated[str, typer.Option("--license-field")] = "license",
+    profile: Annotated[str | None, typer.Option("--profile")] = None,
+    model: Annotated[str, typer.Option("--model", help="Tokenizer to measure with")] = DEFAULT_MODEL,
+    sample_size: Annotated[int, typer.Option("--sample", min=1, help="Documents to measure")] = 2_000,
+    strategy: Annotated[
+        str,
+        typer.Option("--strategy", help="head: stop once sampled. reservoir: unbiased, one full pass"),
+    ] = "head",
+    max_output_tokens: Annotated[int, typer.Option("--max-output-tokens", min=1)] = 4_096,
+    refresh: Annotated[bool, typer.Option("--refresh", help="Ignore any cached profile")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Measure how long the corpus documents are and recommend a context window.
+
+    Sizing the engine for the model maximum wastes batch width. This reports
+    the distribution and the window that covers the p99, which is what
+    SFT_CONTEXT_TOKENS should hold.
+    """
+    source_config = _source_config_from_options(
+        dataset=dataset,
+        dataset_revision=dataset_revision,
+        source_plugin=source_plugin,
+        subset=subset,
+        split=split,
+        streaming=streaming,
+        source_format=source_format,
+        cache_dir=cache_dir,
+        id_field=id_field,
+        text_field=text_field,
+        title_field=title_field,
+        sections_field=sections_field,
+        license_field=license_field,
+    )
+    key = context_profile.cache_key(
+        source_config, profile, model, strategy, sample_size, max_output_tokens
+    )
+    result = None if refresh else context_profile.load_cached(cache_dir, key)
+    if result is None:
+        _configure_cache_environment(cache_dir)
+        with Progress(
+            SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console
+        ) as progress_bar:
+            task_id = progress_bar.add_task("Sampling corpus...", total=None)
+
+            def report(scanned: int, sampled: int) -> None:
+                progress_bar.update(task_id, description=f"Scanned {scanned:,} documents, sampled {sampled:,}")
+
+            try:
+                result = context_profile.profile_corpus(
+                    source_config,
+                    profile=profile,
+                    model=model,
+                    cache_dir=cache_dir,
+                    sample_size=sample_size,
+                    strategy=strategy,
+                    max_output_tokens=max_output_tokens,
+                    progress=report,
+                )
+            except ValueError as exc:
+                raise typer.BadParameter(str(exc)) from exc
+        try:
+            context_profile.save_cached(cache_dir, key, result)
+        except OSError as exc:
+            # The measurement is done; losing the cache only costs a rerun.
+            console.print(f"[yellow]could not cache the profile ({exc}); it will be recomputed next time[/yellow]")
+
+    if as_json:
+        console.print_json(json.dumps(result.as_dict()))
+        return
+
+    table = Table(title=f"Document length in tokens ({result.counter})")
+    table.add_column("Percentile")
+    table.add_column("Tokens", justify="right")
+    for name, value in result.percentiles.items():
+        table.add_row(name, f"{value:,}")
+    console.print(table)
+    console.print(
+        f"Sampled [bold]{result.sampled:,}[/bold] documents out of {result.scanned:,} scanned "
+        f"({result.strategy})"
+    )
+    console.print(
+        f"Recommended: [bold green]SFT_CONTEXT_TOKENS={result.recommended_context_tokens}[/bold green] "
+        f"(p99 + prompt overhead + {result.max_output_tokens} output tokens)"
+    )
+    console.print(
+        f"About {result.truncated_above_recommended:.1%} of documents exceed the p99 and would be truncated."
+    )
+    for warning in result.warnings:
+        console.print(f"[yellow]  ! {warning}[/yellow]")
+
+
+@app.command("hardware")
+def hardware_command(  # noqa: PLR0913
+    model: Annotated[str, typer.Option("--model", help="Checkpoint to plan for")] = DEFAULT_MODEL,
+    cache_dir: Annotated[Path, typer.Option("--cache-dir")] = Path(".cache/sft-dataset-creator"),
+    tasks_per_document: Annotated[
+        int, typer.Option("--tasks-per-document", min=1, help="Concurrency target; one group shares a prompt")
+    ] = len(CANONICAL_TASKS),
+    context_tokens: Annotated[
+        int | None,
+        typer.Option("--context-tokens", min=1024, help="Context to size for; use the corpus p99, not the model maximum"),
+    ] = None,
+    replicas: Annotated[int | None, typer.Option("--replicas", min=1)] = None,
+    tensor_parallel_size: Annotated[int | None, typer.Option("--tensor-parallel-size", min=1)] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit the plan as JSON")] = False,
+) -> None:
+    """Show the GPUs found here and the engine plan derived for them.
+
+    Reads the checkpoint's config.json but never its weights, so it is safe to
+    run on a login node or a workstation before committing to a run.
+    """
+    topology = hardware.detect_topology()
+    shape = None
+    deployment = None
+    failure: str | None = None
+    if topology.gpus:
+        try:
+            overrides = hardware.env_overrides()
+            shape = hardware.load_model_shape(
+                model, cache_dir=cache_dir, weight_bytes_override=overrides.pop("weight_bytes", None)
+            )
+            deployment = hardware.plan_deployment(
+                topology,
+                shape,
+                concurrency_target=tasks_per_document,
+                context_tokens=context_tokens or _env_int("SFT_CONTEXT_TOKENS"),
+                replicas=replicas,
+                tensor_parallel_size=tensor_parallel_size or overrides.get("tensor_parallel_size"),
+                max_num_seqs=overrides.get("max_num_seqs"),
+                max_model_len=overrides.get("max_model_len"),
+                gpu_memory_utilization=overrides.get("gpu_memory_utilization"),
+                kv_cache_dtype=overrides.get("kv_cache_dtype"),
+            )
+        except hardware.HardwareError as exc:
+            failure = str(exc)
+
+    report = hardware.describe(topology, shape, deployment=deployment)
+    if failure:
+        report["error"] = failure
+    if as_json:
+        console.print_json(json.dumps(report))
+        raise typer.Exit(0 if deployment else 1)
+
+    if not topology.gpus:
+        console.print("[yellow]No GPU detected here.[/yellow] Plan on the target host, or use a remote backend.")
+        raise typer.Exit(1)
+
+    gpu_table = Table(title=f"GPUs ({topology.interconnect} interconnect)")
+    for column in ("Index", "Name", "Total GiB", "Free GiB", "Capability", "FP8 KV"):
+        gpu_table.add_column(column)
+    for gpu in report["gpus"]:
+        gpu_table.add_row(
+            str(gpu["index"]),
+            gpu["name"],
+            f"{gpu['memory_total_gib']:.1f}",
+            f"{gpu['memory_free_gib']:.1f}",
+            gpu["compute_capability"],
+            "yes" if gpu["fp8_kv_cache"] else "no",
+        )
+    console.print(gpu_table)
+
+    if failure:
+        console.print(f"[red]Cannot run {model} here:[/red] {failure}")
+        raise typer.Exit(1)
+
+    plan_table = Table(title=f"Engine plan for {model}")
+    plan_table.add_column("Setting")
+    plan_table.add_column("Value")
+    for key, value in (
+        ("replicas", report["deployment"]["replicas"]),
+        ("gpus per replica", report["deployment"]["gpus_per_replica"]),
+        ("CUDA_VISIBLE_DEVICES", " | ".join(",".join(map(str, item)) for item in report["deployment"]["assignments"])),
+        ("max_model_len", f"{report['engine']['max_model_len']:,}"),
+        ("max_num_seqs", report["engine"]["max_num_seqs"]),
+        ("concurrency across replicas", report["deployment"]["total_concurrency"]),
+        ("kv_cache_dtype", report["engine"].get("kv_cache_dtype", "auto")),
+        ("gpu_memory_utilization", report["engine"]["gpu_memory_utilization"]),
+    ):
+        plan_table.add_row(key, str(value))
+    console.print(plan_table)
+
+    for line in report["rationale"]:
+        console.print(f"  [dim]. {line}[/dim]")
+    for line in report["warnings"]:
+        console.print(f"[yellow]  ! {line}[/yellow]")
 
 
 @app.command("tune")
@@ -445,7 +698,7 @@ def tune_command(
     if stage != "generation":
         raise typer.BadParameter("--stage must be generation")
     value = load_config(config)
-    _configure_cache_environment(value.runtime.cache_dir)
+    _configure_cache_environment(_env_path("SFT_CACHE_DIR") or value.runtime.cache_dir)
     tuned, report_path = tune_project(value, output, stage=stage, samples=samples)
     table = Table(title="Selected batching profiles")
     table.add_column("Stage")
@@ -464,7 +717,7 @@ def plan_command(
 ) -> None:
     """Scan the corpus and create an immutable execution plan."""
     value = load_config(config)
-    _configure_cache_environment(value.runtime.cache_dir)
+    _configure_cache_environment(_env_path("SFT_CACHE_DIR") or value.runtime.cache_dir)
     with console.status("Scanning source and allocating slots..."):
         plan = build_plan(value, run_dir=run_dir)
     root = Path(plan.corpus_snapshot).parent
@@ -610,7 +863,10 @@ def run_command(
     split: Annotated[str, typer.Option("--split")] = "train",
     streaming: Annotated[bool, typer.Option("--streaming/--no-streaming")] = True,
     source_format: Annotated[str | None, typer.Option("--source-format", help="json, jsonl, or parquet")] = None,
-    cache_dir: Annotated[Path, typer.Option("--cache-dir")] = Path(".cache/sft-dataset-creator"),
+    cache_dir: Annotated[
+        Path | None,
+        typer.Option("--cache-dir", help="Model and HF cache; defaults to SFT_CACHE_DIR, then the plan's"),
+    ] = None,
     id_field: Annotated[str, typer.Option("--id-field")] = "id",
     text_field: Annotated[str, typer.Option("--text-field")] = "text",
     title_field: Annotated[str, typer.Option("--title-field")] = "title",
@@ -668,6 +924,14 @@ def run_command(
     train_split: Annotated[float, typer.Option("--train-split", min=0.0, max=1.0)] = 1.0,
     validation_split: Annotated[float, typer.Option("--validation-split", min=0.0, max=1.0)] = 0.0,
     test_split: Annotated[float, typer.Option("--test-split", min=0.0, max=1.0)] = 0.0,
+    shard_index: Annotated[
+        int | None,
+        typer.Option("--shard-index", min=0, help="This worker's slice; defaults to SFT_SHARD_INDEX or SLURM_ARRAY_TASK_ID"),
+    ] = None,
+    shard_count: Annotated[
+        int | None,
+        typer.Option("--shard-count", min=1, help="Total workers; defaults to SFT_SHARD_COUNT or SLURM_ARRAY_TASK_COUNT"),
+    ] = None,
     store_model_io: Annotated[bool, typer.Option("--store-model-io/--no-store-model-io")] = False,
     fail_on_partial: Annotated[bool, typer.Option("--fail-on-partial/--allow-partial")] = True,
     smoke_models: Annotated[
@@ -693,7 +957,7 @@ def run_command(
             split=split,
             streaming=streaming,
             source_format=source_format,
-            cache_dir=cache_dir,
+            cache_dir=cache_dir or _env_path("SFT_CACHE_DIR") or Path(".cache/sft-dataset-creator"),
             id_field=id_field,
             text_field=text_field,
             title_field=title_field,
@@ -732,8 +996,18 @@ def run_command(
         root = Path(resume)
         dataset_plan = load_plan(root / "plan.json")
         value = load_config(root / "config.resolved.json")
-    _configure_cache_environment(value.runtime.cache_dir)
-    report = collect_doctor_report(value, smoke_models=smoke_models)
+    # A plan records the cache and run paths of the host that wrote it, and
+    # those paths are part of its hash, so they cannot be rewritten. Resolve
+    # this host's cache here instead, and check the paths this run will really
+    # use rather than the planning host's.
+    host_cache = cache_dir or _env_path("SFT_CACHE_DIR") or value.runtime.cache_dir
+    _configure_cache_environment(host_cache)
+    # On the --dataset path the run directory does not exist yet.
+    doctor_root = root if dataset is None else (Path(run_dir) if run_dir else value.runtime.run_root)
+    doctor_view = value.model_copy(
+        update={"runtime": value.runtime.model_copy(update={"cache_dir": host_cache, "run_root": doctor_root})}
+    )
+    report = collect_doctor_report(doctor_view, smoke_models=smoke_models, reads_source=dataset is not None)
     if not report["ready"]:
         _doctor_table(report)
         raise typer.Exit(3)
@@ -780,11 +1054,33 @@ def run_command(
             )
         elif kind == "stop_requested":
             progress.update(task_id, description=f"Stopping after signal {payload['signal']}...")
+        elif kind == "engine_plan" and payload.get("derived"):
+            engine = payload["engine"]
+            console.print(
+                f"[cyan]engine:[/cyan] tp={engine.get('tensor_parallel_size')} "
+                f"max_num_seqs={engine.get('max_num_seqs')} max_model_len={engine.get('max_model_len'):,} "
+                f"kv={engine.get('kv_cache_dtype', 'auto')} on {len(payload['gpus'])} GPU(s)"
+            )
+            for warning in payload.get("warnings", []):
+                console.print(f"[yellow]engine:[/yellow] {warning}")
 
-    with progress:
-        result = execute_plan(dataset_plan, value, run_dir=root, callback=callback)
+    shard = _resolve_shard(shard_index, shard_count)
+    if not shard.is_whole_run:
+        console.print(f"[cyan]Shard {shard.index + 1} of {shard.count}[/cyan]")
+    try:
+        with progress:
+            result = execute_plan(dataset_plan, value, run_dir=root, callback=callback, shard=shard)
+    except EngineSizingError as exc:
+        console.print(f"[red]This host cannot run the plan:[/red] {exc}")
+        raise typer.Exit(2) from exc
     console.print(Panel.fit(result.model_dump_json(indent=2), title="Run report"))
-    if result.status in {"partial", "interrupted"} and value.runtime.fail_on_partial:
+    if result.status == "interrupted":
+        # A signal is a resumable state, not a failure. Exiting non-zero here
+        # makes a scheduler mark a healthy, restartable job as FAILED and
+        # breaks any afterok dependency behind it.
+        console.print("[yellow]Interrupted; rerun with --resume to continue.[/yellow]")
+        raise typer.Exit(0)
+    if result.status == "partial" and value.runtime.fail_on_partial:
         raise typer.Exit(4)
 
 

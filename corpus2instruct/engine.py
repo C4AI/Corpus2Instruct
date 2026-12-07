@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import platform
 import signal
+import sqlite3
 import threading
 import time
 from collections import defaultdict
@@ -24,6 +26,7 @@ from corpus2instruct.config import AnyProjectConfig, GenerationConfig
 from corpus2instruct.document_store import DocumentStore, LegacyDocumentStore, SQLiteDocumentStore
 from corpus2instruct.evaluators import deterministic_evaluation
 from corpus2instruct.exporters import export_run
+from corpus2instruct.runtime_engine import derive_runtime_generation
 from corpus2instruct.locks import RunLock
 from corpus2instruct.metrics import GPUMonitor, stage_metrics
 from corpus2instruct.models import (
@@ -48,6 +51,39 @@ EventCallback = Callable[[str, dict], None]
 
 
 @dataclass(frozen=True)
+class Shard:
+    """Which slice of the run's documents this worker owns.
+
+    Defaults to the whole run. Under a Slurm array the environment already
+    describes the split, so one command line works with and without a
+    scheduler. Shards are cut on the document so a document's tasks stay
+    together and keep sharing their prompt prefix in the engine cache.
+    """
+
+    index: int = 0
+    count: int = 1
+
+    def __post_init__(self) -> None:
+        if self.count < 1 or not 0 <= self.index < self.count:
+            raise ValueError(f"invalid shard {self.index}/{self.count}")
+
+    @property
+    def is_whole_run(self) -> bool:
+        return self.count == 1
+
+    @classmethod
+    def from_environment(cls) -> "Shard":
+        index = os.environ.get("SFT_SHARD_INDEX") or os.environ.get("SLURM_ARRAY_TASK_ID")
+        count = os.environ.get("SFT_SHARD_COUNT") or os.environ.get("SLURM_ARRAY_TASK_COUNT")
+        if index is None or count is None:
+            return cls()
+        try:
+            return cls(index=int(index), count=int(count))
+        except ValueError as exc:
+            raise ValueError(f"invalid shard from environment: {index!r}/{count!r}") from exc
+
+
+@dataclass(frozen=True)
 class GenerationJob:
     slot: PlannedSlot
     attempt: int
@@ -64,6 +100,45 @@ class GenerationJob:
 class PreparationFailure:
     job: GenerationJob
     error: str
+
+
+# A torn manifest read is a losing race with a sibling replica, not a fault.
+_MANIFEST_READ_ATTEMPTS = 5
+_MANIFEST_READ_BACKOFF = 0.05
+
+# Simultaneous requests for an assigned-pairs run. Its documents carry a
+# handful of tasks each, not the matrix's 25, so the task count cannot set the
+# concurrency. 75 is the best value measured for the dense 31B on the DGX
+# (validation, 29/11/2026: 1,134 accepted/GPU-h against 803 at 25); the MoE
+# kept gaining up to 150. SFT_MAX_NUM_SEQS overrides it per run.
+ASSIGNED_CONCURRENCY_TARGET = 75
+
+
+def _runtime_scheduler_batch_size() -> int | None:
+    """Round size for this host, from SFT_SCHEDULER_BATCH_SIZE, or None.
+
+    Each round ends with a tail where the GPUs wait on the longest answers
+    (p95 latency of 87 s with Qwen3-235B in the CutIA test), so larger rounds
+    waste less of a long local run. The value lives in the config and enters
+    the config hash, so a running plan cannot change it there; like the engine
+    sizing, it is a host decision applied at run time and does not change
+    which pairs are generated or how they are judged.
+    """
+
+    value = os.environ.get("SFT_SCHEDULER_BATCH_SIZE", "").strip()
+    if not value:
+        return None
+    size = int(value)
+    if size < 1:
+        raise ValueError(f"SFT_SCHEDULER_BATCH_SIZE must be positive, got {value!r}")
+    return size
+
+
+def _concurrency_target(plan: DatasetPlan, config: AnyProjectConfig) -> int:
+    """Requests the engine is sized to hold at once for this plan."""
+    if _is_assigned_plan(plan):
+        return ASSIGNED_CONCURRENCY_TARGET
+    return len(getattr(config, "task_names", None) or [None])
 
 
 def _is_matrix_plan(plan: DatasetPlan) -> bool:
@@ -110,10 +185,30 @@ def _emit(callback: EventCallback | None, kind: str, payload: dict) -> None:
 
 
 def _update_manifest(run_dir: Path, status: str) -> None:
+    """Rewrite the run manifest atomically.
+
+    Replicas share the run directory, so a plain read-modify-write lets one
+    worker read the file while another has it open and truncated. The rename is
+    atomic, and a torn read is retried rather than raised: the manifest is a
+    status marker, not a source of truth.
+    """
     path = run_dir / "manifest.json"
-    manifest = RunManifest.model_validate_json(path.read_text(encoding="utf-8"))
+    manifest = None
+    for _attempt in range(_MANIFEST_READ_ATTEMPTS):
+        try:
+            manifest = RunManifest.model_validate_json(path.read_text(encoding="utf-8"))
+            break
+        except (OSError, ValidationError):
+            time.sleep(_MANIFEST_READ_BACKOFF)
+    if manifest is None:
+        return
     manifest = manifest.model_copy(update={"status": status, "updated_at": utc_now()})
-    path.write_text(manifest.model_dump_json(indent=2), encoding="utf-8")
+    tmp = path.with_suffix(f".json.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(manifest.model_dump_json(indent=2), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
 
 
 def _request_seed(seed: int, request_id: str) -> int:
@@ -147,16 +242,22 @@ def _generation_jobs(
     plan: DatasetPlan,
     config: AnyProjectConfig,
     reserve_document_ids: Sequence[str],
+    shard: "Shard" = None,  # type: ignore[assignment]
     *,
     counts: dict[str, int] | None = None,
 ) -> list[GenerationJob]:
-    counts = state.counts() if counts is None else counts
+    shard = shard or Shard()
+    # Budget this worker against its own slots: a shared ceiling lets a busy
+    # replica starve its siblings out of attempts they still need. Callers may
+    # pass the slice's counts they already hold to skip a recount.
+    counts = state.counts(shard.index, shard.count) if counts is None else counts
     if _is_matrix_plan(plan):
         maximum_attempts = counts["target"] * _max_attempts(config)
         used_attempts = counts["attempted_calls"]
     else:
         maximum_attempts = math.ceil(config.target.examples * config.target.max_total_attempt_multiplier)
-        used_attempts = counts["attempted"]
+        # A legacy target counts examples across the whole run, not per slice.
+        used_attempts = (counts if shard.is_whole_run else state.counts())["attempted"]
     remaining = maximum_attempts - used_attempts
     if remaining <= 0:
         return []
@@ -180,6 +281,8 @@ def _generation_jobs(
     pending = state.pending_slots(
         _max_attempts(config),
         limit=min(scheduler_limit, remaining),
+        shard_index=shard.index,
+        shard_count=shard.count,
     )
     hints = (
         state.last_failure_hints({slot.id for slot, attempt in pending if attempt > 1})
@@ -737,6 +840,16 @@ def _record_backend_result(
     return generated, 0, response.input_tokens or 0, response.output_tokens or 0
 
 
+def _lazy_preparation_enabled() -> bool:
+    """Requests are prepared as the engine takes them unless SFT_LAZY_PREPARATION=0."""
+    return os.environ.get("SFT_LAZY_PREPARATION", "1").strip().lower() not in {"0", "false", "no"}
+
+
+# Results consumed between two inline evaluations. Each evaluation is one short
+# transaction over the candidates generated since the last one.
+INLINE_EVALUATION_BATCH = 512
+
+
 def _generate(
     state: RunState,
     jobs: Sequence[GenerationJob],
@@ -751,10 +864,12 @@ def _generate(
     progress: ProgressReporter | None = None,
     stop_requested: threading.Event | None = None,
     run_dir: Path | None = None,
+    evaluate_inline: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     if not jobs:
         return _empty_stage_metrics()
     stop_requested = stop_requested or threading.Event()
+    since_evaluation = 0
     _emit(callback, "generation_started", {"round": round_number, "slots": len(jobs)})
     if progress is not None:
         progress.set_phase("generating", current={"round": round_number, "batch_slots": len(jobs)})
@@ -813,32 +928,89 @@ def _generate(
         )
         monitor.start()
         started = time.perf_counter()
-        try:
-            requests = list(
-                _request_stream(
-                    state,
+        lazy = matrix and not api_batch and _lazy_preparation_enabled()
+        dispatched_lazily = 0
+
+        def lazy_requests() -> Iterator[GenerationRequest]:
+            """Prepare and dispatch one request at a time, as the engine takes them.
+
+            Runs in the backend feeder thread. Prepared up front, a round left
+            the GPUs idle while the main thread built every request (about a
+            minute per 16,384 requests in the CutIA run). sqlite3 connections
+            belong to the thread that opened them, so this one opens its own
+            state and document store; SQLite serialises its writes with the
+            main thread's as it does between replicas.
+            """
+            nonlocal dispatched_lazily
+            feeder_state = RunState(state.path)
+            try:
+                feeder_documents: DocumentStore = (
+                    SQLiteDocumentStore(documents.run_dir, feeder_state, cache_size=documents.cache_size)
+                    if isinstance(documents, SQLiteDocumentStore)
+                    else documents
+                )
+                for request in _request_stream(
+                    feeder_state,
                     jobs,
-                    documents,
+                    feeder_documents,
                     config.generation,
                     config.language,
                     plan.seed,
                     counter,
                     prepared,
                     prepared_lock,
-                    progress,
+                    None,
                     stop_requested,
                     store_model_io,
-                    matrix=matrix,
+                    matrix=True,
                     make_recipe=make_recipe,
+                ):
+                    request_id = str(request.request_id)
+                    if request_id not in feeder_state.mark_attempts_dispatched([request_id]):
+                        with prepared_lock:
+                            prepared.pop(request_id, None)
+                        continue
+                    dispatched_lazily += 1
+                    yield request
+            finally:
+                # An interrupted stream is closed by whichever thread drops it
+                # last, and sqlite3 refuses to close a connection from another
+                # thread; the process reclaims it then.
+                try:
+                    feeder_state.close()
+                except sqlite3.ProgrammingError:
+                    pass
+
+        try:
+            if lazy:
+                result_stream = generator.generate_many(lazy_requests()) if jobs else ()
+            else:
+                requests = list(
+                    _request_stream(
+                        state,
+                        jobs,
+                        documents,
+                        config.generation,
+                        config.language,
+                        plan.seed,
+                        counter,
+                        prepared,
+                        prepared_lock,
+                        progress,
+                        stop_requested,
+                        store_model_io,
+                        matrix=matrix,
+                        make_recipe=make_recipe,
+                    )
                 )
-            )
-            if (
+                result_stream = None
+            if not lazy and (
                 config.generation.plugin == "openai_api"
                 and jobs
                 and not requests
             ):
                 stop_requested.set()
-            if matrix:
+            if matrix and not lazy:
                 dispatched = state.mark_attempts_dispatched(
                     [str(request.request_id) for request in requests]
                 )
@@ -847,7 +1019,9 @@ def _generate(
                     for request in requests
                     if str(request.request_id) in dispatched
                 ]
-            if api_batch and requests:
+            if lazy:
+                pass
+            elif api_batch and requests:
                 remote_batch_ids, batch_results = generator.submit_and_wait(
                     requests,
                     stop_requested,
@@ -882,6 +1056,11 @@ def _generate(
                 skipped += delta[1]
                 input_tokens += delta[2]
                 output_tokens += delta[3]
+                if evaluate_inline is not None:
+                    since_evaluation += 1
+                    if since_evaluation >= INLINE_EVALUATION_BATCH:
+                        since_evaluation = 0
+                        evaluate_inline()
             if api_batch and remote_batch_ids and not prepared:
                 for remote_batch_id in remote_batch_ids:
                     generator.mark_processed(remote_batch_id)
@@ -923,7 +1102,7 @@ def _generate(
     )
     return {
         **stage_metrics(
-            requests=len(requests),
+            requests=dispatched_lazily if lazy else len(requests),
             duration_seconds=duration,
             startup_seconds=startup_seconds,
             input_tokens=input_tokens,
@@ -945,13 +1124,21 @@ def _evaluate_generated(
     round_number: int,
     checkpoint_writer: CheckpointWriter | None = None,
     progress: ProgressReporter | None = None,
+    shard: "Shard | None" = None,
+    inline: bool = False,
 ) -> dict[str, Any]:
-    candidates = list(state.generated_candidates_batch(config.runtime.checkpoint.scheduler_batch_size))
+    shard = shard or Shard()
+    candidates = list(
+        state.generated_candidates_batch(
+            config.runtime.checkpoint.scheduler_batch_size, shard.index, shard.count
+        )
+    )
     if not candidates:
         return _empty_stage_metrics()
-    _emit(callback, "evaluation_started", {"round": round_number, "candidates": len(candidates)})
-    if progress is not None:
-        progress.set_phase("evaluating", current={"round": round_number, "candidates": len(candidates)})
+    if not inline:
+        _emit(callback, "evaluation_started", {"round": round_number, "candidates": len(candidates)})
+        if progress is not None:
+            progress.set_phase("evaluating", current={"round": round_number, "candidates": len(candidates)})
     terminal_slots = state.terminal_slot_ids_for({candidate.slot_id for candidate in candidates})
     accepted_this_batch: set[str] = set()
     fingerprints_this_batch: set[str] = set()
@@ -983,7 +1170,7 @@ def _evaluate_generated(
                     checkpoint_writer.write(candidate)
             if progress is not None:
                 progress.write()
-    return {**_empty_stage_metrics(), "round": round_number}
+    return {**_empty_stage_metrics(), "round": round_number, "candidates": len(candidates)}
 
 
 def execute_plan(
@@ -993,6 +1180,7 @@ def execute_plan(
     run_dir: str | Path | None = None,
     callback: EventCallback | None = None,
     auto_export: bool = True,
+    shard: Shard | None = None,
 ) -> RunReport:
     config.generation.require_ready()
     if plan.config_hash != config.config_hash:
@@ -1010,9 +1198,11 @@ def execute_plan(
         old_handlers[signum] = signal.getsignal(signum)
         signal.signal(signum, request_stop)
 
+    shard = shard or Shard.from_environment()
     try:
-        with RunLock(target_dir):
-            _update_manifest(target_dir, "running")
+        with RunLock(target_dir, shard_index=shard.index, shard_count=shard.count):
+            if shard.is_whole_run or shard.index == 0:
+                _update_manifest(target_dir, "running")
             return _execute_locked(
                 plan,
                 config,
@@ -1021,6 +1211,7 @@ def execute_plan(
                 callback=callback,
                 auto_export=auto_export,
                 stop_requested=stop_requested,
+                shard=shard,
             )
     finally:
         for signum, handler in old_handlers.items():
@@ -1036,7 +1227,9 @@ def _execute_locked(
     callback: EventCallback | None,
     auto_export: bool,
     stop_requested: threading.Event,
+    shard: Shard | None = None,
 ) -> RunReport:
+    shard = shard or Shard()
     with RunState(database) as state:
         state.initialize(plan)
         matrix = _is_matrix_plan(plan)
@@ -1060,8 +1253,12 @@ def _execute_locked(
         else:
             documents = LegacyDocumentStore(run_artifact(plan, plan.corpus_snapshot, target_dir))
             reserve_document_ids = [] if matrix else plan.reserve_document_ids
-        progress = ProgressReporter(target_dir, config, state)
-        checkpoint_writer = CheckpointWriter(target_dir, state, config) if config.runtime.checkpoint.enabled else None
+        progress = ProgressReporter(target_dir, config, state, shard.index, shard.count)
+        checkpoint_writer = (
+            CheckpointWriter(target_dir, state, config, shard.index, shard.count)
+            if config.runtime.checkpoint.enabled
+            else None
+        )
         if checkpoint_writer is not None:
             checkpoint_writer.catch_up()
         if api_batch:
@@ -1129,34 +1326,92 @@ def _execute_locked(
                 coordinator.close()
         generation_rounds: list[dict[str, Any]] = []
         evaluation_rounds: list[dict[str, Any]] = []
-        recovered_metrics = _evaluate_generated(
-            state,
-            documents,
-            plan,
-            config,
-            callback,
-            0,
-            checkpoint_writer=checkpoint_writer,
-            progress=progress,
-        )
-        if recovered_metrics["requests"]:
-            evaluation_rounds.append(recovered_metrics)
+        # An interrupted round can leave more generated candidates than one
+        # evaluation batch (rounds may be SFT_SCHEDULER_BATCH_SIZE pairs, the
+        # batch here is the config's): drain them all before generating, or
+        # their slots would be generated again while they wait.
+        recovery_batch = config.runtime.checkpoint.scheduler_batch_size
+        while True:
+            recovered_metrics = _evaluate_generated(
+                state,
+                documents,
+                plan,
+                config,
+                callback,
+                0,
+                checkpoint_writer=checkpoint_writer,
+                progress=progress,
+                shard=shard,
+            )
+            evaluated = int(recovered_metrics.get("candidates", 0))
+            if evaluated:
+                evaluation_rounds.append(recovered_metrics)
+            if evaluated < recovery_batch:
+                break
         round_number = 0
         max_attempts = _max_attempts(config)
-        counts = state.progress_counts(max_attempts)
-        jobs = _generation_jobs(state, plan, config, reserve_document_ids, counts=counts)
-        counter = create_token_counter(config.generation) if jobs else None
+        counts = state.progress_counts(max_attempts, shard.index, shard.count)
+
+        # Size the engine for this host now, not when the plan was written: the
+        # plan may have been built on a machine with no GPU at all. `host_config`
+        # drives generation only; `config` stays the plan's, so its hash, the
+        # report and the export are identical on every host.
+        runtime_generation, engine_record = derive_runtime_generation(
+            config.generation,
+            tasks_per_document=_concurrency_target(plan, config),
+            cache_dir=config.runtime.cache_dir,
+        )
+        host_config = config.model_copy(update={"generation": runtime_generation})
+        scheduler_batch_size = _runtime_scheduler_batch_size()
+        if scheduler_batch_size is not None:
+            checkpoint = host_config.runtime.checkpoint.model_copy(
+                update={"scheduler_batch_size": scheduler_batch_size}
+            )
+            host_config = host_config.model_copy(
+                update={"runtime": host_config.runtime.model_copy(update={"checkpoint": checkpoint})}
+            )
+            engine_record = {**engine_record, "scheduler_batch_size": scheduler_batch_size}
+        engine_key = "engine" if shard.is_whole_run else f"engine.shard-{shard.index:03d}"
+        state.set_metadata(engine_key, engine_record)
+        state.event("engine_plan", {"shard": f"{shard.index}/{shard.count}", **engine_record})
+        _emit(callback, "engine_plan", engine_record)
+
+        jobs = _generation_jobs(state, plan, host_config, reserve_document_ids, shard, counts=counts)
+        counter = create_token_counter(host_config.generation) if jobs else None
 
         def execute_round(generator_process: BackendProcess | None = None) -> None:
             nonlocal counts, jobs, round_number
             round_number += 1
+            evaluated_inline = 0
+
+            # Evaluating while the round is still generating keeps the GPUs
+            # busy: evaluated after the round, 16,384 candidates left them idle
+            # for about a minute per round in the CutIA run (02/12/2026). Same
+            # verdicts either way: each candidate is reviewed once, against the
+            # fingerprints already accepted, in slot order within a batch.
+            def evaluate_inline() -> None:
+                nonlocal evaluated_inline
+                metrics = _evaluate_generated(
+                    state,
+                    documents,
+                    plan,
+                    host_config,
+                    callback,
+                    round_number,
+                    checkpoint_writer=checkpoint_writer,
+                    progress=progress,
+                    shard=shard,
+                    inline=True,
+                )
+                evaluated_inline += int(metrics.get("candidates", 0))
+
             generation_rounds.append(
                 _generate(
                     state,
                     jobs,
                     documents,
                     plan,
-                    config,
+                    host_config,
                     callback,
                     round_number,
                     counter,
@@ -1165,25 +1420,35 @@ def _execute_locked(
                     progress=progress,
                     stop_requested=stop_requested,
                     run_dir=target_dir,
+                    evaluate_inline=evaluate_inline if matrix and not api_batch else None,
                 )
             )
-            evaluation_rounds.append(
-                _evaluate_generated(
-                    state,
-                    documents,
-                    plan,
-                    config,
-                    callback,
-                    round_number,
-                    checkpoint_writer=checkpoint_writer,
-                    progress=progress,
-                )
+            final_evaluation = _evaluate_generated(
+                state,
+                documents,
+                plan,
+                # Same evaluation settings as `config`; only the batch
+                # size may differ (SFT_SCHEDULER_BATCH_SIZE), and it must
+                # match the round just generated.
+                host_config,
+                callback,
+                round_number,
+                checkpoint_writer=checkpoint_writer,
+                progress=progress,
+                shard=shard,
             )
-            counts = state.progress_counts(max_attempts)
+            if evaluated_inline:
+                final_evaluation = {
+                    **final_evaluation,
+                    "round": round_number,
+                    "candidates": int(final_evaluation.get("candidates", 0)) + evaluated_inline,
+                }
+            evaluation_rounds.append(final_evaluation)
+            counts = state.progress_counts(max_attempts, shard.index, shard.count)
             _emit(callback, "round_finished", {"round": round_number, **counts})
             progress.write(force=True)
             jobs = [] if stop_requested.is_set() else _generation_jobs(
-                state, plan, config, reserve_document_ids, counts=counts,
+                state, plan, host_config, reserve_document_ids, shard, counts=counts,
             )
 
         if jobs:
@@ -1195,7 +1460,7 @@ def _execute_locked(
                 ):
                     execute_round(None)
             else:
-                with BackendProcess(config.generation) as generator_process:
+                with BackendProcess(host_config.generation) as generator_process:
                     while (
                         jobs
                         and (matrix or counts["accepted"] < config.target.examples)
@@ -1207,23 +1472,22 @@ def _execute_locked(
 
         generation_metrics = _aggregate_stage_metrics(generation_rounds)
         evaluation_metrics = _aggregate_stage_metrics(evaluation_rounds)
-        counts = state.progress_counts(max_attempts)
+        counts = state.progress_counts(max_attempts, shard.index, shard.count)
         terminal_pairs = counts["accepted"] + counts["skipped"]
-        status = (
-            "interrupted"
-            if stop_requested.is_set()
-            else "completed"
-            if (
-                terminal_pairs == counts["target"]
-                if matrix
-                else counts["accepted"] >= config.target.examples
-            )
-            else "partial"
-        )
-        tokens = state.token_totals()
-        costs = state.cost_totals()
-        costs_by_task = state.costs_by_task()
-        skips_by_task, skips_by_reason = state.skip_counts()
+        if stop_requested.is_set():
+            status = "interrupted"
+        elif not shard.is_whole_run:
+            # Judge this worker by its own documents, not by the run total.
+            slice_counts = state.shard_progress(max_attempts, shard.index, shard.count)
+            status = "completed" if slice_counts["exhausted"] == 0 else "partial"
+        elif matrix:
+            status = "completed" if terminal_pairs == counts["target"] else "partial"
+        else:
+            status = "completed" if counts["accepted"] >= config.target.examples else "partial"
+        tokens = state.token_totals(shard.index, shard.count)
+        costs = state.cost_totals(shard.index, shard.count)
+        costs_by_task = state.costs_by_task(shard.index, shard.count)
+        skips_by_task, skips_by_reason = state.skip_counts(shard.index, shard.count)
         attempted_calls = counts["attempted_calls"] if matrix else counts["attempted"]
         state.event("run_finished", {"status": status, **counts})
         progress.set_phase("finished", status=status)
@@ -1272,9 +1536,11 @@ def _execute_locked(
                 "remote_batches": state.remote_batches(),
             },
         )
-    (target_dir / "report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")
-    _update_manifest(target_dir, status)
-    if auto_export and status == "completed":
+    report_name = "report.json" if shard.is_whole_run else f"report.shard-{shard.index:03d}.json"
+    (target_dir / report_name).write_text(report.model_dump_json(indent=2), encoding="utf-8")
+    if shard.is_whole_run:
+        _update_manifest(target_dir, status)
+    if auto_export and status == "completed" and shard.is_whole_run:
         export_run(target_dir, config=config)
     _emit(callback, "run_finished", report.model_dump(mode="json"))
     return report

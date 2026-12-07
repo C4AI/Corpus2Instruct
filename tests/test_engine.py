@@ -507,6 +507,9 @@ def test_matrix_backend_batch_failure_finalizes_inflight_and_retries_next_attemp
         nonlocal calls
         calls += 1
         if calls == 1:
+            # The first request reaches the backend before the transport fails.
+            # With lazy preparation nothing is reserved until it is taken.
+            next(iter(requests))
             raise RuntimeError("forced batch transport failure")
         yield from original_generate_many(self, requests)
 
